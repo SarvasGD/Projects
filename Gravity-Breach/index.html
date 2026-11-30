@@ -206,6 +206,7 @@ class Particle{
  draw(c){
   const a=clamp(this.life/this.maxLife,0,1);c.globalAlpha=a;
   if(this.kind==='text'){c.font='bold 17px Arial';c.textAlign='center';c.shadowBlur=10;c.shadowColor=this.color;c.fillStyle=this.color;c.fillText(this.text,this.x,this.y)}
+  else if(this.kind==='ring'){c.strokeStyle=this.color;c.lineWidth=4;c.shadowBlur=22;c.shadowColor=this.color;c.beginPath();c.arc(this.x,this.y,this.size*(1+(1-a)*.42),0,Math.PI*2);c.stroke()}
   else{c.fillStyle=this.color;c.shadowBlur=this.size*3;c.shadowColor=this.color;if(this.kind==='smoke'){c.globalAlpha=a*.35;c.beginPath();c.arc(this.x,this.y,this.size*(1+(1-a)*2),0,Math.PI*2);c.fill()}else{c.fillRect(this.x-this.size/2,this.y-this.size/2,this.size,this.size)}}
   c.shadowBlur=0;c.globalAlpha=1
  }
@@ -301,7 +302,6 @@ class Player{
   const left=keys.has('a')||keys.has('arrowleft'),right=keys.has('d')||keys.has('arrowright'),axis=(right?1:0)-(left?1:0);
   if(axis){this.vx+=axis*1900*dt;this.facing=axis}else this.vx*=Math.pow(.0009,dt);
   this.vx=clamp(this.vx,-this.speed,this.speed);
-  if(input.down){this.jumpBuffer=.14;input.down=false}
   if(input.jumpPressed){this.jumpBuffer=.14;input.jumpPressed=false}
   this.jumpBuffer=Math.max(0,this.jumpBuffer-dt);
   if(this.grounded)this.coyote=.105;else this.coyote=Math.max(0,this.coyote-dt);
@@ -379,6 +379,7 @@ class Game{
  start(){this.state='running';hud.classList.add('visible');hideOverlay();audio.init();showToast('BREACH PROTOCOL ENGAGED',2)}
  update(dt){
   if(this.state!=='running')return;
+  if(this.player.xp>=this.player.nextXp){this.player.xp-=this.player.nextXp;this.player.level++;this.player.nextXp=Math.round(this.player.nextXp*1.32+7);this.openUpgrade();return}
   this.time+=dt;this.magnetBurst=Math.max(0,this.magnetBurst-dt);this.flash=Math.max(0,this.flash-dt);this.shake=Math.max(0,this.shake-dt*28);
   if(this.time>=120&&!this.bossesSpawned[120]){this.bossesSpawned[120]=true;this.spawnBoss(1)}
   if(this.time>=240&&!this.bossesSpawned[240]){this.bossesSpawned[240]=true;this.spawnBoss(2)}
@@ -433,6 +434,7 @@ class Game{
  }
  explode(x,y,r,damage){
   this.shake=Math.max(this.shake,7);this.particleBurst(x,y,'#ffad45',24,240);this.particleBurst(x,y,'#ff5a37',13,165);
+  for(let i=0;i<10;i++)this.particles.push(new Particle(x+rand(-20,20),y+rand(-12,12),rand(-38,38),rand(-95,-25),'#65717b',rand(8,15),rand(.48,.92),'smoke'));
   for(const e of this.enemies){if(!e.dead){const d=Math.hypot(e.x-x,e.y-y);if(d<r+e.r)e.takeDamage(damage*(1-d/(r+e.r)*.35),this,true)}}
   this.particles.push(new Particle(x,y,0,0,'#ffd37b',r,.3,'ring'));audio.play('bomb')
  }
@@ -564,7 +566,6 @@ window.addEventListener('keydown',e=>{
  if(k==='shift'&&!e.repeat)input.dashPressed=true;
  keys.add(k);
  if(['w','arrowup',' '].includes(k)&&!e.repeat){input.jump=true;input.jumpPressed=true}
- if(k==='s'||k==='arrowdown')input.down=true;
 });
 window.addEventListener('keyup',e=>{
  const k=e.key.toLowerCase();keys.delete(k);
