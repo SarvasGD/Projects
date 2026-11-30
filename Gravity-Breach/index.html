@@ -55,7 +55,11 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
 .action:hover{transform:translateY(-2px);background:#8cfcff;box-shadow:0 0 38px rgba(0,243,255,.45)}
 .action.secondary{background:transparent;color:var(--cyan);margin-left:10px}
 .menu-foot{margin-top:19px;color:#526b7a;font-size:9px;letter-spacing:2px}
-#upgradePanel{width:min(920px,94%);padding:29px 35px}
+#starterPanel{width:min(980px,94%);padding:29px 35px}
+ #starterPanel h2{margin:0;color:#f1fcff;font-size:27px;letter-spacing:3px}
+ #starterPanel .subtitle{margin:10px 0 19px}
+ #starterCards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+ #upgradePanel{width:min(920px,94%);padding:29px 35px}
 #upgradePanel h2{margin:0;color:#f1fcff;font-size:27px;letter-spacing:3px}
 #upgradePanel .subtitle{margin:10px 0 19px}
 #cards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
@@ -71,7 +75,7 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
 .result-stat strong{font-size:22px;color:#eafaff}
 #buildText{font-size:11px;line-height:1.8;color:#8ba8b7;margin:12px 0 22px}
 #pauseHint{color:#668497;font-size:10px;letter-spacing:2px;margin-left:12px}
-@media(max-width:700px){#frame{width:100vw;height:100vh;aspect-ratio:auto}.hud-top{gap:5px;left:2%;right:2%}.hud-panel{min-width:0;padding:7px 8px}.hud-value{font-size:17px}.hud-label{font-size:8px}.hud-mid{width:46%;gap:5px}.stat-line{grid-template-columns:34px 1fr 28px;gap:4px;font-size:8px}.bar{height:7px}.weapon-chip{font-size:8px;padding:5px}.hud-bottom{bottom:1%}.menu{padding:25px 22px}.control-grid{grid-template-columns:1fr 1fr;gap:8px}.control b{min-width:0;display:block}#cards{grid-template-columns:1fr}.upgrade-card{min-height:115px;padding:14px}.upgrade-card .tag{margin-bottom:9px}.upgrade-card .pick{bottom:10px}.menu-foot{font-size:8px}}
+@media(max-width:700px){#frame{width:100vw;height:100vh;aspect-ratio:auto}.hud-top{gap:5px;left:2%;right:2%}.hud-panel{min-width:0;padding:7px 8px}.hud-value{font-size:17px}.hud-label{font-size:8px}.hud-mid{width:46%;gap:5px}.stat-line{grid-template-columns:34px 1fr 28px;gap:4px;font-size:8px}.bar{height:7px}.weapon-chip{font-size:8px;padding:5px}.hud-bottom{bottom:1%}.menu{padding:25px 22px}.control-grid{grid-template-columns:1fr 1fr;gap:8px}.control b{min-width:0;display:block}#cards,#starterCards{grid-template-columns:1fr}.upgrade-card{min-height:115px;padding:14px}.upgrade-card .tag{margin-bottom:9px}.upgrade-card .pick{bottom:10px}.menu-foot{font-size:8px}}
 </style>
 </head>
 <body>
@@ -95,7 +99,7 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
  <section class="menu" id="startPanel">
   <div class="eyebrow">Sector 07 // Vertical containment failure</div>
   <h1>GRAVITY<span>SURVIVOR</span></h1>
-  <p class="subtitle">VERTICAL BREACH — Descend into a reactor shaft overrun by hostile machines. Keep moving, ride the platforms, burn your jet fuel and turn the breach into a graveyard.</p>
+  <p class="subtitle">VERTICAL BREACH — Push across an open-ended industrial megastructure. Keep moving, ride the platforms, burn your jet fuel and stay ahead of the swarm.</p>
   <div class="menu-rule"></div>
   <div class="control-grid">
    <div class="control"><b>A / D · ← / →</b>Move with inertia</div>
@@ -105,10 +109,17 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
    <div class="control"><b>M</b>Toggle synthesized audio</div>
    <div class="control"><b>ESC</b>Pause / resume</div>
   </div>
-  <button class="action" id="playBtn" type="button">INITIATE BREACH</button>
+  <button class="action" id="playBtn" type="button">CHOOSE STARTING WEAPON</button>
   <div class="menu-foot">AUTO-WEAPONS ONLINE · NO EXTERNAL ASSETS · PROCEDURAL COMBAT SYSTEM</div>
  </section>
- <section class="menu" id="upgradePanel" hidden>
+ <section class="menu" id="starterPanel" hidden>
+   <div class="eyebrow">Loadout initialization // select one primary weapon</div>
+   <h2>CHOOSE YOUR FIRST WEAPON</h2>
+   <p class="subtitle">Every run begins with one core weapon. Other systems can be unlocked and evolved through level-up choices.</p>
+   <div id="starterCards"></div>
+   <div class="menu-foot">ONE PRIMARY WEAPON · NEW WEAPONS UNLOCK THROUGH LEVEL-UPS</div>
+  </section>
+  <section class="menu" id="upgradePanel" hidden>
   <div class="eyebrow">Neural interface // combat adaptation</div>
   <h2>CHOOSE AN UPGRADE</h2>
   <p class="subtitle">Combat paused. Select one system to integrate into your loadout.</p>
@@ -135,11 +146,11 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
 <script>
 'use strict';
 (() => {
-const VIEW_W=1600, VIEW_H=1000, WORLD_W=2050, WORLD_H=1250;
-const FLOOR=1150, WALL_L=42, WALL_R=2008, GRAVITY=1750;
+const VIEW_W=1600, VIEW_H=1000, WORLD_H=1250;
+const FLOOR=1150, GRAVITY=1750, PLATFORM_CHUNK=1400;
 const $=id=>document.getElementById(id);
 const canvas=$('gameCanvas'),ctx=canvas.getContext('2d',{alpha:false});
-const overlay=$('overlay'),startPanel=$('startPanel'),upgradePanel=$('upgradePanel'),gameOverPanel=$('gameOverPanel'),pausePanel=$('pausePanel');
+const overlay=$('overlay'),startPanel=$('startPanel'),starterPanel=$('starterPanel'),upgradePanel=$('upgradePanel'),gameOverPanel=$('gameOverPanel'),pausePanel=$('pausePanel');
 const hud=$('hud');
 const keys=new Set();
 const input={jump:false,down:false,dashPressed:false,mouseDash:false};
@@ -151,7 +162,7 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const fmtTime=s=>{const n=Math.floor(s);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const dist2=(a,b)=>{const x=a.x-b.x,y=a.y-b.y;return x*x+y*y};
 function showToast(message,duration=1.8){const el=$('toast');el.textContent=message;el.classList.add('show');toastTimer=duration}
-function hidePanels(){startPanel.hidden=true;upgradePanel.hidden=true;gameOverPanel.hidden=true;pausePanel.hidden=true}
+function hidePanels(){startPanel.hidden=true;starterPanel.hidden=true;upgradePanel.hidden=true;gameOverPanel.hidden=true;pausePanel.hidden=true}
 function showMenu(panel){overlay.classList.remove('hidden');hidePanels();panel.hidden=false}
 function hideOverlay(){overlay.classList.add('hidden')}
 function resizeCanvas(){
@@ -220,12 +231,12 @@ class Projectile{
   this.life-=dt;if(this.life<=0){if(this.type==='bomb')g.explode(this.x,this.y,105,this.damage);this.dead=true;return}
   if(this.type==='bomb'){
    const oldY=this.y;this.vy+=GRAVITY*.72*dt;this.x+=this.vx*dt;this.y+=this.vy*dt;this.rotation+=dt*8;
-   if(this.x<this.r+WALL_L||this.x>WALL_R-this.r){this.vx*=-.75;this.x=clamp(this.x,WALL_L+this.r,WALL_R-this.r)}
+   
    for(const p of g.platforms){if(oldY+this.r<=p.y&&this.y+this.r>=p.y&&this.x>p.x-8&&this.x<p.x+p.w+8&&this.vy>0){this.y=p.y-this.r;this.vy=-Math.max(260,Math.abs(this.vy)*.66);this.vx*=.9;this.bounces++;g.particleBurst(this.x,this.y,'#ffb347',5,90);if(this.bounces>=3){g.explode(this.x,this.y,115,this.damage);this.dead=true}break}}
    if(this.y+this.r>=FLOOR){this.y=FLOOR-this.r;this.vy=-Math.max(240,Math.abs(this.vy)*.62);this.bounces++;if(this.bounces>=3){g.explode(this.x,this.y,115,this.damage);this.dead=true}}
    for(const e of g.enemies){if(!e.dead&&dist2(this,e)<(this.r+e.r)*(this.r+e.r)){g.explode(this.x,this.y,120,this.damage);this.dead=true;break}}
-  }else{this.x+=this.vx*dt;this.y+=this.vy*dt;this.rotation+=dt*9;if(this.x<WALL_L||this.x>WALL_R||this.y<40||this.y>FLOOR)this.dead=true;
-   for(const e of g.enemies){if(this.dead)break;if(e.dead||this.hit.has(e.id))continue;if(Math.abs(e.x-this.x)<e.r+this.r&&Math.abs(e.y-this.y)<e.r+this.r){this.hit.add(e.id);e.takeDamage(this.damage,g,false);if(this.pierce>0)this.pierce--;else this.dead=true}}
+  }else{this.x+=this.vx*dt;this.y+=this.vy*dt;this.rotation+=dt*9;if(this.y<40||this.y>FLOOR)this.dead=true;
+   for(const e of g.enemies){if(this.dead)break;if(e.dead||this.hit.has(e.id))continue;if(dist2(e,this)<(e.r+this.r)*(e.r+this.r)){this.hit.add(e.id);e.takeDamage(this.damage,g,false);if(this.pierce>0)this.pierce--;else this.dead=true}}
   }
   if(this.type==='bolt'&&!this.dead){for(const crystal of g.crystals){if(crystal.dead)continue;if(Math.abs(crystal.x-this.x)<crystal.r+this.r&&Math.abs(crystal.y-this.y)<crystal.r+this.r){crystal.hp-=this.damage;g.particleBurst(this.x,this.y,'#8efaff',3,80);this.dead=true;if(crystal.hp<=0)g.breakCrystal(crystal);break}}}
  }
@@ -262,7 +273,6 @@ class Enemy{
    if(this.y+this.r>=FLOOR){this.y=FLOOR-this.r;this.vy=0;this.onGround=true}
    if(this.boss&&this.y+this.r>FLOOR)this.y=FLOOR-this.r;
   }
-  this.x=clamp(this.x,WALL_L+this.r,WALL_R-this.r);
   if(Math.abs(dx)<this.r+p.w*.42&&Math.abs(dy)<this.r+p.h*.4&&this.attackCd<=0){p.takeDamage(this.damage,g);this.attackCd=this.boss?1.15:.82;if(!this.boss&&!this.type.includes('fly'))this.vx-=dir*65}
  }
  takeDamage(amount,g,knockback=false){
@@ -293,9 +303,9 @@ class Enemy{
 }
 
 class Player{
- constructor(){
-  this.x=1025;this.y=1050;this.w=30;this.h=48;this.vx=0;this.vy=0;this.facing=1;this.grounded=false;this.coyote=.1;this.jumpBuffer=0;this.dropTimer=0;this.fuel=100;this.fuelMax=100;this.hp=100;this.maxHp=100;this.invuln=0;this.dashCd=0;this.dashTime=0;this.jetFx=0;
-  this.speed=370;this.magnet=155;this.damageMod=1;this.fireRate=1;this.weapons={cutter:1,bombs:0,saws:0,laser:0};this.cooldowns={cutter:.4,bombs:2.5,laser:5.5,saw:0};this.sawAngle=0;this.sawHits=new Map();this.level=1;this.xp=0;this.nextXp=12
+ constructor(startWeapon='cutter'){
+  this.x=0;this.y=1050;this.w=30;this.h=48;this.vx=0;this.vy=0;this.facing=1;this.grounded=false;this.coyote=.1;this.jumpBuffer=0;this.dropTimer=0;this.fuel=100;this.fuelMax=100;this.hp=100;this.maxHp=100;this.invuln=0;this.dashCd=0;this.dashTime=0;this.jetFx=0;
+  this.speed=370;this.magnet=155;this.damageMod=1;this.fireRate=1;this.weapons={cutter:0,bombs:0,saws:0,laser:0};this.weapons[startWeapon]=1;this.cooldowns={cutter:.25,bombs:.85,laser:5.5,saw:0};this.sawAngle=0;this.sawHits=new Map();this.level=1;this.xp=0;this.nextXp=12
  }
  update(dt,g){
   this.invuln=Math.max(0,this.invuln-dt);this.dashCd=Math.max(0,this.dashCd-dt);this.dropTimer=Math.max(0,this.dropTimer-dt);this.jetFx-=dt;
@@ -318,27 +328,36 @@ class Player{
    if(this.y+this.h/2>=FLOOR){this.y=FLOOR-this.h/2;this.vy=0;this.grounded=true}
   }
   if((keys.has('s')||keys.has('arrowdown'))&&this.grounded&&this.dropTimer<=0){this.dropTimer=.28;this.y+=12;this.vy=110;this.grounded=false}
-  this.x=clamp(this.x,WALL_L+this.w/2,WALL_R-this.w/2);this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
+this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
   this.updateWeapons(dt,g)
  }
+ findTarget(g,range=1150){
+  let target=null,best=range*range;
+  for(const e of g.enemies){if(e.dead)continue;const d=dist2(this,e);if(d<best){best=d;target=e}}
+  if(!target){for(const c of g.crystals){if(c.dead)continue;const d=dist2(this,c);if(d<best){best=d;target=c}}}
+  return target
+ }
  updateWeapons(dt,g){
-  const w=this.weapons;
-  this.cooldowns.cutter-=dt*this.fireRate;
-  if(this.cooldowns.cutter<=0){
-   const level=w.cutter,damage=12*this.damageMod*(1+(level-1)*.32),pierce=level>=4?2:level>=2?1:0;
-   const dirs=[this.facing];if(level>=3)dirs.push(-this.facing);
-   if(level>=5){for(const dir of dirs){g.projectiles.push(new Projectile(this.x+dir*20,this.y-8,dir*880,-65,damage,'bolt',{pierce}));g.projectiles.push(new Projectile(this.x+dir*20,this.y+5,dir*880,65,damage*.72,'bolt',{pierce}))}}
-   else for(const dir of dirs)g.projectiles.push(new Projectile(this.x+dir*20,this.y-7,dir*900,0,damage,'bolt',{pierce}));
-   this.cooldowns.cutter=Math.max(.24,.68-(level-1)*.065);audio.play('shot')
+  const w=this.weapons,target=this.findTarget(g);
+  if(target){const dx=target.x-this.x;if(Math.abs(dx)>12)this.facing=Math.sign(dx)}
+  if(w.cutter>0){
+   this.cooldowns.cutter-=dt*this.fireRate;
+   if(this.cooldowns.cutter<=0){
+    const level=w.cutter,damage=12*this.damageMod*(1+(level-1)*.32),pierce=level>=4?2:level>=2?1:0;
+    const base=target?Math.atan2(target.y-this.y,target.x-this.x):(this.facing>0?0:Math.PI);
+    const fire=(angle,mult=1)=>g.projectiles.push(new Projectile(this.x+Math.cos(angle)*20,this.y+Math.sin(angle)*20,Math.cos(angle)*920,Math.sin(angle)*920,damage*mult,'bolt',{pierce}));
+    if(level>=5){fire(base-.15,.82);fire(base);fire(base+.15,.82);if(level>=3)fire(base+Math.PI,.75)}else{fire(base);if(level>=3)fire(base+Math.PI,.82)}
+    this.cooldowns.cutter=Math.max(.24,.68-(level-1)*.065);audio.play('shot')
+   }
   }
-  if(w.bombs>0){this.cooldowns.bombs-=dt;if(this.cooldowns.bombs<=0){const count=w.bombs>=4?2:1;for(let i=0;i<count;i++){const dir=this.facing;g.projectiles.push(new Projectile(this.x+dir*15,this.y-12,dir*rand(250,360)+rand(-60,60),-rand(440,570),34*this.damageMod*(1+(w.bombs-1)*.38),'bomb'))}this.cooldowns.bombs=Math.max(1.05,3.2-w.bombs*.34);audio.play('bomb')}}
+  if(w.bombs>0){this.cooldowns.bombs-=dt;if(this.cooldowns.bombs<=0){const count=w.bombs>=4?2:1;for(let i=0;i<count;i++){const aim=target?Math.atan2(target.y-this.y,target.x-this.x):(this.facing>0?-.3:Math.PI+.3);const vx=Math.cos(aim)*rand(300,390),vy=clamp(Math.sin(aim)*360-300,-620,100);g.projectiles.push(new Projectile(this.x+Math.cos(aim)*15,this.y-12,vx,vy,34*this.damageMod*(1+(w.bombs-1)*.38),'bomb'))}this.cooldowns.bombs=Math.max(1.05,3.2-w.bombs*.34);audio.play('bomb')}}
   if(w.saws>0){
    this.sawAngle+=dt*(2.5+w.saws*.18);const count=Math.min(5,1+Math.floor((w.saws-1)*.9)),radius=57+w.saws*4;
    for(let i=0;i<count;i++){const a=this.sawAngle+i*Math.PI*2/count,sx=this.x+Math.cos(a)*radius,sy=this.y+Math.sin(a)*radius*.76;
     for(const e of g.enemies){if(e.dead)continue;if((sx-e.x)**2+(sy-e.y)**2<(e.r+14)**2){const id=e.id,cd=this.sawHits.get(id)||0;if(g.time-cd>.38){e.takeDamage((13+w.saws*3)*this.damageMod,g,true);this.sawHits.set(id,g.time);if(!e.boss){e.vx+=Math.cos(a)*180;e.vy-=70}}}}
    }
   }
-  if(w.laser>0){this.cooldowns.laser-=dt;if(this.cooldowns.laser<=0){const visible=g.enemies.filter(e=>!e.dead&&e.x>g.camera.x+130&&e.x<g.camera.x+VIEW_W-130&&e.y>g.camera.y+80&&e.y<g.camera.y+VIEW_H-80);if(visible.length){let target=pick(visible);if(visible.length>2){let near=visible.filter(e=>Math.abs(e.x-target.x)<230);if(near.length)target=near.reduce((a,b)=>a.hp>b.hp?a:b)}g.lasers.push({x:target.x,y1:g.camera.y+20,y2:g.camera.y+VIEW_H-15,warn:.72,life:.27,hit:false,damage:82*this.damageMod*(1+(w.laser-1)*.42)});showToast('ORBITAL STRIKE INBOUND',.85)}this.cooldowns.laser=Math.max(2.6,6.1-w.laser*.55)}}
+  if(w.laser>0){this.cooldowns.laser-=dt;if(this.cooldowns.laser<=0){const visible=g.enemies.filter(e=>!e.dead&&e.x>g.camera.x-70&&e.x<g.camera.x+VIEW_W+70&&e.y>g.camera.y+35&&e.y<g.camera.y+VIEW_H+35);if(visible.length){const target=visible.reduce((a,b)=>dist2(this,a)<dist2(this,b)?a:b);g.lasers.push({x:target.x,y1:g.camera.y+20,y2:g.camera.y+VIEW_H-15,warn:.72,life:.27,hit:false,damage:82*this.damageMod*(1+(w.laser-1)*.42)});showToast('ORBITAL STRIKE INBOUND',.85)}this.cooldowns.laser=Math.max(2.6,6.1-w.laser*.55)}}
  }
  takeDamage(amount,g){
   if(this.invuln>0||g.state!=='running')return;this.hp-=amount;this.invuln=.82;g.stats.damageTaken+=amount;g.shake=Math.max(g.shake,11);g.flash=.15;g.damageText(this.x,this.y-34,amount,'#ff7285');g.particleBurst(this.x,this.y,'#ff4d67',14,190);audio.play('hurt');
@@ -363,18 +382,24 @@ class Player{
 }
 
 class Game{
- constructor(){
-  this.state='menu';this.time=0;this.player=new Player();this.platforms=[];
-  const rows=[
-   [970,[[110,620],[790,570],[1490,420]]],
-   [780,[[350,480],[1050,640],[1770,190]]],
-   [590,[[100,520],[760,470],[1390,510]]],
-   [400,[[260,520],[1010,690]]]
-  ];
-  for(const [y,segments] of rows)for(const [x,w] of segments)this.platforms.push(new Platform(x,y,w));
+ constructor(startWeapon='cutter'){
+  this.state='menu';this.time=0;this.player=new Player(startWeapon);this.platforms=[];this.platformChunks=new Set();
   this.enemies=[];this.projectiles=[];this.particles=[];this.xpOrbs=[];this.crystals=[];this.chests=[];this.lasers=[];
-  this.camera={x:225,y:250};this.spawnClock=1.1;this.crystalClock=13;this.bossesSpawned={120:false,240:false};this.shake=0;this.flash=0;this.magnetBurst=0;
+  this.camera={x:this.player.x-VIEW_W*.5,y:250};this.spawnClock=1.1;this.crystalClock=13;this.bossesSpawned={120:false,240:false};this.shake=0;this.flash=0;this.magnetBurst=0;
   this.stats={kills:0,damage:0,damageTaken:0};this.hudClock=0;this.lastSecond=0;
+  this.ensurePlatformsAround(this.player.x);
+ }
+ ensurePlatformsAround(x){
+  const center=Math.floor(x/PLATFORM_CHUNK);
+  for(let ci=center-3;ci<=center+3;ci++){
+   if(this.platformChunks.has(ci))continue;this.platformChunks.add(ci);const base=ci*PLATFORM_CHUNK;
+   const bands=[970,780,590,400];
+   for(let row=0;row<bands.length;row++){
+    const y=bands[row];this.platforms.push(new Platform(base+rand(55,155),y+rand(-22,22),rand(230,390)));
+    this.platforms.push(new Platform(base+rand(760,850),y+rand(-22,22),rand(230,390)));
+   }
+  }
+  for(const ci of [...this.platformChunks])if(Math.abs(ci-center)>3){this.platformChunks.delete(ci);this.platforms=this.platforms.filter(p=>Math.floor(p.x/PLATFORM_CHUNK)!==ci)}
  }
  start(){this.state='running';hud.classList.add('visible');hideOverlay();audio.init();showToast('BREACH PROTOCOL ENGAGED',2)}
  update(dt){
@@ -386,8 +411,10 @@ class Game{
   this.spawnClock-=dt;
   if(this.spawnClock<=0&&this.enemies.length<75){this.spawnEnemy();this.spawnClock=Math.max(.28,1.35-this.time*.003)+rand(-.16,.22)}
   this.crystalClock-=dt;if(this.crystalClock<=0){this.spawnCrystal();this.crystalClock=rand(24,34)}
-  this.player.update(dt,this);
-  for(const e of this.enemies)e.update(dt,this);
+  this.ensurePlatformsAround(this.player.x);
+   this.player.update(dt,this);
+   this.ensurePlatformsAround(this.player.x);
+   for(const e of this.enemies)e.update(dt,this);
   for(const p of this.projectiles)p.update(dt,this);
   this.projectiles=this.projectiles.filter(p=>!p.dead);
   this.updateLasers(dt);
@@ -396,28 +423,29 @@ class Game{
   for(const c of this.crystals)c.life-=dt;this.crystals=this.crystals.filter(c=>!c.dead&&c.life>0);
   for(const chest of this.chests){if(!chest.dead&&Math.hypot(chest.x-this.player.x,chest.y-this.player.y)<42){chest.dead=true;this.collectChest(chest)}}
   this.chests=this.chests.filter(c=>!c.dead);
-  this.enemies=this.enemies.filter(e=>!e.dead);
-  this.camera.x=lerp(this.camera.x,clamp(this.player.x-VIEW_W*.5+this.player.vx*.2,0,WORLD_W-VIEW_W),Math.min(1,dt*2.6));
+  this.enemies=this.enemies.filter(e=>!e.dead&&(e.boss||Math.abs(e.x-this.player.x)<2600));
+  this.projectiles=this.projectiles.filter(p=>!p.dead&&Math.hypot(p.x-this.player.x,p.y-this.player.y)<1900);
+  this.camera.x=lerp(this.camera.x,this.player.x-VIEW_W*.5+this.player.vx*.2,Math.min(1,dt*2.6));
   this.camera.y=lerp(this.camera.y,clamp(this.player.y-VIEW_H*.58+this.player.vy*.08,0,WORLD_H-VIEW_H),Math.min(1,dt*2.2));
   if(this.time-this.lastSecond>=.12){this.lastSecond=this.time;this.updateHUD()}
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
  }
  spawnEnemy(){
-  const side=Math.random()<.5?WALL_L+20:WALL_R-20;let type='crawler';
+  const side=Math.random()<.5?-1:1,x=this.player.x+side*rand(VIEW_W*.62,VIEW_W*.9);let type='crawler';
   const roll=Math.random();
   if(this.time>12&&roll>.67)type='flyer';
   if(this.time>60&&roll>.89)type='brute';
-  const y=type==='flyer'?clamp(this.player.y+rand(-350,260),120,FLOOR-150):FLOOR-25;
-  this.enemies.push(new Enemy(type,side,y,this.time/60));
+  const y=type==='flyer'?clamp(this.player.y+rand(-350,260),100,FLOOR-150):FLOOR-25;
+  this.enemies.push(new Enemy(type,x,y,this.time/60));
  }
  spawnBoss(number){
-  const x=this.player.x<this.camera.x+VIEW_W*.55?WALL_R-100:WALL_L+100;
+  const x=this.player.x+(Math.random()<.5?-1:1)*VIEW_W*.58;
   const boss=new Enemy('boss',x,FLOOR-65,number,true);boss.name=number===1?'BREACH SENTINEL':'CORE WARDEN';boss.maxHp*=number===2?1.45:1;boss.hp=boss.maxHp;this.enemies.push(boss);this.bossRef=boss;
   showToast(number===1?'WARNING // SENTINEL DETECTED':'WARNING // CORE WARDEN DETECTED',3);audio.play('boss');this.shake=18;
  }
  spawnCrystal(){
-  const side=Math.random()<.5?WALL_L+48:WALL_R-48,y=clamp(this.player.y+rand(-360,360),180,FLOOR-90);
-  this.crystals.push({x:side,y,r:23,hp:72,life:38,dead:false,phase:rand(0,7)})
+  const side=Math.random()<.5?-1:1,x=this.player.x+side*VIEW_W*.43,y=clamp(this.player.y+rand(-360,360),100,FLOOR-90);
+  this.crystals.push({x,y,r:23,hp:72,life:38,dead:false,phase:rand(0,7)})
  }
  breakCrystal(crystal){
   if(crystal.dead)return;crystal.dead=true;this.particleBurst(crystal.x,crystal.y,'#72faff',32,270);this.shake=7;this.magnetBurst=8;audio.play('pickup');
@@ -446,7 +474,7 @@ class Game{
    else{orb.vy+=GRAVITY*.62*dt;orb.vx*=Math.pow(.8,dt);const old=orb.y;orb.x+=orb.vx*dt;orb.y+=orb.vy*dt;for(const pl of this.platforms){if(old+orb.r<pl.y&&orb.y+orb.r>=pl.y&&orb.x>pl.x&&orb.x<pl.x+pl.w){orb.y=pl.y-orb.r;orb.vy=-Math.abs(orb.vy)*.42}}if(orb.y+orb.r>FLOOR){orb.y=FLOOR-orb.r;orb.vy=-Math.abs(orb.vy)*.38}}
    if(d<24){orb.dead=true;this.gainXP(orb.value);audio.play('pickup')}
   }
-  this.xpOrbs=this.xpOrbs.filter(o=>!o.dead&&o.x>WALL_L-80&&o.x<WALL_R+80&&o.y<FLOOR+100)
+  this.xpOrbs=this.xpOrbs.filter(o=>!o.dead&&Math.hypot(o.x-p.x,o.y-p.y)<2400&&o.y<FLOOR+100)
  }
  gainXP(amount){
   const p=this.player;p.xp+=amount;
@@ -520,13 +548,10 @@ class Game{
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*ox,dpr*oy);
   this.drawBackground(ctx);
   ctx.save();const sx=this.shake?rand(-this.shake,this.shake):0,sy=this.shake?rand(-this.shake,this.shake):0;ctx.translate(-this.camera.x+sx,-this.camera.y+sy);
-  // Hull walls and reactor rails
-  const wallGrad=ctx.createLinearGradient(0,0,50,0);wallGrad.addColorStop(0,'#0e2736');wallGrad.addColorStop(1,'#18394a');ctx.fillStyle=wallGrad;ctx.fillRect(0,0,WALL_L,WORLD_H);ctx.fillRect(WALL_R,0,WORLD_W-WALL_R,WORLD_H);
-  ctx.fillStyle='#20485b';ctx.fillRect(WALL_L,65,5,FLOOR-65);ctx.fillRect(WALL_R-5,65,5,FLOOR-65);
-  for(let y=90;y<FLOOR;y+=90){ctx.fillStyle='rgba(0,243,255,.3)';ctx.fillRect(WALL_L+8,y,18,3);ctx.fillRect(WALL_R-27,y,18,3)}
-  ctx.fillStyle='#111f2a';ctx.fillRect(WALL_L,45,WALL_R-WALL_L,18);ctx.fillStyle='#315366';ctx.fillRect(WALL_L,60,WALL_R-WALL_L,4);
-  ctx.fillStyle='#101e2b';ctx.fillRect(WALL_L,FLOOR,WALL_R-WALL_L,WORLD_H-FLOOR);ctx.fillStyle='#31566a';ctx.fillRect(WALL_L,FLOOR,WALL_R-WALL_L,5);
-  for(let x=WALL_L+20;x<WALL_R;x+=80){ctx.fillStyle='rgba(0,243,255,.1)';ctx.fillRect(x,FLOOR+22,40,3)}
+  // Open horizontal world: no side walls or fixed map width.
+  const floorX=this.camera.x-250;ctx.fillStyle='#101e2b';ctx.fillRect(floorX,FLOOR,VIEW_W+500,WORLD_H-FLOOR);ctx.fillStyle='#31566a';ctx.fillRect(floorX,FLOOR,VIEW_W+500,5);
+  ctx.fillStyle='#111f2a';ctx.fillRect(floorX,45,VIEW_W+500,18);ctx.fillStyle='#315366';ctx.fillRect(floorX,60,VIEW_W+500,4);
+  for(let x=floorX+20;x<floorX+VIEW_W+500;x+=80){ctx.fillStyle='rgba(0,243,255,.1)';ctx.fillRect(x,FLOOR+22,40,3)}
   for(const p of this.platforms)p.draw(ctx);
   // Resonance crystals
   for(const cr of this.crystals){ctx.save();ctx.translate(cr.x,cr.y);ctx.rotate(this.time*1.2+cr.phase);ctx.shadowBlur=28;ctx.shadowColor='#00f3ff';ctx.fillStyle='#8cffff';ctx.beginPath();ctx.moveTo(0,-cr.r);ctx.lineTo(cr.r*.7,0);ctx.lineTo(0,cr.r);ctx.lineTo(-cr.r*.7,0);ctx.closePath();ctx.fill();ctx.fillStyle='#058ba0';ctx.beginPath();ctx.moveTo(0,-cr.r*.62);ctx.lineTo(cr.r*.35,0);ctx.lineTo(0,cr.r*.62);ctx.lineTo(-cr.r*.35,0);ctx.fill();ctx.restore()}
@@ -552,11 +577,21 @@ function frame(ts){
  if(game){game.update(dt);game.draw()}
  raf=requestAnimationFrame(frame)
 }
-function newRun(){game=new Game();game.start();game.updateHUD()}
+function newRun(startWeapon='cutter'){game=new Game(startWeapon);game.start();game.updateHUD()}
+function openStarterSelect(){
+ const cards=$('starterCards');cards.innerHTML='';
+ const choices=[
+  {id:'cutter',tag:'PRECISION · SINGLE TARGET',title:'Pulse Cutter',desc:'Fast auto-aimed energy bolts prioritize the nearest enemy. Reliable range and strong upgrades for focused damage.'},
+  {id:'bombs',tag:'AREA CONTROL · GRAVITY',title:'Bouncing Bombs',desc:'Gravity-driven explosives arc toward the nearest threat, bounce across the terrain and punish enemy clusters.'},
+  {id:'saws',tag:'DEFENSE · CLOSE RANGE',title:'Orbital Sawblades',desc:'A rotating blade protects your personal space, shreds nearby enemies and creates room when the swarm closes in.'}
+ ];
+ for(const item of choices){const card=document.createElement('button');card.type='button';card.className='upgrade-card';card.innerHTML='<div class="tag">'+item.tag+'</div><h3>'+item.title+'</h3><p>'+item.desc+'</p><div class="pick">DEPLOY ↗</div>';card.addEventListener('click',()=>newRun(item.id));cards.appendChild(card)}
+ showMenu(starterPanel)
+}
 function pauseGame(){if(!game||game.state!=='running')return;game.state='paused';showMenu(pausePanel)}
 function resumeGame(){if(!game||game.state!=='paused')return;game.state='running';hideOverlay()}
-$('playBtn').addEventListener('click',newRun);
-$('restartBtn').addEventListener('click',newRun);
+$('playBtn').addEventListener('click',openStarterSelect);
+$('restartBtn').addEventListener('click',openStarterSelect);
 $('resumeBtn').addEventListener('click',resumeGame);
 $('muteBtn').addEventListener('click',()=>audio.toggle());
 window.addEventListener('keydown',e=>{
