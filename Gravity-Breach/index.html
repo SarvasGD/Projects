@@ -450,7 +450,7 @@ class Game{
  }
  gainXP(amount){
   const p=this.player;p.xp+=amount;
-  if(p.xp>=p.nextXp){p.xp-=p.nextXp;p.level++;p.nextXp=Math.round(p.nextXp*1.32+7);this.openUpgrade();audio.play('level')}
+  if(p.xp>=p.nextXp&&this.state==='running'){p.xp-=p.nextXp;p.level++;p.nextXp=Math.round(p.nextXp*1.32+7);this.openUpgrade();audio.play('level')}
  }
  openUpgrade(){
   if(this.state!=='running')return;this.state='upgrade';input.jump=false;input.dashPressed=false;
@@ -475,7 +475,7 @@ class Game{
   if(p.maxHp<190)add('hp','SURVIVAL','Reinforced chassis','Increase maximum hull integrity and repair a portion immediately.',()=>{p.maxHp+=18;p.hp=Math.min(p.maxHp,p.hp+28)});
   if(p.damageMod<2.8)add('damage','OFFENSE','Overclocked munitions','Increase damage from every weapon by 12%.',()=>p.damageMod+=.12);
   if(p.fireRate<1.6)add('rate','OFFENSE','Trigger synchronizer','Increase pulse cutter firing rate.',()=>p.fireRate+=.1);
-  if(a.length<3){add('repair','SURVIVAL','Emergency nanites','Restore 30 hull integrity.',()=>p.hp=Math.min(p.maxHp,p.hp+30));add('fuel2','MOBILITY','Fuel flush','Instantly refill the jetpack reservoir.',()=>p.fuel=p.fuelMax)}
+  if(a.length<3){if(!a.some(v=>v.id==='repair'))add('repair','SURVIVAL','Emergency nanites','Restore 30 hull integrity.',()=>p.hp=Math.min(p.maxHp,p.hp+30));if(a.length<3)add('fuel2','MOBILITY','Fuel flush','Instantly refill the jetpack reservoir.',()=>p.fuel=p.fuelMax);if(a.length<3)add('overclock2','OFFENSE','Emergency overclock','Increase all weapon damage by 6%.',()=>p.damageMod+=.06)}
   return a
  }
  collectChest(chest){
