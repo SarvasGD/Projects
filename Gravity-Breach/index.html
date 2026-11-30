@@ -213,7 +213,7 @@ class Particle{
  constructor(x,y,vx,vy,color,size=3,life=.45,kind='spark',text=''){
   this.x=x;this.y=y;this.vx=vx;this.vy=vy;this.color=color;this.size=size;this.life=life;this.maxLife=life;this.kind=kind;this.text=text;this.drag=kind==='smoke'?.95:1
  }
- update(dt){this.life-=dt;if(this.kind==='text'){this.vy-=22;this.vx*=Math.pow(.08,dt)}else{this.vx*=Math.pow(this.drag,dt*60);this.vy+=this.kind==='smoke'?-12:500*dt;this.x+=this.vx*dt;this.y+=this.vy*dt}return this.life>0}
+ update(dt){this.life-=dt;if(this.kind==='text'){this.vy-=22;this.vx*=Math.pow(.08,dt);this.x+=this.vx*dt;this.y+=this.vy*dt}else if(this.kind!=='ring'){this.vx*=Math.pow(this.drag,dt*60);this.vy+=this.kind==='smoke'?-12:500*dt;this.x+=this.vx*dt;this.y+=this.vy*dt}return this.life>0}
  draw(c){
   const a=clamp(this.life/this.maxLife,0,1);c.globalAlpha=a;
   if(this.kind==='text'){c.font='bold 17px Arial';c.textAlign='center';c.shadowBlur=10;c.shadowColor=this.color;c.fillStyle=this.color;c.fillText(this.text,this.x,this.y)}
@@ -304,14 +304,13 @@ class Enemy{
 
 class Player{
  constructor(startWeapon='cutter'){
-  this.x=0;this.y=1050;this.w=30;this.h=48;this.vx=0;this.vy=0;this.facing=1;this.grounded=false;this.coyote=.1;this.jumpBuffer=0;this.dropTimer=0;this.fuel=100;this.fuelMax=100;this.hp=100;this.maxHp=100;this.invuln=0;this.dashCd=0;this.dashTime=0;this.jetFx=0;
+  this.x=0;this.y=1050;this.w=30;this.h=48;this.vx=0;this.vy=0;this.facing=1;this.grounded=false;this.coyote=.1;this.jumpBuffer=0;this.dropTimer=0;this.fuel=100;this.fuelMax=100;this.hp=100;this.maxHp=100;this.invuln=0;this.dashCd=0;this.dashTime=0;this.dashDir=1;this.jetFx=0;
   this.speed=370;this.magnet=155;this.damageMod=1;this.fireRate=1;this.fuelRegen=1;this.weapons={cutter:0,bombs:0,saws:0,laser:0};this.weapons[startWeapon]=1;this.cooldowns={cutter:.25,bombs:.85,laser:5.5,saw:0};this.sawAngle=0;this.sawHits=new Map();this.level=1;this.xp=0;this.nextXp=12
  }
  update(dt,g){
   this.invuln=Math.max(0,this.invuln-dt);this.dashCd=Math.max(0,this.dashCd-dt);this.dropTimer=Math.max(0,this.dropTimer-dt);this.jetFx-=dt;
   const left=keys.has('a')||keys.has('arrowleft'),right=keys.has('d')||keys.has('arrowright'),axis=(right?1:0)-(left?1:0);
-  if(axis){this.vx+=axis*1900*dt;this.facing=axis}else this.vx*=Math.pow(.0009,dt);
-  this.vx=clamp(this.vx,-this.speed,this.speed);
+  if(this.dashTime<=0){if(axis){this.vx+=axis*1900*dt;this.facing=axis}else this.vx*=Math.pow(.0009,dt);this.vx=clamp(this.vx,-this.speed,this.speed)}
   if(input.jumpPressed){this.jumpBuffer=.14;input.jumpPressed=false}
   this.jumpBuffer=Math.max(0,this.jumpBuffer-dt);
   if(this.grounded)this.coyote=.105;else this.coyote=Math.max(0,this.coyote-dt);
@@ -321,8 +320,8 @@ class Player{
    if(this.jetFx<=0){g.particleBurst(this.x-this.facing*6,this.y+22,'#00eaff',2,75);this.jetFx=.045;audio.play('jet')}
   }else if(this.grounded)this.fuel=Math.min(this.fuelMax,this.fuel+62*this.fuelRegen*dt);
   else if(this.vy>120)this.fuel=Math.min(this.fuelMax,this.fuel+28*this.fuelRegen*dt);
-  if(this.dashCd<=0&&input.dashPressed){this.dashTime=.17;this.dashCd=1.5;this.invuln=Math.max(this.invuln,.23);this.vx=this.facing*1080;this.vy=0;g.shake=Math.max(g.shake,5);audio.play('dash');input.dashPressed=false}
-  if(this.dashTime>0){this.dashTime-=dt;this.x+=this.vx*dt;this.vy=0;g.particles.push(new Particle(this.x-this.facing*15,this.y,rand(-30,30),rand(-25,25),'#00eaff',rand(5,9),.24,'spark'))}
+  if(this.dashCd<=0&&input.dashPressed){this.dashTime=.17;this.dashCd=1.5;this.invuln=Math.max(this.invuln,.23);this.dashDir=this.facing;this.vx=this.dashDir*1080;this.vy=0;g.shake=Math.max(g.shake,5);audio.play('dash');input.dashPressed=false}
+  if(this.dashTime>0){this.dashTime=Math.max(0,this.dashTime-dt);this.x+=this.dashDir*1080*dt;this.vy=0;g.particles.push(new Particle(this.x-this.facing*15,this.y,rand(-30,30),rand(-25,25),'#00eaff',rand(5,9),.24,'spark'))}
   else{this.vy+=GRAVITY*dt;this.vy=Math.min(this.vy,980);const oldBottom=this.y+this.h/2;this.x+=this.vx*dt;this.y+=this.vy*dt;this.grounded=false;
    if(this.dropTimer<=0&&this.vy>=0){for(const p of g.platforms){if(oldBottom<=p.y+3&&this.y+this.h/2>=p.y&&this.x+this.w/2>p.x&&this.x-this.w/2<p.x+p.w){this.y=p.y-this.h/2;this.vy=0;this.grounded=true}}}
    if(this.y+this.h/2>=FLOOR){this.y=FLOOR-this.h/2;this.vy=0;this.grounded=true}
@@ -344,13 +343,13 @@ this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
    this.cooldowns.cutter-=dt*this.fireRate;
    if(this.cooldowns.cutter<=0){
     const level=w.cutter,damage=12*this.damageMod*(1+(level-1)*.32),pierce=level>=4?2:level>=2?1:0;
-    const base=target?Math.atan2(target.y-this.y,target.x-this.x):(this.facing>0?0:Math.PI);
+    const leadTime=target?Math.hypot(target.x-this.x,target.y-this.y)/920:0;const aimX=target?target.x+(target.vx||0)*leadTime:this.x+this.facing*500,aimY=target?target.y+(target.vy||0)*leadTime:this.y;const base=Math.atan2(aimY-this.y,aimX-this.x);
     const fire=(angle,mult=1)=>g.projectiles.push(new Projectile(this.x+Math.cos(angle)*20,this.y+Math.sin(angle)*20,Math.cos(angle)*920,Math.sin(angle)*920,damage*mult,'bolt',{pierce}));
     if(level>=5){fire(base-.15,.82);fire(base);fire(base+.15,.82);if(level>=3)fire(base+Math.PI,.75)}else{fire(base);if(level>=3)fire(base+Math.PI,.82)}
     this.cooldowns.cutter=Math.max(.24,.68-(level-1)*.065);audio.play('shot')
    }
   }
-  if(w.bombs>0){this.cooldowns.bombs-=dt*this.fireRate;if(this.cooldowns.bombs<=0){const count=w.bombs>=4?2:1;for(let i=0;i<count;i++){const aim=target?Math.atan2(target.y-this.y,target.x-this.x):(this.facing>0?-.3:Math.PI+.3);const vx=Math.cos(aim)*rand(300,390),vy=clamp(Math.sin(aim)*360-300,-620,100);g.projectiles.push(new Projectile(this.x+Math.cos(aim)*15,this.y-12,vx,vy,34*this.damageMod*(1+(w.bombs-1)*.38),'bomb'))}this.cooldowns.bombs=Math.max(1.05,3.2-w.bombs*.34);audio.play('bomb')}}
+  if(w.bombs>0){this.cooldowns.bombs-=dt*this.fireRate;if(this.cooldowns.bombs<=0){const count=w.bombs>=4?2:1;for(let i=0;i<count;i++){const leadTime=target?clamp(Math.hypot(target.x-this.x,target.y-this.y)/900,.2,1.1):.7,tx=target?target.x+(target.vx||0)*leadTime:this.x+this.facing*780,ty=target?target.y+(target.vy||0)*leadTime:this.y;const dx=tx-this.x,dy=ty-this.y,flight=clamp(Math.abs(dx)/820,.35,1.25),vx0=dx/flight,vy0=dy/flight-GRAVITY*.36*flight,spread=(i-(count-1)/2)*.1,vx=vx0*Math.cos(spread)-vy0*Math.sin(spread),vy=vx0*Math.sin(spread)+vy0*Math.cos(spread),aim=Math.atan2(vy,vx);g.projectiles.push(new Projectile(this.x+Math.cos(aim)*15,this.y-12,vx,vy,34*this.damageMod*(1+(w.bombs-1)*.38),'bomb'))}this.cooldowns.bombs=Math.max(1.05,3.2-w.bombs*.34);audio.play('bomb')}}
   if(w.saws>0){
    this.sawAngle+=dt*(2.5+w.saws*.18);const count=Math.min(5,1+Math.floor((w.saws-1)*.9)),radius=57+w.saws*4;
    for(let i=0;i<count;i++){const a=this.sawAngle+i*Math.PI*2/count,sx=this.x+Math.cos(a)*radius,sy=this.y+Math.sin(a)*radius*.76;
@@ -566,6 +565,7 @@ class Game{
   // Saw orbit visuals
   if(this.player.weapons.saws>0){const n=Math.min(5,1+Math.floor((this.player.weapons.saws-1)*.9)),radius=57+this.player.weapons.saws*4;for(let i=0;i<n;i++){const a=this.player.sawAngle+i*Math.PI*2/n,x=this.player.x+Math.cos(a)*radius,y=this.player.y+Math.sin(a)*radius*.76;ctx.save();ctx.translate(x,y);ctx.rotate(a*2);ctx.shadowBlur=24;ctx.shadowColor='#baffff';ctx.fillStyle='#c9ffff';ctx.beginPath();for(let j=0;j<16;j++){const ang=j*Math.PI/8,rr=j%2?9:17;ctx.lineTo(Math.cos(ang)*rr,Math.sin(ang)*rr)}ctx.closePath();ctx.fill();ctx.fillStyle='#087a8c';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();ctx.restore()}}
   for(const e of this.enemies)e.draw(ctx);
+  const lock=this.player.findTarget(this);if(lock&&lock.id){ctx.save();ctx.translate(lock.x,lock.y);ctx.strokeStyle='rgba(0,243,255,.9)';ctx.lineWidth=2;ctx.setLineDash([5,7]);ctx.shadowBlur=14;ctx.shadowColor='#00f3ff';ctx.beginPath();ctx.arc(0,0,lock.r+13,this.time*1.1,this.time*1.1+Math.PI*1.72);ctx.stroke();ctx.setLineDash([]);ctx.restore()}
   this.player.draw(ctx,this);
   for(const p of this.particles)p.draw(ctx);
   ctx.restore();
