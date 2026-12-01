@@ -128,6 +128,8 @@ body{font-family:var(--font-ui);color:var(--ink);user-select:none;-webkit-user-s
 #stamFill{background:linear-gradient(90deg,#9be86a,#3fae35)}
 .lbl{font-size:9.5px;letter-spacing:.14em;opacity:.72;text-transform:uppercase;font-family:var(--font-ui);font-weight:900;margin-top:4px}
 #scoreBox{text-align:right}
+#btnHudPause{display:inline-flex}
+@media (pointer:coarse){#btnHudPause{display:none}}
 #score{font-size:30px;color:#ffd769;line-height:1}
 #combo{font-size:15px;color:#ff9c6b;opacity:0;transition:opacity .15s}
 #combo.on{opacity:1}
@@ -540,8 +542,8 @@ ru:{
   dailyTitle:"ВЫЗОВ ДНЯ", dailyLead:"Один и тот же стол для всех игроков. Одна попытка в сутки.",
   dailyPar:"Цель дня", dailyDone:"Сегодня ты уже бегал. Приходи завтра!",
   yes:"ДА", no:"НЕТ", sure:"Точно сбросить весь прогресс?",
-  modeRun:"ЗАБЕГ", modeRunLead:"Классика: выживай как можно дольше, каждую волну бери мутацию. На 2:00 приходит Бабушка.",
-  modeEndless:"НОЧЬ", modeEndlessLead:"Без выбора мутаций и без Бабушки. Сложность растёт бесконечно — цель только рекорд.",
+  modeRun:"ЗАБЕГ", modeRunLead:"Классика: выживай, набирай очки и открывай мутации. На 2:00 приходит Бабушка.",
+  modeEndless:"НОЧЬ", modeEndlessLead:"Без Бабушки. Мутации открываются за набранные очки; сложность растёт бесконечно — цель только рекорд.",
   modeZen:"СПОКОЙНЫЙ СТОЛ", modeZenLead:"Без опасностей. Просто еда, комбо и музыка — чтобы потренироваться и расслабиться.",
   tip1:"СОВЕТ: рывок даёт неуязвимость — проходи сквозь удар в последний момент.",
   tip2:"СОВЕТ: сытость замедляет. Наелся до отказа — сделай отрыжку и получи бонус.",
@@ -581,8 +583,8 @@ en:{
   dailyTitle:"DAILY CHALLENGE", dailyLead:"The same table for every player. One attempt per day.",
   dailyPar:"Today's target", dailyDone:"You already ran today. Come back tomorrow!",
   yes:"YES", no:"NO", sure:"Really wipe all progress?",
-  modeRun:"THE RUN", modeRunLead:"Classic: survive as long as you can, draft a mutation every wave. Grandma shows up at 2:00.",
-  modeEndless:"THE NIGHT", modeEndlessLead:"No mutation drafts or Grandma. Difficulty keeps rising — chase a high score.",
+  modeRun:"THE RUN", modeRunLead:"Classic: survive, score points and unlock mutations. Grandma shows up at 2:00.",
+  modeEndless:"THE NIGHT", modeEndlessLead:"No Grandma. Mutations unlock through score milestones; difficulty keeps rising — chase a high score.",
   modeZen:"QUIET TABLE", modeZenLead:"No hazards. Just food, combos and music — practice and chill.",
   tip1:"TIP: dashing grants invulnerability — slip through a hit at the last moment.",
   tip2:"TIP: fullness slows you down. When stuffed, burp for a bonus.",
