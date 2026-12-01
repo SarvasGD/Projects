@@ -161,6 +161,8 @@ const rand=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const fmtTime=s=>{const n=Math.floor(s);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const dist2=(a,b)=>{const x=a.x-b.x,y=a.y-b.y;return x*x+y*y};
+function segmentDistanceSq(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,len=dx*dx+dy*dy;if(len<1e-8)return (px-x1)**2+(py-y1)**2;const t=clamp(((px-x1)*dx+(py-y1)*dy)/len,0,1),qx=x1+dx*t,qy=y1+dy*t;return (px-qx)**2+(py-qy)**2}
+function interceptTime(rx,ry,vx,vy,speed){const a=vx*vx+vy*vy-speed*speed,b=2*(rx*vx+ry*vy),c=rx*rx+ry*ry;if(Math.abs(a)<1e-7){const t=-c/(b||-1);return t>0?clamp(t,0,1.35):clamp(Math.hypot(rx,ry)/speed,0,1.35)}const d=b*b-4*a*c;if(d<0)return clamp(Math.hypot(rx,ry)/speed,0,1.35);const root=Math.sqrt(d),t1=(-b-root)/(2*a),t2=(-b+root)/(2*a),valid=[t1,t2].filter(t=>t>0);return clamp(valid.length?Math.min(...valid):Math.hypot(rx,ry)/speed,0,1.35)}
 function showToast(message,duration=1.8){const el=$('toast');el.textContent=message;el.classList.add('show');toastTimer=duration}
 function hidePanels(){startPanel.hidden=true;starterPanel.hidden=true;upgradePanel.hidden=true;gameOverPanel.hidden=true;pausePanel.hidden=true}
 function showMenu(panel){overlay.classList.remove('hidden');hidePanels();panel.hidden=false}
@@ -235,10 +237,10 @@ class Projectile{
    for(const p of g.platforms){if(oldY+this.r<=p.y&&this.y+this.r>=p.y&&this.x>p.x-8&&this.x<p.x+p.w+8&&this.vy>0){this.y=p.y-this.r;this.vy=-Math.max(260,Math.abs(this.vy)*.66);this.vx*=.9;this.bounces++;g.particleBurst(this.x,this.y,'#ffb347',5,90);if(this.bounces>=3){g.explode(this.x,this.y,115,this.damage);this.dead=true}break}}
    if(this.y+this.r>=FLOOR){this.y=FLOOR-this.r;this.vy=-Math.max(240,Math.abs(this.vy)*.62);this.bounces++;if(this.bounces>=3){g.explode(this.x,this.y,115,this.damage);this.dead=true}}
    for(const e of g.enemies){if(!e.dead&&dist2(this,e)<(this.r+e.r)*(this.r+e.r)){g.explode(this.x,this.y,120,this.damage);this.dead=true;break}}
-  }else{this.x+=this.vx*dt;this.y+=this.vy*dt;this.rotation+=dt*9;if(this.y<40||this.y>FLOOR)this.dead=true;
-   for(const e of g.enemies){if(this.dead)break;if(e.dead||this.hit.has(e.id))continue;if(dist2(e,this)<(e.r+this.r)*(e.r+this.r)){this.hit.add(e.id);e.takeDamage(this.damage,g,false);if(this.pierce>0)this.pierce--;else this.dead=true}}
+  }else{const oldX=this.x,oldY=this.y;this.x+=this.vx*dt;this.y+=this.vy*dt;this.rotation+=dt*9;if(this.y<40||this.y>FLOOR)this.dead=true;
+   for(const e of g.enemies){if(this.dead)break;if(e.dead||this.hit.has(e.id))continue;if(segmentDistanceSq(e.x,e.y,oldX,oldY,this.x,this.y)<(e.r+this.r)*(e.r+this.r)){this.hit.add(e.id);e.takeDamage(this.damage,g,false);if(this.pierce>0)this.pierce--;else this.dead=true}}
   }
-  if(this.type==='bolt'&&!this.dead){for(const crystal of g.crystals){if(crystal.dead)continue;if(Math.abs(crystal.x-this.x)<crystal.r+this.r&&Math.abs(crystal.y-this.y)<crystal.r+this.r){crystal.hp-=this.damage;g.particleBurst(this.x,this.y,'#8efaff',3,80);this.dead=true;if(crystal.hp<=0)g.breakCrystal(crystal);break}}}
+  if(this.type==='bolt'&&!this.dead){for(const crystal of g.crystals){if(crystal.dead)continue;if(segmentDistanceSq(crystal.x,crystal.y,this.x-this.vx*dt,this.y-this.vy*dt,this.x,this.y)<(crystal.r+this.r)*(crystal.r+this.r)){crystal.hp-=this.damage;g.particleBurst(this.x,this.y,'#8efaff',3,80);this.dead=true;if(crystal.hp<=0)g.breakCrystal(crystal);break}}}
  }
  draw(c){
   c.save();c.translate(this.x,this.y);c.rotate(this.rotation);
@@ -253,10 +255,10 @@ class Enemy{
  constructor(type,x,y,level=1,boss=false){
   this.id=++enemyId;this.type=type;this.x=x;this.y=y;this.vx=0;this.vy=0;this.boss=boss;this.dead=false;this.hitFlash=0;this.attackCd=0;this.anim=rand(0,8);this.onGround=false;this.knock=0;
   const scale=1+level*.075;
-  if(boss){this.r=54;this.maxHp=1150*scale;this.speed=88;this.damage=25;this.color='#ff395f';this.xp=45;this.name='BREACH SENTINEL'}
-  else if(type==='brute'){this.r=29;this.maxHp=155*scale;this.speed=65;this.damage=19;this.color='#ff8a37';this.xp=7}
-  else if(type==='flyer'){this.r=18;this.maxHp=46*scale;this.speed=142;this.damage=12;this.color='#bb69ff';this.xp=4}
-  else{this.r=17;this.maxHp=58*scale;this.speed=118;this.damage=10;this.color='#ff425d';this.xp=3}
+  if(boss){this.r=54;this.maxHp=720*scale;this.speed=76;this.damage=18;this.color='#ff395f';this.xp=45;this.name='BREACH SENTINEL'}
+  else if(type==='brute'){this.r=29;this.maxHp=92*scale;this.speed=56;this.damage=14;this.color='#ff8a37';this.xp=8}
+  else if(type==='flyer'){this.r=18;this.maxHp=34*scale;this.speed=128;this.damage=8;this.color='#bb69ff';this.xp=4}
+  else{this.r=17;this.maxHp=28*scale;this.speed=138;this.damage=7;this.color='#ff425d';this.xp=3}
   this.hp=this.maxHp;this.phase=rand(0,Math.PI*2)
  }
  update(dt,g){
@@ -266,8 +268,7 @@ class Enemy{
    const d=Math.hypot(dx,dy)||1;this.vx=lerp(this.vx,dx/d*this.speed,Math.min(1,dt*2.7));this.vy=lerp(this.vy,dy/d*this.speed*.8+Math.sin(this.anim*1.7)*18,Math.min(1,dt*2.1));this.x+=this.vx*dt;this.y+=this.vy*dt;
   }else{
    this.vx=lerp(this.vx,dir*this.speed,Math.min(1,dt*3.4));
-   if(this.boss){this.vx=dir*(this.speed*.7);if(this.onGround&&p.y<this.y-110&&Math.abs(dx)<900){this.vy=-850;this.onGround=false;g.shake=Math.max(g.shake,2)}this.vy+=GRAVITY*.68*dt}
-   else{this.vy+=GRAVITY*dt;if(this.onGround&&p.y<this.y-75&&Math.abs(dx)<520){this.vy=this.type==='brute'?-780:-850;this.onGround=false}}
+   this.vy+=GRAVITY*dt;
    const oldY=this.y;this.x+=this.vx*dt;this.y+=this.vy*dt;this.onGround=false;
    for(const plat of g.platforms){if(oldY+this.r<=plat.y&&this.y+this.r>=plat.y&&this.vy>=0&&this.x+this.r>plat.x&&this.x-this.r<plat.x+plat.w){this.y=plat.y-this.r;this.vy=0;this.onGround=true}}
    if(this.y+this.r>=FLOOR){this.y=FLOOR-this.r;this.vy=0;this.onGround=true}
@@ -330,33 +331,46 @@ class Player{
 this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
   this.updateWeapons(dt,g)
  }
- findTarget(g,range=1150){
+ findTarget(g,range=1250){
   let target=null,best=range*range;
-  for(const e of g.enemies){if(e.dead)continue;const d=dist2(this,e);if(d<best){best=d;target=e}}
-  if(!target){for(const c of g.crystals){if(c.dead)continue;const d=dist2(this,c);if(d<best){best=d;target=c}}}
+  for(const e of g.enemies){if(e.dead)continue;if(e.x<g.camera.x-90||e.x>g.camera.x+VIEW_W+90||e.y<g.camera.y-90||e.y>g.camera.y+VIEW_H+90)continue;const d=dist2(this,e);if(d<best){best=d;target=e}}
+  if(!target){for(const c of g.crystals){if(c.dead)continue;if(c.x<g.camera.x-90||c.x>g.camera.x+VIEW_W+90)continue;const d=dist2(this,c);if(d<best){best=d;target=c}}}
   return target
  }
+ aimAngleTo(target,speed){const t=interceptTime(target.x-this.x,target.y-this.y,target.vx||0,target.vy||0,speed);return Math.atan2(target.y+(target.vy||0)*t-this.y,target.x+(target.vx||0)*t-this.x)}
  updateWeapons(dt,g){
   const w=this.weapons,target=this.findTarget(g);
-  if(target){const dx=target.x-this.x;if(Math.abs(dx)>12)this.facing=Math.sign(dx)}
+  if(target&&Math.abs(target.x-this.x)>12)this.facing=Math.sign(target.x-this.x);
   if(w.cutter>0){
    this.cooldowns.cutter-=dt*this.fireRate;
-   if(this.cooldowns.cutter<=0){
-    const level=w.cutter,damage=12*this.damageMod*(1+(level-1)*.32),pierce=level>=4?2:level>=2?1:0;
-    const leadTime=target?Math.hypot(target.x-this.x,target.y-this.y)/920:0;const aimX=target?target.x+(target.vx||0)*leadTime:this.x+this.facing*500,aimY=target?target.y+(target.vy||0)*leadTime:this.y;const base=Math.atan2(aimY-this.y,aimX-this.x);
-    const fire=(angle,mult=1)=>g.projectiles.push(new Projectile(this.x+Math.cos(angle)*20,this.y+Math.sin(angle)*20,Math.cos(angle)*920,Math.sin(angle)*920,damage*mult,'bolt',{pierce}));
-    if(level>=5){fire(base-.15,.82);fire(base);fire(base+.15,.82);if(level>=3)fire(base+Math.PI,.75)}else{fire(base);if(level>=3)fire(base+Math.PI,.82)}
-    this.cooldowns.cutter=Math.max(.24,.68-(level-1)*.065);audio.play('shot')
+   if(this.cooldowns.cutter<=0&&target){
+    const level=w.cutter,damage=22*this.damageMod*(1+(level-1)*.28),pierce=level>=4?2:level>=2?1:0,base=this.aimAngleTo(target,1200);
+    const fire=(angle,mult=1)=>g.projectiles.push(new Projectile(this.x+Math.cos(angle)*16,this.y+Math.sin(angle)*16,Math.cos(angle)*1200,Math.sin(angle)*1200,damage*mult,'bolt',{pierce}));
+    if(level>=5){fire(base-.13,.84);fire(base);fire(base+.13,.84);if(level>=3)fire(base+Math.PI,.78)}else{fire(base);if(level>=3)fire(base+Math.PI,.82)}
+    this.cooldowns.cutter=Math.max(.24,.5-(level-1)*.055);audio.play('shot')
    }
   }
-  if(w.bombs>0){this.cooldowns.bombs-=dt*this.fireRate;if(this.cooldowns.bombs<=0){const count=w.bombs>=4?2:1;for(let i=0;i<count;i++){const leadTime=target?clamp(Math.hypot(target.x-this.x,target.y-this.y)/900,.2,1.1):.7,tx=target?target.x+(target.vx||0)*leadTime:this.x+this.facing*780,ty=target?target.y+(target.vy||0)*leadTime:this.y;const dx=tx-this.x,dy=ty-this.y,flight=clamp(Math.abs(dx)/820,.35,1.25),vx0=dx/flight,vy0=dy/flight-GRAVITY*.36*flight,spread=(i-(count-1)/2)*.1,vx=vx0*Math.cos(spread)-vy0*Math.sin(spread),vy=vx0*Math.sin(spread)+vy0*Math.cos(spread),aim=Math.atan2(vy,vx);g.projectiles.push(new Projectile(this.x+Math.cos(aim)*15,this.y-12,vx,vy,34*this.damageMod*(1+(w.bombs-1)*.38),'bomb'))}this.cooldowns.bombs=Math.max(1.05,3.2-w.bombs*.34);audio.play('bomb')}}
+  if(w.bombs>0){
+   this.cooldowns.bombs-=dt*this.fireRate;
+   if(this.cooldowns.bombs<=0&&target){
+    const count=w.bombs>=4?2:1,aim=this.aimAngleTo(target,800),tx=target.x+(target.vx||0)*.45,ty=target.y+(target.vy||0)*.45,dx=tx-this.x,dy=ty-this.y,flight=clamp(Math.abs(dx)/760,.42,1.25),gravity=GRAVITY*.72,vx0=dx/flight,vy0=dy/flight-gravity*.5*flight;
+    for(let i=0;i<count;i++){const spread=(i-(count-1)/2)*.07,vx=vx0*Math.cos(spread)-vy0*Math.sin(spread),vy=vx0*Math.sin(spread)+vy0*Math.cos(spread),angle=Math.atan2(vy,vx);g.projectiles.push(new Projectile(this.x+Math.cos(aim)*13,this.y-10,vx,vy,40*this.damageMod*(1+(w.bombs-1)*.34),'bomb'))}
+    this.cooldowns.bombs=Math.max(.95,2.7-w.bombs*.32);audio.play('bomb')
+   }
+  }
   if(w.saws>0){
    this.sawAngle+=dt*(2.5+w.saws*.18);const count=Math.min(5,1+Math.floor((w.saws-1)*.9)),radius=57+w.saws*4;
-   for(let i=0;i<count;i++){const a=this.sawAngle+i*Math.PI*2/count,sx=this.x+Math.cos(a)*radius,sy=this.y+Math.sin(a)*radius*.76;
-    for(const e of g.enemies){if(e.dead)continue;if((sx-e.x)**2+(sy-e.y)**2<(e.r+14)**2){const id=e.id,cd=this.sawHits.get(id)||0;if(g.time-cd>.38){e.takeDamage((13+w.saws*3)*this.damageMod,g,true);this.sawHits.set(id,g.time);if(!e.boss){e.vx+=Math.cos(a)*180;e.vy-=70}}}}
+   for(let i=0;i<count;i++){const a=this.sawAngle+i*Math.PI*2/count,sx=this.x+Math.cos(a)*radius,sy=this.y+Math.sin(a)*radius*.98;
+    for(const e of g.enemies){if(e.dead)continue;if((sx-e.x)**2+(sy-e.y)**2<(e.r+18)**2){const id=e.id,cd=this.sawHits.get(id)||0;if(g.time-cd>.32){e.takeDamage((18+w.saws*3)*this.damageMod,g,true);this.sawHits.set(id,g.time);if(!e.boss){e.vx+=Math.cos(a)*130}}}}
    }
   }
-  if(w.laser>0){this.cooldowns.laser-=dt*this.fireRate;if(this.cooldowns.laser<=0){const visible=g.enemies.filter(e=>!e.dead&&e.x>g.camera.x-70&&e.x<g.camera.x+VIEW_W+70&&e.y>g.camera.y+35&&e.y<g.camera.y+VIEW_H+35);if(visible.length){const target=visible.reduce((a,b)=>dist2(this,a)<dist2(this,b)?a:b);g.lasers.push({x:target.x,y1:g.camera.y+20,y2:g.camera.y+VIEW_H-15,warn:.72,life:.27,hit:false,damage:82*this.damageMod*(1+(w.laser-1)*.42)});showToast('ORBITAL STRIKE INBOUND',.85)}this.cooldowns.laser=Math.max(2.6,6.1-w.laser*.55)}}
+  if(w.laser>0){
+   this.cooldowns.laser-=dt*this.fireRate;
+   if(this.cooldowns.laser<=0){
+    const visible=g.enemies.filter(e=>!e.dead&&e.x>g.camera.x-70&&e.x<g.camera.x+VIEW_W+70&&e.y>g.camera.y+35&&e.y<g.camera.y+VIEW_H+35);
+    if(visible.length){const target=visible.reduce((a,b)=>dist2(this,a)<dist2(this,b)?a:b);g.lasers.push({x:target.x,y1:g.camera.y+20,y2:g.camera.y+VIEW_H-15,warn:.72,life:.27,hit:false,damage:86*this.damageMod*(1+(w.laser-1)*.4)});showToast('ORBITAL STRIKE INBOUND',.85);this.cooldowns.laser=Math.max(2.4,5.3-w.laser*.48)}
+   }
+  }
  }
  takeDamage(amount,g){
   if(this.invuln>0||g.state!=='running')return;this.hp-=amount;this.invuln=.82;g.stats.damageTaken+=amount;g.shake=Math.max(g.shake,11);g.flash=.15;g.damageText(this.x,this.y-34,amount,'#ff7285');g.particleBurst(this.x,this.y,'#ff4d67',14,190);audio.play('hurt');
@@ -408,7 +422,7 @@ class Game{
   if(this.time>=120&&!this.bossesSpawned[120]){this.bossesSpawned[120]=true;this.spawnBoss(1)}
   if(this.time>=240&&!this.bossesSpawned[240]){this.bossesSpawned[240]=true;this.spawnBoss(2)}
   this.spawnClock-=dt;
-  if(this.spawnClock<=0&&this.enemies.length<75){this.spawnEnemy();this.spawnClock=Math.max(.28,1.35-this.time*.003)+rand(-.16,.22)}
+  if(this.spawnClock<=0&&this.enemies.length<55){this.spawnEnemy();this.spawnClock=Math.max(.72,1.55-this.time*.0028)+rand(-.08,.12)}
   this.crystalClock-=dt;if(this.crystalClock<=0){this.spawnCrystal();this.crystalClock=rand(24,34)}
   this.ensurePlatformsAround(this.player.x);
    this.player.update(dt,this);
@@ -430,7 +444,7 @@ class Game{
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
  }
  spawnEnemy(){
-  const side=Math.random()<.5?-1:1,x=this.player.x+side*rand(VIEW_W*.62,VIEW_W*.9);let type='crawler';
+  const side=Math.random()<.5?-1:1,x=this.player.x+side*rand(VIEW_W*.43,VIEW_W*.56);let type='crawler';
   const roll=Math.random();
   if(this.time>12&&roll>.67)type='flyer';
   if(this.time>60&&roll>.89)type='brute';
@@ -439,7 +453,7 @@ class Game{
  }
  spawnBoss(number){
   const x=this.player.x+(Math.random()<.5?-1:1)*VIEW_W*.58;
-  const boss=new Enemy('boss',x,FLOOR-65,number,true);boss.name=number===1?'BREACH SENTINEL':'CORE WARDEN';boss.maxHp*=number===2?1.45:1;boss.hp=boss.maxHp;this.enemies.push(boss);this.bossRef=boss;
+  const boss=new Enemy('boss',x,FLOOR-65,number,true);boss.name=number===1?'BREACH SENTINEL':'CORE WARDEN';boss.maxHp*=number===2?1.35:1;boss.hp=boss.maxHp;this.enemies.push(boss);this.bossRef=boss;
   showToast(number===1?'WARNING // SENTINEL DETECTED':'WARNING // CORE WARDEN DETECTED',3);audio.play('boss');this.shake=18;
  }
  spawnCrystal(){
