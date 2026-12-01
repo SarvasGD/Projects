@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#2a1a10">
 <meta name="description" content="ТАРАКАНЬИ БЕГА / ROACH RUSH — аркада-перевёртыш «прихлопни крота»: ты не молоток, ты таракан. Ешь, уворачивайся, собирай мутации, переживи Бабушку.">
 <title>ТАРАКАНЬИ БЕГА — Roach Rush</title>
-<meta name="roachrush-build" content="261201-0549">
+<meta name="roachrush-build" content="261201-0615">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c8842c'/%3E%3Cellipse cx='16' cy='19' rx='8' ry='9' fill='%238a5a2b'/%3E%3Cellipse cx='16' cy='19' rx='3' ry='7' fill='%236b4423'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%235c3a1c'/%3E%3Cpath d='M13 7 L7 2 M19 7 L25 2' stroke='%235c3a1c' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -314,10 +314,14 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
         <div id="upgRow"></div>
       </div>
       <div class="hudBox" id="timeBox"><div id="clock">0:00</div><div id="waveTag">ВОЛНА 1</div></div>
-      <div class="hudBox" id="scoreBox">
-        <div id="score">0</div>
-        <div id="combo">x1</div>
-        <div id="comboBox"><i></i></div>
+      <div style="display:flex;align-items:flex-start;gap:8px;pointer-events:auto">
+        <div class="hudBox" id="scoreBox">
+          <div id="score">0</div>
+          <div id="combo">x1</div>
+          <div id="comboBox"><i></i></div>
+        </div>
+        <button class="btn ghost sm" id="btnHudPause" type="button" aria-label="Pause"
+          style="width:42px;height:42px;min-width:42px;padding:4px;pointer-events:auto;font-size:18px">Ⅱ</button>
       </div>
     </div>
     <div id="bossWrap"><div id="bossName">НАКОРМИ БАБУШКУ</div><div id="bossFed">СКОРМЛЕНО: 0 / 45</div><div id="bossBar"><i></i></div></div>
@@ -415,7 +419,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
       <div class="setRow"><span data-i18n="flash">Вспышки ударов</span><div class="switch on" id="swFlash"><i></i></div></div>
       <div class="setRow"><span data-i18n="hitstop">Стоп-кадр при ударе</span><div class="switch on" id="swStop"><i></i></div></div>
       <div class="setRow"><span data-i18n="telegraphs">Подсказки опасностей</span><div class="switch on" id="swTel"><i></i></div></div>
-      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261201-0549</div>
+      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261201-0615</div>
       <div class="rowBtns"><button class="btn ghost" id="btnSetBack" data-i18n="back">← НАЗАД</button></div>
     </div>
   </div>
@@ -462,7 +466,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
   <div id="toast"></div>
 </div>
 <script>
-const BUILD_ID="261201-0549";
+const BUILD_ID="261201-0615";
 /* =====================================================================
    ТАРАКАНЬИ БЕГА / ROACH RUSH  —  reverse whack-a-mole roguelite arcade
    Один файл, ноль зависимостей: Canvas2D + WebAudio, всё рисуется кодом.
@@ -1183,7 +1187,7 @@ const UPGRADES=[
  {id:'burpfuel',ico:'🍾',rar:'c',max:1,name:{ru:'Газировка',en:'Fizzy fuel'},
   desc:{ru:'Отрыжка возвращает 45% дыхалки',en:'Burp returns 45% stamina'},ap:p=>p.up.burpFuel=.45},
  {id:'gold',ico:'⭐',rar:'e',max:2,name:{ru:'Золотой зуб',en:'Gold tooth'},
-  desc:{ru:'Золотая еда вдвое чаще и держится дольше',en:'Golden food twice as often and lasts longer'},ap:p=>p.up.gold+=1},
+  desc:{ru:'Золотая еда и пикапы появляются чаще',en:'Golden food and pickups appear more often'},ap:p=>p.up.gold+=1},
  {id:'heal',ico:'🍎',rar:'r',max:1,name:{ru:'Витамин',en:'Vitamin'},
   desc:{ru:'Каждая 12-я съеденная порция лечит 1 сердце',en:'Every 12th bite heals 1 heart'},ap:p=>p.up.foodHeal=12},
  {id:'thief',ico:'🧀',rar:'e',max:1,name:{ru:'Вор',en:'Cheese thief'},
@@ -1461,7 +1465,7 @@ const ZONE_DEF={
   poison:{col:'#a3d94a',col2:'rgba(163,217,74,.34)',dmg:1,tick:1.05,slow:.15,ico:'☠',labelRu:'ЯД',labelEn:'POISON'},
   steam :{col:'#cfe6ef',col2:'rgba(207,230,239,.30)',dmg:1,tick:1.25,slow:.10,ico:'♨',labelRu:'ПАР',labelEn:'STEAM'},
   shards:{col:'#dfe8ee',col2:'rgba(223,232,238,.22)',dmg:1,tick:1.15,slow:.05,ico:'✦',labelRu:'ОСКОЛКИ',labelEn:'SHARDS'},
-  puddle:{col:'#8a5a2b',col2:'rgba(122,84,44,.30)',dmg:0,tick:0,slow:.50,ico:'💧',labelRu:'ЛУЖА',labelEn:'PUDDLE'},
+  puddle:{col:'#59c2e8',col2:'rgba(89,194,232,.34)',dmg:0,tick:0,slow:.50,ico:'💧',labelRu:'ЛУЖА',labelEn:'PUDDLE'},
   jam   :{col:'#c0392b',col2:'rgba(192,57,43,.30)',dmg:0,tick:0,slow:.45,ico:'🍯',labelRu:'ВАРЕНЬЕ',labelEn:'JAM'},
   web   :{col:'#e8eef2',col2:'rgba(232,238,242,.34)',dmg:0,tick:0,slow:.62,ico:'🕸',labelRu:'ПАУТИНА',labelEn:'WEB'},
   oil   :{col:'#4a4a55',col2:'rgba(60,60,72,.30)',dmg:0,tick:0,slow:.30,ico:'🛢',labelRu:'МАСЛО',labelEn:'OIL'}
@@ -1512,7 +1516,13 @@ function spawnHazard(type,x,y,opt){
   const h={type,x,y,t:0,phase:opt.phase||'warn',warn:D.warn,hit:D.hit,r:(D.r||0)*(opt.scale||1),
     dmg:D.dmg,seed:R(99),boss:!!opt.boss,scale:opt.scale||1,hitDone:false,item:null,
     after:D.after,ax:0,bx:0,ang:0,dx:0,dy:0,speed:D.speed||0,life:opt.life||0,stun:0,target:opt.target||null};
-  if(type==='press'){ h.item=opt.item||PICK(PRESS_ITEMS); if(h.item==='sugar'){ h.after=null; h.r*=.62; } }
+  if(type==='press'){
+    h.item=opt.item||PICK(PRESS_ITEMS);
+    // One press event must produce a consequence that matches the actual object.
+    const afterByItem={mug:null,glass:'shards',pan:null,sandwich:null,bottle:'puddle',jar:'jam',sugar:null};
+    h.after=afterByItem[h.item];
+    if(h.item==='sugar') h.r*=.62;
+  }
   if(type==='news'||type==='vacuum'){
     const d=opt.dir||PICK([{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]);
     h.dx=d.x; h.dy=d.y; h.ang=Math.atan2(d.y,d.x);
@@ -1583,6 +1593,16 @@ function impact(h){
     else {
       const d=shapeDist(p,s);
       if(d<30 && !p.hiding){ closeCall(p,h.x,h.y); }
+    }
+  }
+  if(h.type==='press'&&h.item==='pan'){
+    for(const pr of G.preds){
+      const bodyR=pr.type==='cat'?78:(pr.type==='gecko'?36:24);
+      if(dist(pr.x,pr.y,h.x,h.y)<h.r*.72+bodyR){
+        pr.stun=Math.max(pr.stun||0,1.6);
+        pop(LANG==='ru'?'ОГЛУШЁН!':'STUNNED!',pr.x,pr.y-34,'#ffd769',22,.9);
+        burst(pr.x,pr.y,10,['#ffd769','#fff'],{sp:180,r:4,g:90,dur:.45});
+      }
     }
   }
   if(hitAny) hitStop(.06);
@@ -2236,6 +2256,16 @@ function spawnOneHazard(){
 }
 function updateDirector(dt){
   const I=G.intensity;
+  // Mutations are earned through gameplay score, not handed out by a timer.
+  const mutationPlayer=G.players[0];
+  if(G.state==='play'&&mutationPlayer&&['run','daily','endless'].includes(G.mode)
+     && mutationPlayer.score>=G.nextMutationScore){
+    G.mutationLevel=(G.mutationLevel||0)+1;
+    // Provisional milestones: 1500, 3500, 6000, 9000, 12500...
+    G.nextMutationScore += 2000 + (G.mutationLevel-1)*500;
+    openDraft();
+    if(G.state==='cards') return;
+  }
   // --- еда ---
   G.foodT-=dt;
   const wantFood = G.mode==='zen'? 26 : 13+Math.round(I*10);
@@ -2293,7 +2323,7 @@ function updateDirector(dt){
       banner(T('waveUp')+' '+G.wave,T('danger'),1.7);
       SFX('wave');
       for(const p of G.players){ if(p.up.armorWave) p.armorCharges=1; if(p.up.shieldWave) p.shield=Math.max(p.shield,1); }
-      if(G.mode==='run'||G.mode==='daily') openDraft();
+      // Mutation drafts are triggered by score milestones, not wave timing.
     }
   } else {
     if(G.t>=G.nextWaveAt){
@@ -3533,6 +3563,7 @@ function openVersus(){
 function resetWorld(){
   G.t=0; G.timeScale=1; G.score=0; G.coins=0;
   G.wave=1; G.nextWaveAt=32; G.intensity=0;
+  G.mutationLevel=0; G.nextMutationScore=1500;
   G.foodT=.1; G.pickupT=11; G.hazT=1.5; G.predT=4;
   G.foods=[]; G.pickups=[]; G.hazards=[]; G.zones=[]; G.preds=[];
   G.parts=[]; G.pops=[]; G.decals=[]; G.decoys=[];
