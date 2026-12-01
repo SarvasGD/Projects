@@ -1744,7 +1744,9 @@ function eatFood(p,type,x,y){
   if(G.state==='play') SAVE.totals.food++;
   if(p.up.foodHeal && p.eaten%p.up.foodHeal===0 && p.hp<p.maxHp){ p.hp++; pop('❤️',x,y-40,'#ff6a58',28,1.1); SFX('power'); }
   if(d.special==='star'){ p.starT=7.5; p.magnetT=Math.max(p.magnetT,5);
-    comicPop(x,y-20,{ru:'ЗОЛОТО!',en:'GOLDEN!'}); addFlash(.3,'#ffd769'); SFX('power'); }
+    comicPop(x,y-20,{ru:'ЗОЛОТО!',en:'GOLDEN!'});
+    pop(LANG==='ru'?'НЕУЯЗВИМОСТЬ + МАГНИТ':'INVULNERABILITY + MAGNET',x,y+18,'#ffd769',16,.95);
+    addFlash(.3,'#ffd769'); SFX('power'); }
   if(type==='candy'){ G.coins+=2; SAVE.coins+=2; }
   const cols={crumb:['#d9a05b','#c9a76f'],sugar:['#fffaf0','#dfe8ee'],cheese:['#ffc93c','#e8a420'],
     pizza:['#ffd98a','#ef4b3c'],cake:['#f6e2bb','#ef4b3c'],apple:['#ef4b3c','#6f9c2c'],candy:['#ffd769','#fff']}[type]||['#fff'];
@@ -3906,6 +3908,7 @@ function wire(){
   $('btnNestBack').onclick=()=>{ SFX('back'); setText($('mCoins'),String(SAVE.coins)); showScreen('menu'); };
   $('btnSetBack').onclick=()=>{ SFX('back'); showScreen(settingsFrom==='pause'?'pause':'menu'); };
   $('btnPauseSet').onclick=()=>{ clickSound(); settingsFrom='pause'; renderSettings(); showScreen('settings'); };
+  $('btnHudPause').onclick=()=>{ if(G.state==='play'){ SFX('back'); togglePause(true); } };
   $('btnResume').onclick=()=>{ togglePause(false); };
   $('btnQuit').onclick=()=>{ SFX('back'); toMenu(); };
   $('btnAgain').onclick=()=>{ clickSound(); const m=G.mode==='daily'?'daily':G.mode;
