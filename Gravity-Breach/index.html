@@ -358,16 +358,16 @@ this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
    }
   }
   if(w.saws>0){
-   this.sawAngle+=dt*(2.5+w.saws*.18);const count=Math.min(5,1+Math.floor((w.saws-1)*.9)),radius=40+w.saws*3;
+   this.sawAngle+=dt*(2.5+w.saws*.18);const count=Math.min(5,2+Math.floor((w.saws-1)*.9)),radius=42+w.saws*3;
    for(let i=0;i<count;i++){const a=this.sawAngle+i*Math.PI*2/count,sx=this.x+Math.cos(a)*radius,sy=this.y+Math.sin(a)*radius*.98;
-    for(const e of g.enemies){if(e.dead)continue;if((sx-e.x)**2+(sy-e.y)**2<(e.r+18)**2){const id=e.id,cd=this.sawHits.get(id)||0;if(g.time-cd>.32){e.takeDamage((18+w.saws*3)*this.damageMod,g,true);this.sawHits.set(id,g.time);if(!e.boss){e.vx+=Math.cos(a)*130}}}}
+    for(const e of g.enemies){if(e.dead)continue;if((sx-e.x)**2+(sy-e.y)**2<(e.r+18)**2){const id=e.id,cd=this.sawHits.get(id)||0;if(g.time-cd>.28){e.takeDamage((22+w.saws*2)*this.damageMod,g,true);this.sawHits.set(id,g.time);if(!e.boss){e.vx+=Math.cos(a)*130}}}}
    }
   }
   if(w.laser>0){
    this.cooldowns.laser-=dt*this.fireRate;
    if(this.cooldowns.laser<=0){
     const visible=g.enemies.filter(e=>!e.dead&&e.x>g.camera.x-70&&e.x<g.camera.x+VIEW_W+70&&e.y>g.camera.y+35&&e.y<g.camera.y+VIEW_H+35);
-    if(visible.length){const target=visible.reduce((a,b)=>dist2(this,a)<dist2(this,b)?a:b);g.lasers.push({x:target.x,y1:g.camera.y+20,y2:g.camera.y+VIEW_H-15,warn:.72,life:.27,hit:false,damage:86*this.damageMod*(1+(w.laser-1)*.4)});showToast('ORBITAL STRIKE INBOUND',.85);this.cooldowns.laser=Math.max(2.4,5.3-w.laser*.48)}
+    if(visible.length){const target=visible.reduce((a,b)=>dist2(this,a)<dist2(this,b)?a:b);g.lasers.push({x:target.x,y1:g.camera.y+20,y2:g.camera.y+VIEW_H-15,warn:.42,life:.27,hit:false,targetId:target.id,damage:86*this.damageMod*(1+(w.laser-1)*.4)});showToast('ORBITAL STRIKE INBOUND',.85);this.cooldowns.laser=Math.max(2.4,5.3-w.laser*.48)}
    }
   }
  }
@@ -523,7 +523,7 @@ class Game{
   const p=this.player;p.hp=Math.min(p.maxHp,p.hp+22);this.gainXP(34);this.particleBurst(chest.x,chest.y,'#ffcf65',26,210);this.shake=7;audio.play('pickup');showToast('SUPPLY CACHE // +34 XP · HULL RESTORED',2.1)
  }
  updateLasers(dt){
-  for(const b of this.lasers){if(b.warn>0){b.warn-=dt;if(b.warn<=0&&!b.hit){b.hit=true;for(const e of this.enemies){if(!e.dead&&Math.abs(e.x-b.x)<48&&e.y>b.y1&&e.y<b.y2)e.takeDamage(b.damage,this,false)}this.shake=Math.max(this.shake,9);this.flash=.08;this.particleBurst(b.x,this.player.y,'#83fbff',14,220)}}else b.life-=dt}
+  for(const b of this.lasers){if(b.warn>0){const locked=b.targetId?this.enemies.find(e=>e.id===b.targetId&&!e.dead):null;if(locked)b.x=locked.x;b.warn-=dt;if(b.warn<=0&&!b.hit){b.hit=true;for(const e of this.enemies){if(!e.dead&&Math.abs(e.x-b.x)<48&&e.y>b.y1&&e.y<b.y2)e.takeDamage(b.damage,this,false)}this.shake=Math.max(this.shake,9);this.flash=.08;this.particleBurst(b.x,this.player.y,'#83fbff',14,220)}}else b.life-=dt}
   this.lasers=this.lasers.filter(b=>b.warn>0||b.life>0)
  }
  endRun(){
@@ -576,7 +576,7 @@ class Game{
   for(const b of this.lasers){if(b.warn>0){ctx.strokeStyle='rgba(255,173,73,'+(0.25+Math.sin(this.time*24)*.22)+')';ctx.lineWidth=3;ctx.setLineDash([12,12]);ctx.beginPath();ctx.moveTo(b.x,b.y1);ctx.lineTo(b.x,b.y2);ctx.stroke();ctx.setLineDash([])}else{ctx.save();ctx.globalAlpha=clamp(b.life/.27,0,1);ctx.shadowBlur=42;ctx.shadowColor='#b8ffff';ctx.fillStyle='#ddffff';ctx.fillRect(b.x-13,b.y1,26,b.y2-b.y1);ctx.fillStyle='#00eaff';ctx.fillRect(b.x-38,b.y1,76,b.y2-b.y1);ctx.restore()}}
   for(const p of this.projectiles)p.draw(ctx);
   // Saw orbit visuals
-  if(this.player.weapons.saws>0){const n=Math.min(5,1+Math.floor((this.player.weapons.saws-1)*.9)),radius=40+this.player.weapons.saws*3;for(let i=0;i<n;i++){const a=this.player.sawAngle+i*Math.PI*2/n,x=this.player.x+Math.cos(a)*radius,y=this.player.y+Math.sin(a)*radius*.76;ctx.save();ctx.translate(x,y);ctx.rotate(a*2);ctx.shadowBlur=24;ctx.shadowColor='#baffff';ctx.fillStyle='#c9ffff';ctx.beginPath();for(let j=0;j<16;j++){const ang=j*Math.PI/8,rr=j%2?9:17;ctx.lineTo(Math.cos(ang)*rr,Math.sin(ang)*rr)}ctx.closePath();ctx.fill();ctx.fillStyle='#087a8c';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();ctx.restore()}}
+  if(this.player.weapons.saws>0){const n=Math.min(5,2+Math.floor((this.player.weapons.saws-1)*.9)),radius=42+this.player.weapons.saws*3;for(let i=0;i<n;i++){const a=this.player.sawAngle+i*Math.PI*2/n,x=this.player.x+Math.cos(a)*radius,y=this.player.y+Math.sin(a)*radius*.98;ctx.save();ctx.translate(x,y);ctx.rotate(a*2);ctx.shadowBlur=24;ctx.shadowColor='#baffff';ctx.fillStyle='#c9ffff';ctx.beginPath();for(let j=0;j<16;j++){const ang=j*Math.PI/8,rr=j%2?9:17;ctx.lineTo(Math.cos(ang)*rr,Math.sin(ang)*rr)}ctx.closePath();ctx.fill();ctx.fillStyle='#087a8c';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();ctx.restore()}}
   for(const e of this.enemies)e.draw(ctx);
   const lock=this.player.findTarget(this);if(lock&&lock.id){ctx.save();ctx.translate(lock.x,lock.y);ctx.strokeStyle='rgba(0,243,255,.9)';ctx.lineWidth=2;ctx.setLineDash([5,7]);ctx.shadowBlur=14;ctx.shadowColor='#00f3ff';ctx.beginPath();ctx.arc(0,0,lock.r+13,this.time*1.1,this.time*1.1+Math.PI*1.72);ctx.stroke();ctx.setLineDash([]);ctx.restore()}
   this.player.draw(ctx,this);
