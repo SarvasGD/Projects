@@ -495,8 +495,8 @@ class Game{
  openUpgrade(){
   if(this.state!=='running')return;this.state='upgrade';input.jump=false;input.dashPressed=false;
   const cards=$('cards');cards.innerHTML='';
-  const options=this.getUpgradeOptions().sort(()=>Math.random()-.5).slice(0,3);
-  for(const item of options){const card=document.createElement('button');card.type='button';card.className='upgrade-card';card.innerHTML='<div class="tag">'+item.tag+'</div><h3>'+item.title+'</h3><p>'+item.desc+'</p><div class="pick">SELECT ↗</div>';card.addEventListener('click',()=>{item.apply();this.state='running';hideOverlay();this.updateHUD();showToast(item.title.toUpperCase()+' INTEGRATED',1.4)});cards.appendChild(card)}
+  const options=this.getUpgradeOptions();for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]]}const picks=options.slice(0,3);
+  for(const item of picks){const card=document.createElement('button');card.type='button';card.className='upgrade-card';card.innerHTML='<div class="tag">'+item.tag+'</div><h3>'+item.title+'</h3><p>'+item.desc+'</p><div class="pick">SELECT ↗</div>';card.addEventListener('click',()=>{item.apply();this.state='running';hideOverlay();this.updateHUD();showToast(item.title.toUpperCase()+' INTEGRATED',1.4)});cards.appendChild(card)}
   showMenu(upgradePanel)
  }
  getUpgradeOptions(){
