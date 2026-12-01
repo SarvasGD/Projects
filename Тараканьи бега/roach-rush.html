@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#2a1a10">
 <meta name="description" content="ТАРАКАНЬИ БЕГА / ROACH RUSH — аркада-перевёртыш «прихлопни крота»: ты не молоток, ты таракан. Ешь, уворачивайся, собирай мутации, переживи Бабушку.">
 <title>ТАРАКАНЬИ БЕГА — Roach Rush</title>
-<meta name="roachrush-build" content="261125-1643">
+<meta name="roachrush-build" content="261201-0549">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c8842c'/%3E%3Cellipse cx='16' cy='19' rx='8' ry='9' fill='%238a5a2b'/%3E%3Cellipse cx='16' cy='19' rx='3' ry='7' fill='%236b4423'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%235c3a1c'/%3E%3Cpath d='M13 7 L7 2 M19 7 L25 2' stroke='%235c3a1c' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -415,7 +415,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
       <div class="setRow"><span data-i18n="flash">Вспышки ударов</span><div class="switch on" id="swFlash"><i></i></div></div>
       <div class="setRow"><span data-i18n="hitstop">Стоп-кадр при ударе</span><div class="switch on" id="swStop"><i></i></div></div>
       <div class="setRow"><span data-i18n="telegraphs">Подсказки опасностей</span><div class="switch on" id="swTel"><i></i></div></div>
-      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261125-1643</div>
+      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261201-0549</div>
       <div class="rowBtns"><button class="btn ghost" id="btnSetBack" data-i18n="back">← НАЗАД</button></div>
     </div>
   </div>
@@ -462,7 +462,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
   <div id="toast"></div>
 </div>
 <script>
-const BUILD_ID="261125-1643";
+const BUILD_ID="261201-0549";
 /* =====================================================================
    ТАРАКАНЬИ БЕГА / ROACH RUSH  —  reverse whack-a-mole roguelite arcade
    Один файл, ноль зависимостей: Canvas2D + WebAudio, всё рисуется кодом.
@@ -537,7 +537,7 @@ ru:{
   dailyPar:"Цель дня", dailyDone:"Сегодня ты уже бегал. Приходи завтра!",
   yes:"ДА", no:"НЕТ", sure:"Точно сбросить весь прогресс?",
   modeRun:"ЗАБЕГ", modeRunLead:"Классика: выживай как можно дольше, каждую волну бери мутацию. На 2:00 приходит Бабушка.",
-  modeEndless:"НОЧЬ", modeEndlessLead:"Бесконечный режим: без волн, без пощады, сложность растёт навсегда. Только рекорд.",
+  modeEndless:"НОЧЬ", modeEndlessLead:"Без выбора мутаций и без Бабушки. Сложность растёт бесконечно — цель только рекорд.",
   modeZen:"СПОКОЙНЫЙ СТОЛ", modeZenLead:"Без опасностей. Просто еда, комбо и музыка — чтобы потренироваться и расслабиться.",
   tip1:"СОВЕТ: рывок даёт неуязвимость — проходи сквозь удар в последний момент.",
   tip2:"СОВЕТ: сытость замедляет. Наелся до отказа — сделай отрыжку и получи бонус.",
@@ -578,7 +578,7 @@ en:{
   dailyPar:"Today's target", dailyDone:"You already ran today. Come back tomorrow!",
   yes:"YES", no:"NO", sure:"Really wipe all progress?",
   modeRun:"THE RUN", modeRunLead:"Classic: survive as long as you can, draft a mutation every wave. Grandma shows up at 2:00.",
-  modeEndless:"THE NIGHT", modeEndlessLead:"Endless: no waves, no mercy, difficulty climbs forever. Pure highscore.",
+  modeEndless:"THE NIGHT", modeEndlessLead:"No mutation drafts or Grandma. Difficulty keeps rising — chase a high score.",
   modeZen:"QUIET TABLE", modeZenLead:"No hazards. Just food, combos and music — practice and chill.",
   tip1:"TIP: dashing grants invulnerability — slip through a hit at the last moment.",
   tip2:"TIP: fullness slows you down. When stuffed, burp for a bonus.",
@@ -1020,9 +1020,13 @@ function drawRoach(g,o){
 
 /* --- ЕДА и ПИКАПЫ --- */
 function drawFood(g,f,t){
-  const s=f.r, wob=Math.sin(t*3+f.seed)*1.4, fl=f.float?Math.sin(t*4+f.seed)*2:0;
-  g.save(); g.translate(f.x,f.y+fl);
-  if(f.float) shadowBlob(g,0,10,wob*.4+s,s*.45,.25); else shadowBlob(g,1,3,s*.95,s*.42,.3);
+  const s=f.r, wob=Math.sin(t*3+f.seed)*1.4, z=f.float?Math.max(0,f.z||0):0;
+  g.save();
+  // Vertical height is visual only: the food's tabletop position (f.x/f.y) never drifts.
+  if(z>0) shadowBlob(g,f.x+1,f.y+3,s*.95+z*.08,s*.42+z*.04,.3);
+  g.translate(f.x,f.y-z);
+  if(z>0) g.scale(1+z*.002,1+z*.002);
+  else shadowBlob(g,1,3,s*.95,s*.42,.3);
   g.rotate(f.rot||0); g.translate(0,wob*.25);
   const d=FOOD_DEF[f.type];
   switch(f.type){
@@ -1383,7 +1387,7 @@ function spawnFood(n,opt){
     if(!inPlay(pt.x,pt.y,20)) continue;
     const type = opt.type || foodWeighted();
     G.foods.push({type,x:clamp(pt.x,PLAY.x+16,PLAY.x+PLAY.w-16),y:clamp(pt.y,PLAY.y+16,PLAY.y+PLAY.h-16),
-      r:FOOD_DEF[type].r, rot:R(TAU), seed:R(10), t:0, life:opt.life||0, float:!!opt.float, vy:opt.vy||0});
+      r:FOOD_DEF[type].r, rot:R(TAU), seed:R(10), t:0, life:opt.life||0, float:!!opt.float, z:opt.float?90:0});
   }
   if(G.foods.length>150) G.foods.splice(0,G.foods.length-150);
 }
@@ -1409,7 +1413,7 @@ function updateFood(dt){
   }
   for(let i=G.foods.length-1;i>=0;i--){
     const f=G.foods[i]; f.t+=dt;
-    if(f.float){ f.y+=f.vy*dt; f.vy+=260*dt; if(f.vy>0&&f.y>PLAY.y+PLAY.h-20){f.float=false;} }
+    if(f.float){ f.z=Math.max(0,(f.z||90)-300*dt); if(f.z<=0){f.z=0;f.float=false;} }
     f.x=clamp(f.x,PLAY.x+8,PLAY.x+PLAY.w-8); f.y=clamp(f.y,PLAY.y+8,PLAY.y+PLAY.h-8);
     if(f.life){ f.life-=dt; if(f.life<=0){ G.foods.splice(i,1); continue; } }
     for(const p of ps){
@@ -1512,12 +1516,14 @@ function spawnHazard(type,x,y,opt){
   if(type==='news'||type==='vacuum'){
     const d=opt.dir||PICK([{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]);
     h.dx=d.x; h.dy=d.y; h.ang=Math.atan2(d.y,d.x);
-    h.ax=(type==='vacuum'?105:112); h.bx=(D.w/2);
+    h.ax=(type==='vacuum'?105:(D.h||170)/2); h.bx=(D.w||210)/2;
     // стартуем за пределами стола, едем через всю площадку
     const cx=opt.cx!==undefined?opt.cx:PLAY.x+PLAY.w/2, cy=opt.cy!==undefined?opt.cy:PLAY.y+PLAY.h/2;
     const off = (d.x? PLAY.w/2 : PLAY.h/2) + 260;
     h.x=cx-d.x*off; h.y=cy-d.y*off;
     h.tx=cx+d.x*off; h.ty=cy+d.y*off;
+    const travelSpeed=h.speed*(type==='news'?1.15:1);
+    if(travelSpeed>0) h.hit=dist(h.x,h.y,h.tx,h.ty)/travelSpeed+.05;
   }
   if(type==='trap'){ h.phase='armed'; h.life=opt.life||26; }
   if(type==='spider'){ h.y0=y-520; }
