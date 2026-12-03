@@ -1,7 +1,7 @@
 # Google Search AI Chat Organizer
 
 **Версия в main:** 0.4.3  
-**Кандидат в PR #19:** 0.5.0 — раздельные Save/Restore, импорт истории с Progress/Resume/Retry и независимый AI-QA workflow. **55/55 DOM-тестов + Playwright Chromium прошли** на финальном head. Независимый AI-review ещё ожидается.
+**Кандидат в PR #19:** 0.5.1 — импорт истории с Progress/Resume/Retry, раздельные Save/Restore и независимый AI-QA workflow. **59/59 DOM-тестов + Playwright Chromium прошли** на финальном head 6d1c8556. Независимый AI-review ещё ожидается.
 
 Расширение Manifest V3 для Яндекс Браузера, Vivaldi, Opera и Chromium. Заменяет штатную область истории Google AI Mode деревом папок и локальным поиском.
 
@@ -139,7 +139,7 @@ E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
 Подробно: Документация/Регламент-разработки-и-межнейросетевого-QA.md.
 
 
-## Импорт доступной истории Google AI Mode — v0.5.0 candidate
+## Импорт доступной истории Google AI Mode — v0.5.1 candidate
 
 В панели появилась секция **«Импорт истории»**. Она последовательно открывает подтверждённые stable-ID диалоги через штатный список Google в текущей вкладке и сохраняет локальный текстовый индекс и число реплик пользователя.
 
@@ -163,9 +163,20 @@ E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
 Chrome Storage API: `storage.local` имеет стандартную квоту 10 MB, которую расширение может увеличить разрешением `unlimitedStorage`: https://developer.chrome.com/docs/extensions/reference/api/storage.
 
 
-Проверки v0.5.0:
+Проверки v0.5.1:
 - Push CI: https://github.com/SarvasGD/Projects/actions/runs/47164335924
 - PR CI: https://github.com/SarvasGD/Projects/actions/runs/47164350100
-- Code head: `f586efd008949bef830639729fe0a4e96c185fd4`; latest PR branch head after scoped Claude reviewer instructions: `e7ecdf42f30688caad0b817646fad01c6348f82b`.
-- Final push CI: https://github.com/SarvasGD/Projects/actions/runs/47165525471 — 55/55 DOM + Playwright Chromium passed.
-- Final PR CI: https://github.com/SarvasGD/Projects/actions/runs/47165538127 — 55/55 DOM + Playwright Chromium passed.
+- Initial importer code head v0.5.0: f586efd008949bef830639729fe0a4e96c185fd4.
+- v0.5.1 hardening commits: 56ad56ca9bf7666447aa0d998c34df8c6ebfa36c and 6d1c8556184192678fbcdc059b04e1c6bed588fe.
+- Push CI: https://github.com/SarvasGD/Projects/actions/runs/47167751327 — 59/59 DOM + Playwright Chromium passed.
+- PR CI: https://github.com/SarvasGD/Projects/actions/runs/47167765603 — 59/59 DOM + Playwright Chromium passed.
+
+
+### v0.5.1 importer hardening
+
+- Run-generation token invalidates stale async steps immediately on Pause/Resume/Retry; an old pending step cannot click or write after a pause.
+- Importer progress writes return an explicit success result. Navigation and cursor advancement stop if queue/progress or captured chat data could not be saved.
+- A stale pending current key is cleared before programmatic native click. When Google omits a usable content ID/URL, fallback acceptance requires a fresh native-row click for the same stable key plus changed conversation content.
+- Loading state has a bounded wait (25 busy passes); permanently busy pages become failed/retryable instead of looping forever.
+- Texts reaching the 100,000-character extraction limit carry an explicit truncation flag and are not considered fully imported. Existing truncated entries are not silently skipped on the next import.
+- Regression coverage added for in-flight Pause, progress-write failure, transcript-write failure and truncation at the extraction cap.

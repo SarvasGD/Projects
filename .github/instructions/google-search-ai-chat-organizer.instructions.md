@@ -36,7 +36,7 @@ Prioritize:
 For every finding, provide severity (P0/P1/P2/P3), file and function/line, trigger scenario, user impact, and a concrete regression test or reproduction. Distinguish a confirmed bug from an unverified live-Google hypothesis. Do not label independent review as passed unless this review submission exists on the PR.
 
 
-## History importer v0.5.0 review invariants
+## History importer v0.5.1 review invariants
 
 - Import is user-initiated and runs sequentially in the active Google AI Mode tab. Do not suggest private Google APIs, cookies, hidden endpoints, or background account scraping.
 - Start is allowed only after a complete stable-ID history scan without ambiguous rows.
@@ -48,3 +48,13 @@ For every finding, provide severity (P0/P1/P2/P3), file and function/line, trigg
 - Do not silently drop old indexed text: the prior 100-chat rolling body cap was removed. Manifest requests unlimitedStorage, but review quota handling, disk growth, failed writes, and backups.
 - Backup schema v2 includes importer progress and must remain backward-compatible with v1 backup files.
 - Text content extraction currently limits one conversation to 100,000 characters; treat truncation as an explicit limitation, not full transcript guarantee.
+
+
+## v0.5.1 importer hardening
+
+- Verify run-generation invalidation after Pause/Resume/Retry; stale async work must not click or advance state.
+- Verify every queue/progress and chat-body write outcome is awaited. Storage/quota failures must pause and prevent navigation/completion.
+- Verify no-ID fallback requires a fresh native-row click for the exact queued stable key; fingerprint change alone is not target proof.
+- Verify the 25-pass busy timeout cannot loop forever and becomes retryable.
+- Verify textTruncated metadata persists through normalization and backup; truncated bodies remain partial and are not skipped as complete.
+- Review failure injection tests for observable behavior and check all storage/async interleavings.

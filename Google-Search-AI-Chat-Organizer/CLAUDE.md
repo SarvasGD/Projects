@@ -23,7 +23,7 @@ The active extension root is this directory: its root `manifest.json` loads only
 - The active Google history DOM is unstable. Fixtures are not proof of live DOM selectors; distinguish confirmed live evidence from hypotheses.
 - `chrome.storage.local` is browser-profile scoped. It is not a user-selected filesystem path and it is not automatically shared by Yandex Browser and Vivaldi.
 
-## Importer invariants (v0.5.0)
+## Importer invariants (v0.5.1)
 
 - Import is explicitly user-initiated, sequential and operates through the currently open Google AI Mode tab.
 - No private Google APIs, cookies, hidden endpoints or background scraping.
@@ -52,3 +52,13 @@ The active extension root is this directory: its root `manifest.json` loads only
 - `npm test`
 - `npm run test:browser`
 - `npm run test:all`
+
+
+## v0.5.1 hardening invariants
+
+- A generation token invalidates stale async work immediately when Pause is clicked. Re-check the generation after awaits and before native click, capture, cursor update and rescheduling.
+- A failed storage write is not a successful step. Stop the queue, pause with storage-error, and do not navigate or mark the item complete until both chat data and importer progress are persisted.
+- If Google omits a route/content ID, a changed transcript fingerprint alone is insufficient: require fresh evidence from a native row click for the same queued stable ID.
+- Bound busy/loading checks; a page that never settles must fail/retry instead of looping indefinitely.
+- Carry textTruncated metadata across storage, migration and backups. Never call a body at the 100,000-character extraction limit complete if it was truncated.
+- Review the new regressions for Pause races, quota/write failure, and transcript truncation, not just the earlier v0.5.0 importer tests.
