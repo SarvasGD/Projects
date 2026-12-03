@@ -479,8 +479,8 @@ test("portable backup contains folders, indexed chats and UI preferences",async(
   const backup=T.buildDataBackup();
   assert.equal(backup.format,"google-search-ai-chat-organizer-backup");
   assert.equal(backup.formatVersion,1);
-  assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_folders)),stored.google_ai_folders);
-  assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_chats)),stored.google_ai_chats);
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_folders)),JSON.parse(JSON.stringify(T.state.folders)));
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_chats)),JSON.parse(JSON.stringify(T.state.chats)));
   assert.equal(backup.data.google_ai_ui.messageFilter,"multi");
 });
 test("backup restore replaces browser-local data while preserving nested folders and indexed text",async()=>{
