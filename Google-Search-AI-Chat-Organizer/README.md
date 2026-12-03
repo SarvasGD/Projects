@@ -1,7 +1,7 @@
 # Google Search AI Chat Organizer
 
 **Версия в main:** 0.4.3  
-**UI-кандидат:** 0.4.4 — раздельные кнопки резервного копирования вместо общего значка; PR подготавливается. База v0.4.3 прошла 41/41 DOM-тестов и Playwright Chromium.
+**UI-кандидат:** 0.4.4 — раздельные кнопки резервного копирования вместо общего значка; [PR #19](https://github.com/SarvasGD/Projects/pull/19). CI прошёл: 41/41 DOM-тестов и Playwright Chromium. Независимый AI-review ещё не выполнен.
 
 Расширение Manifest V3 для Яндекс Браузера, Vivaldi, Opera и Chromium. Заменяет штатную область истории Google AI Mode деревом папок и локальным поиском.
 
