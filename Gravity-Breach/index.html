@@ -11,7 +11,7 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d16;color:#e8faff;font-family:Inter,Segoe UI,Arial,sans-serif}
 body{display:grid;place-items:center}
 #frame{position:relative;width:min(100vw,160vh);height:min(100vh,62.5vw);aspect-ratio:16/10;overflow:hidden;background:#0b0e14;box-shadow:0 0 80px #001c29}
-canvas{display:block;width:100%;height:100%;image-rendering:auto}
+canvas{display:block;width:100%;height:100%;image-rendering:auto;touch-action:none}
 #hud{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}
 #hud.visible{opacity:1}
 .hud-top{position:absolute;left:2.1%;right:2.1%;top:2%;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -102,12 +102,12 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
   <p class="subtitle">VERTICAL BREACH — Push across an open-ended industrial megastructure. Keep moving, ride the platforms, burn your jet fuel and stay ahead of the swarm.</p>
   <div class="menu-rule"></div>
   <div class="control-grid">
-   <div class="control"><b>A / D · ← / →</b>Move with inertia</div>
-   <div class="control"><b>W / SPACE · ↑</b>Jump / hold for jetpack</div>
-   <div class="control"><b>S · ↓</b>Drop through platforms</div>
-   <div class="control"><b>SHIFT / RMB</b>Dash · brief invulnerability</div>
-   <div class="control"><b>M</b>Toggle synthesized audio</div>
-   <div class="control"><b>ESC</b>Pause / resume</div>
+   <div class="control"><b>LMB · HOLD + DRAG</b>Move with mouse (touch: drag anywhere)</div>
+   <div class="control"><b>DRAG UP</b>Jump; keep pulling up to use jetpack</div>
+   <div class="control"><b>DRAG DOWN</b>Drop through a platform</div>
+   <div class="control"><b>WASD / ARROWS</b>Keyboard alternative</div>
+   <div class="control"><b>RMB / SHIFT</b>Dash · brief invulnerability</div>
+   <div class="control"><b>M / ESC</b>Sound / pause</div>
   </div>
   <button class="action" id="playBtn" type="button">CHOOSE STARTING WEAPON</button>
   <div class="menu-foot">AUTO-WEAPONS ONLINE · NO EXTERNAL ASSETS · PROCEDURAL COMBAT SYSTEM</div>
@@ -146,7 +146,7 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
 <script>
 'use strict';
 (() => {
-const VIEW_W=1600, VIEW_H=1000, WORLD_H=1250;
+const VIEW_W=1600, VIEW_H=1000, WORLD_H=1250, WORLD_W=4200;
 const FLOOR=1150, GRAVITY=1750, PLATFORM_CHUNK=1400;
 const $=id=>document.getElementById(id);
 const canvas=$('gameCanvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -154,7 +154,15 @@ const overlay=$('overlay'),startPanel=$('startPanel'),starterPanel=$('starterPan
 const hud=$('hud');
 const keys=new Set();
 const input={jump:false,down:false,dashPressed:false,mouseDash:false};
+const pointerMove={active:false,pointerId:null,startX:0,startY:0,x:0,y:0,jumpWasActive:false};
 let game=null,lastTime=0,raf=0,toastTimer=0;
+function getPointerVector(){
+ if(!pointerMove.active)return {x:0,y:0};
+ const dx=pointerMove.x-pointerMove.startX,dy=pointerMove.y-pointerMove.startY,d=Math.hypot(dx,dy);
+ if(d<10)return {x:0,y:0};
+ const strength=clamp((d-10)/(70-10),0,1);
+ return {x:dx/d*strength,y:dy/d*strength};
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -278,6 +286,7 @@ class Enemy{
    }
    if(this.boss&&this.y+this.r>FLOOR)this.y=FLOOR-this.r;
   }
+  this.x=clamp(this.x,this.r,WORLD_W-this.r);
   if(Math.abs(dx)<this.r+p.w*.42&&Math.abs(dy)<this.r+p.h*.4&&this.attackCd<=0){p.takeDamage(this.damage,g);this.attackCd=this.boss?1.15:.82;if(!this.boss&&!this.type.includes('fly'))this.vx-=dir*65}
  }
  takeDamage(amount,g,knockback=false){
@@ -311,18 +320,24 @@ class Enemy{
 
 class Player{
  constructor(startWeapon='cutter'){
-  this.x=0;this.y=1050;this.w=30;this.h=48;this.vx=0;this.vy=0;this.facing=1;this.grounded=false;this.coyote=.1;this.jumpBuffer=0;this.dropTimer=0;this.fuel=48;this.fuelMax=48;this.hp=100;this.maxHp=100;this.invuln=0;this.dashCd=0;this.dashTime=0;this.dashDir=1;this.jetFx=0;
-  this.primaryWeapon=startWeapon;this.maxWeaponSlots=3;this.speed=370;this.magnet=155;this.damageMod=1;this.fireRate=1;this.fuelRegen=1;this.jetPower=1900;this.jetEfficiency=1;this.phaseDrop=false;this.weapons={cutter:0,bombs:0,saws:0,laser:0};this.weapons[startWeapon]=1;this.passives={targeting:0,ordnance:0,gyroscope:0,reactor:0};this.evolved={cutter:false,bombs:false,saws:false,laser:false};this.cooldowns={cutter:.25,bombs:.55,laser:2.2,saw:0};this.sawAngle=0;this.sawHits=new Map();this.level=1;this.xp=0;this.nextXp=12
+  this.x=WORLD_W*.5;this.y=1050;this.w=30;this.h=48;this.vx=0;this.vy=0;this.facing=1;this.grounded=false;this.coyote=.1;this.jumpBuffer=0;this.dropTimer=0;this.fuel=20;this.fuelMax=20;this.hp=100;this.maxHp=100;this.invuln=0;this.dashCd=0;this.dashTime=0;this.dashDir=1;this.jetFx=0;
+  this.primaryWeapon=startWeapon;this.maxWeaponSlots=3;this.speed=370;this.magnet=155;this.damageMod=1;this.fireRate=1;this.fuelRegen=1;this.jetPower=2300;this.jetEfficiency=1;this.phaseDrop=false;this.weapons={cutter:0,bombs:0,saws:0,laser:0};this.weapons[startWeapon]=1;this.passives={targeting:0,ordnance:0,gyroscope:0,reactor:0};this.evolved={cutter:false,bombs:false,saws:false,laser:false};this.cooldowns={cutter:.25,bombs:.55,laser:2.2,saw:0};this.sawAngle=0;this.sawHits=new Map();this.level=1;this.xp=0;this.nextXp=12
  }
  update(dt,g){
   this.invuln=Math.max(0,this.invuln-dt);this.dashCd=Math.max(0,this.dashCd-dt);this.dropTimer=Math.max(0,this.dropTimer-dt);this.jetFx-=dt;
-  const left=keys.has('a')||keys.has('arrowleft'),right=keys.has('d')||keys.has('arrowright'),axis=(right?1:0)-(left?1:0);
-  if(this.dashTime<=0){if(axis){this.vx+=axis*1900*dt;this.facing=axis}else this.vx*=Math.pow(.0009,dt);this.vx=clamp(this.vx,-this.speed,this.speed)}
+  const left=keys.has('a')||keys.has('arrowleft'),right=keys.has('d')||keys.has('arrowright'),keyAxis=(right?1:0)-(left?1:0),pointerAxis=getPointerVector();
+  const axis=keyAxis!==0?keyAxis:pointerAxis.x;
+  const pointerJump=pointerMove.active&&pointerAxis.y<-.28;
+  if(pointerJump&&!pointerMove.jumpWasActive)input.jumpPressed=true;
+  pointerMove.jumpWasActive=pointerJump;
+  const jumpHeld=input.jump||pointerJump;
+  const downHeld=keys.has('s')||keys.has('arrowdown')||(pointerMove.active&&pointerAxis.y>.42);
+  if(this.dashTime<=0){if(Math.abs(axis)>.02){this.vx+=axis*1900*dt;this.facing=Math.sign(axis)}else this.vx*=Math.pow(.0009,dt);this.vx=clamp(this.vx,-this.speed,this.speed)}
   if(input.jumpPressed){this.jumpBuffer=.14;input.jumpPressed=false}
   this.jumpBuffer=Math.max(0,this.jumpBuffer-dt);
   if(this.grounded)this.coyote=.105;else this.coyote=Math.max(0,this.coyote-dt);
-  if(this.jumpBuffer>0&&this.coyote>0){this.vy=-420;this.grounded=false;this.coyote=0;this.jumpBuffer=0;g.particleBurst(this.x,this.y+20,'#9afaff',7,100);audio.play('jet')}
-  if(input.jump&& !this.grounded&&this.fuel>0&&this.dashTime<=0&&this.vy<100){
+  if(this.jumpBuffer>0&&this.coyote>0){this.vy=-330;this.grounded=false;this.coyote=0;this.jumpBuffer=0;g.particleBurst(this.x,this.y+20,'#9afaff',7,100);audio.play('jet')}
+  if(jumpHeld&& !this.grounded&&this.fuel>0&&this.dashTime<=0&&this.vy<100){
    this.vy-=this.jetPower*dt;this.vy=Math.max(-900,this.vy);this.fuel=Math.max(0,this.fuel-60*this.jetEfficiency*dt);
    if(this.jetFx<=0){g.particleBurst(this.x-this.facing*6,this.y+22,'#00eaff',2,75);this.jetFx=.045;audio.play('jet')}
   }else if(this.grounded)this.fuel=Math.min(this.fuelMax,this.fuel+62*this.fuelRegen*dt);
@@ -333,8 +348,9 @@ class Player{
    if(this.dropTimer<=0&&this.vy>=0){for(const p of g.platforms){if(oldBottom<=p.y+3&&this.y+this.h/2>=p.y&&this.x+this.w/2>p.x&&this.x-this.w/2<p.x+p.w){this.y=p.y-this.h/2;this.vy=0;this.grounded=true}}}
    if(this.y+this.h/2>=FLOOR){this.y=FLOOR-this.h/2;this.vy=0;this.grounded=true}
   }
-  if((keys.has('s')||keys.has('arrowdown'))&&this.dropTimer<=0&&(this.grounded||(this.phaseDrop&&!this.grounded&&this.vy>60))){this.dropTimer=this.phaseDrop?.42:.28;this.y+=12;this.vy=this.phaseDrop?Math.max(this.vy,420):110;this.grounded=false}
-this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
+  if(downHeld&&this.dropTimer<=0&&(this.grounded||(this.phaseDrop&&!this.grounded&&this.vy>60))){this.dropTimer=this.phaseDrop?.42:.28;this.y+=12;this.vy=this.phaseDrop?Math.max(this.vy,420):110;this.grounded=false}
+  this.x=clamp(this.x,this.w/2,WORLD_W-this.w/2);
+  this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
   this.updateWeapons(dt,g)
  }
  findTarget(g,range=1250){
@@ -396,7 +412,7 @@ this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
   c.shadowBlur=22;c.shadowColor='#00eaff';
   // Jet pack and exhaust
   c.fillStyle='#255365';c.fillRect(-facing*12-7,-11,15,29);c.fillStyle='#00bbd0';c.fillRect(-facing*12-4,-6,9,18);
-  if(input.jump&&!this.grounded&&this.fuel>0){c.fillStyle='#9fffff';c.beginPath();c.moveTo(-facing*14,17);c.lineTo(-facing*18,38+Math.random()*8);c.lineTo(-facing*7,19);c.fill()}
+  if((input.jump||pointerMove.active&&getPointerVector().y<-.28)&&!this.grounded&&this.fuel>0){c.fillStyle='#9fffff';c.beginPath();c.moveTo(-facing*14,17);c.lineTo(-facing*18,38+Math.random()*8);c.lineTo(-facing*7,19);c.fill()}
   // Armor silhouette
   c.fillStyle='#dceef2';c.beginPath();c.moveTo(-12,-19);c.lineTo(9,-21);c.lineTo(15,-7);c.lineTo(12,17);c.lineTo(-10,19);c.lineTo(-15,2);c.closePath();c.fill();
   c.fillStyle='#17384b';c.fillRect(-9,-7,19,21);c.fillStyle='#00eaff';c.fillRect(facing*1,-14,12,5);c.fillStyle='#e3ffff';c.fillRect(facing*7,-13,4,3);
@@ -410,23 +426,24 @@ this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
 
 class Game{
  constructor(startWeapon='cutter'){
-  this.state='menu';this.time=0;this.player=new Player(startWeapon);this.platforms=[];this.platformChunks=new Set();
+  this.state='menu';this.time=0;this.player=new Player(startWeapon);this.platforms=[];this.platformChunks=new Set();this.platformsReady=false;
   this.enemies=[];this.projectiles=[];this.particles=[];this.xpOrbs=[];this.crystals=[];this.chests=[];this.lasers=[];
-  this.camera={x:this.player.x-VIEW_W*.5,y:250};this.spawnClock=.55;this.crystalClock=13;this.bossesSpawned={120:false,240:false};this.shake=0;this.flash=0;this.magnetBurst=0;
+  this.camera={x:clamp(this.player.x-VIEW_W*.5,0,WORLD_W-VIEW_W),y:250};this.spawnClock=.55;this.crystalClock=13;this.bossesSpawned={120:false,240:false};this.shake=0;this.flash=0;this.magnetBurst=0;
   this.stats={kills:0,damage:0,damageTaken:0};this.hudClock=0;this.lastSecond=0;
   this.ensurePlatformsAround(this.player.x);
  }
- ensurePlatformsAround(x){
-  const center=Math.floor(x/PLATFORM_CHUNK);
-  for(let ci=center-3;ci<=center+3;ci++){
-   if(this.platformChunks.has(ci))continue;this.platformChunks.add(ci);const base=ci*PLATFORM_CHUNK;
-   const bands=[970,780,590,400];
+ ensurePlatformsAround(){
+  if(this.platformsReady)return;
+  this.platformsReady=true;
+  const chunks=Math.ceil(WORLD_W/PLATFORM_CHUNK),bands=[970,780,590,400];
+  for(let ci=0;ci<chunks;ci++){
+   this.platformChunks.add(ci);const base=ci*PLATFORM_CHUNK;
    for(let row=0;row<bands.length;row++){
-    const y=bands[row];this.platforms.push(new Platform(base+rand(55,155),y+rand(-22,22),rand(230,390)));
+    const y=bands[row];
+    this.platforms.push(new Platform(base+rand(55,155),y+rand(-22,22),rand(230,390)));
     this.platforms.push(new Platform(base+rand(760,850),y+rand(-22,22),rand(230,390)));
    }
   }
-  for(const ci of [...this.platformChunks])if(Math.abs(ci-center)>3){this.platformChunks.delete(ci);this.platforms=this.platforms.filter(p=>Math.floor(p.x/PLATFORM_CHUNK)!==ci)}
  }
  start(){this.state='running';hud.classList.add('visible');hideOverlay();audio.init();showToast('BREACH PROTOCOL ENGAGED',2)}
  update(dt){
@@ -465,13 +482,17 @@ class Game{
   this.chests=this.chests.filter(c=>!c.dead);
   this.enemies=this.enemies.filter(e=>!e.dead&&(e.boss||Math.abs(e.x-this.player.x)<2600));
   this.projectiles=this.projectiles.filter(p=>!p.dead&&Math.hypot(p.x-this.player.x,p.y-this.player.y)<1900);
-  this.camera.x=lerp(this.camera.x,this.player.x-VIEW_W*.5+this.player.vx*.2,Math.min(1,dt*2.6));
+  const cameraTargetX=clamp(this.player.x-VIEW_W*.5+this.player.vx*.2,0,WORLD_W-VIEW_W);
+  this.camera.x=lerp(this.camera.x,cameraTargetX,Math.min(1,dt*2.6));
   this.camera.y=lerp(this.camera.y,clamp(this.player.y-VIEW_H*.58+this.player.vy*.08,0,WORLD_H-VIEW_H),Math.min(1,dt*2.2));
   if(this.time-this.lastSecond>=.12){this.lastSecond=this.time;this.updateHUD()}
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
  }
  spawnEnemy(sideOverride=null,offset=0){
-  const side=sideOverride===null?(Math.random()<.5?-1:1):sideOverride,x=this.player.x+side*rand(VIEW_W*.39,VIEW_W*.51)+offset;let type='crawler';
+  let side=sideOverride===null?(Math.random()<.5?-1:1):sideOverride;
+  if(this.player.x<VIEW_W*.42)side=1;
+  if(this.player.x>WORLD_W-VIEW_W*.42)side=-1;
+  const x=clamp(this.player.x+side*rand(VIEW_W*.39,VIEW_W*.51)+offset,70,WORLD_W-70);let type='crawler';
   const roll=Math.random();
   if(this.time>10&&roll>.77)type='flyer';
   else if(this.time>25&&roll>.58)type='climber';
@@ -480,12 +501,13 @@ class Game{
   this.enemies.push(new Enemy(type,x,y,this.time/60));
  }
  spawnBoss(number){
-  const x=this.player.x+(Math.random()<.5?-1:1)*VIEW_W*.58;
+  const side=this.player.x<WORLD_W*.5?1:-1;
+  const x=clamp(this.player.x+side*VIEW_W*.58,70,WORLD_W-70);
   const boss=new Enemy('boss',x,FLOOR-65,number,true);boss.name=number===1?'BREACH SENTINEL':'CORE WARDEN';boss.maxHp*=number===2?1.35:1;boss.hp=boss.maxHp;this.enemies.push(boss);this.bossRef=boss;
   showToast(number===1?'WARNING // SENTINEL DETECTED':'WARNING // CORE WARDEN DETECTED',3);audio.play('boss');this.shake=18;
  }
  spawnCrystal(){
-  const side=Math.random()<.5?-1:1,x=this.player.x+side*VIEW_W*.43,y=clamp(this.player.y+rand(-220,220),100,FLOOR-90);
+  const side=this.player.x<WORLD_W*.5?1:-1,x=clamp(this.player.x+side*VIEW_W*.43,70,WORLD_W-70),y=clamp(this.player.y+rand(-220,220),100,FLOOR-90);
   this.crystals.push({x,y,r:23,life:42,dead:false,phase:rand(0,7)})
  }
  collectCrystal(crystal){
@@ -546,7 +568,7 @@ class Game{
   if(w.laser>0&&p.passives.reactor<3)add('passive:reactor','PASSIVE MODULE · LV '+p.passives.reactor,'Reactor lens','Increases orbital-strike damage and beam width. Required with maxed orbital strike for its evolution.',()=>p.passives.reactor++);
   if(p.speed<540)add('speed','MOBILITY','Kinetic actuators','Increase horizontal acceleration and top running speed.',()=>p.speed=Math.min(540,p.speed+36));
   if(p.fuelMax<190)add('fuel','MOBILITY','Capacitor reservoir','Increase jet fuel capacity and recharge speed.',()=>{p.fuelMax+=22;p.fuelRegen+=.08;p.fuel=Math.min(p.fuelMax,p.fuel+35)});
-  if(p.jetPower<2200)add('thrusters','MOBILITY','Vector thrusters','Increase jetpack lift and reduce fuel consumption. More altitude per burst.',()=>{p.jetPower=Math.min(2200,p.jetPower+140);p.jetEfficiency=Math.max(.7,p.jetEfficiency-.08)});
+  if(p.jetPower<3000)add('thrusters','MOBILITY','Vector thrusters','Increase jetpack lift and reduce fuel consumption. More altitude per burst.',()=>{p.jetPower=Math.min(3000,p.jetPower+180);p.jetEfficiency=Math.max(.65,p.jetEfficiency-.08)});
   if(!p.phaseDrop)add('phase','MOBILITY','Phase descent','Press DOWN while falling to pass through platforms instead of landing on each one.',()=>p.phaseDrop=true);
   if(p.magnet<420)add('magnet','UTILITY','Resonance magnet','Pull experience from a wider radius.',()=>p.magnet+=48);
   if(p.maxHp<190)add('hp','SURVIVAL','Reinforced chassis','Increase maximum hull integrity and repair a portion immediately.',()=>{p.maxHp+=18;p.hp=Math.min(p.maxHp,p.hp+28)});
@@ -609,10 +631,11 @@ class Game{
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*ox,dpr*oy);
   this.drawBackground(ctx);
   ctx.save();const sx=this.shake?rand(-this.shake,this.shake):0,sy=this.shake?rand(-this.shake,this.shake):0;ctx.translate(-this.camera.x+sx,-this.camera.y+sy);
-  // Open horizontal world: no side walls or fixed map width.
-  const floorX=this.camera.x-250;ctx.fillStyle='#101e2b';ctx.fillRect(floorX,FLOOR,VIEW_W+500,WORLD_H-FLOOR);ctx.fillStyle='#31566a';ctx.fillRect(floorX,FLOOR,VIEW_W+500,5);
-  ctx.fillStyle='#111f2a';ctx.fillRect(floorX,45,VIEW_W+500,18);ctx.fillStyle='#315366';ctx.fillRect(floorX,60,VIEW_W+500,4);
-  for(let x=floorX+20;x<floorX+VIEW_W+500;x+=80){ctx.fillStyle='rgba(0,243,255,.1)';ctx.fillRect(x,FLOOR+22,40,3)}
+  // First stage is a bounded horizontal arena; alternate maps can use other topologies.
+  ctx.fillStyle='#101e2b';ctx.fillRect(0,FLOOR,WORLD_W,WORLD_H-FLOOR);ctx.fillStyle='#31566a';ctx.fillRect(0,FLOOR,WORLD_W,5);
+  ctx.fillStyle='#111f2a';ctx.fillRect(0,45,WORLD_W,18);ctx.fillStyle='#315366';ctx.fillRect(0,60,WORLD_W,4);
+  for(let x=20;x<WORLD_W;x+=80){ctx.fillStyle='rgba(0,243,255,.1)';ctx.fillRect(x,FLOOR+22,40,3)}
+  for(const edgeX of [0,WORLD_W-38]){ctx.fillStyle='#0a1722';ctx.fillRect(edgeX,45,38,FLOOR-45);ctx.fillStyle='#31566a';ctx.fillRect(edgeX+7,45,4,FLOOR-45);ctx.fillStyle='rgba(0,243,255,.16)';for(let y=95;y<FLOOR-30;y+=110)ctx.fillRect(edgeX+14,y,18,3)}
   for(const p of this.platforms)p.draw(ctx);
   // Resonance crystals
   for(const cr of this.crystals){ctx.save();ctx.translate(cr.x,cr.y);ctx.rotate(this.time*1.2+cr.phase);ctx.shadowBlur=28;ctx.shadowColor='#00f3ff';ctx.fillStyle='#8cffff';ctx.beginPath();ctx.moveTo(0,-cr.r);ctx.lineTo(cr.r*.7,0);ctx.lineTo(0,cr.r);ctx.lineTo(-cr.r*.7,0);ctx.closePath();ctx.fill();ctx.fillStyle='#058ba0';ctx.beginPath();ctx.moveTo(0,-cr.r*.62);ctx.lineTo(cr.r*.35,0);ctx.lineTo(0,cr.r*.62);ctx.lineTo(-cr.r*.35,0);ctx.fill();ctx.restore()}
@@ -671,9 +694,28 @@ window.addEventListener('keyup',e=>{
  if(k==='shift')input.dashPressed=false;
 });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('pointerdown',e=>{if(e.button===2){input.dashPressed=true;input.mouseDash=true}});
-window.addEventListener('pointerup',e=>{if(e.button===2){input.mouseDash=false;input.dashPressed=false}});
-window.addEventListener('blur',()=>{keys.clear();input.jump=false;if(game&&game.state==='running')pauseGame()});
+canvas.addEventListener('pointerdown',e=>{
+ if(e.button===2){input.dashPressed=true;input.mouseDash=true;return}
+ if(e.button!==0||pointerMove.active)return;
+ pointerMove.active=true;pointerMove.pointerId=e.pointerId;
+ pointerMove.startX=e.clientX;pointerMove.startY=e.clientY;pointerMove.x=e.clientX;pointerMove.y=e.clientY;pointerMove.jumpWasActive=false;
+ try{canvas.setPointerCapture(e.pointerId)}catch(_){}
+ e.preventDefault();
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!pointerMove.active||e.pointerId!==pointerMove.pointerId)return;
+ pointerMove.x=e.clientX;pointerMove.y=e.clientY;
+});
+function releasePointer(e){
+ if(pointerMove.active&&(e.pointerId===undefined||e.pointerId===pointerMove.pointerId)){
+  pointerMove.active=false;pointerMove.pointerId=null;pointerMove.jumpWasActive=false;
+ }
+ if(e.button===2){input.mouseDash=false;input.dashPressed=false}
+}
+canvas.addEventListener('pointerup',releasePointer);
+canvas.addEventListener('pointercancel',releasePointer);
+window.addEventListener('pointerup',releasePointer);
+window.addEventListener('blur',()=>{keys.clear();input.jump=false;pointerMove.active=false;pointerMove.pointerId=null;pointerMove.jumpWasActive=false;if(game&&game.state==='running')pauseGame()});
 game=new Game();game.draw();raf=requestAnimationFrame(frame);
 })();
 </script>
