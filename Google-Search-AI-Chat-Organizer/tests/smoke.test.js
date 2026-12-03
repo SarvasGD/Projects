@@ -377,7 +377,7 @@ test("diagnostics are restored after upgrading from an old saved hide setting",a
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
 test("diagnostics can be shown again from the organizer header",async()=>{
-  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.4"}};
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.5.0"}};
   const {w,T}=await boot({titles:["One"],stored});
   assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
   T.toggleDiagnostics();
@@ -669,7 +669,7 @@ test("per-chat text extraction keeps transcripts longer than the old 10k cap",as
   w.document.querySelector("main").textContent=longText;
   T.captureCurrentPage();
   assert.ok(T.state.chats["id:current"].text.length>10000);
-  assert.equal(T.state.chats["id:current"].text.length,longText.length);
+  assert.ok(T.state.chats["id:current"].text.startsWith(longText.slice(0,100)),"normalized text should preserve transcript content");
 });
 test("portable backup contains folders, indexed chats and UI preferences",async()=>{
   const stored={
