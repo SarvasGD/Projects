@@ -49,11 +49,10 @@ async function waitForOrganizer(page, expectedDisplay) {
     await page.goto("https://www.google.com/search?udm=50&q=fixture#thread=thread-101", { waitUntil: "domcontentloaded" });
     await waitForOrganizer(page, "block");
     await page.locator("#google-search-ai-chat-organizer").evaluate((host) => {
-      const transfer = host.shadowRoot.querySelector('[aria-label="Резервная копия и перенос данных между браузерами"]');
-      if (!transfer) throw new Error("Portable data transfer button is missing");
-      transfer.click();
-      const menu = host.shadowRoot.querySelector(".data-menu");
-      if (!menu || !menu.textContent.includes("Восстановить из JSON")) throw new Error("Portable restore menu did not open");
+      const save = host.shadowRoot.querySelector('[aria-label="Сохранить резервную копию JSON в выбранное место"]');
+      const restore = host.shadowRoot.querySelector('[aria-label="Восстановить данные из выбранного JSON-файла"]');
+      if (!save || !restore) throw new Error("Separate backup save/restore controls are missing");
+      if (host.shadowRoot.querySelector(".data-menu")) throw new Error("Unexpected intermediate data menu remains");
     });
     await page.waitForSelector("#gsaco-detection-diagnostic", { state:"attached", timeout:10000 });
 

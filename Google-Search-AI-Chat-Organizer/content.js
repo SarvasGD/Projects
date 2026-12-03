@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "0.4.3";
+  const VERSION = "0.4.4";
   const FOLDERS_KEY = "google_ai_folders";
   const CHATS_KEY = "google_ai_chats";
   const UI_KEY = "google_ai_ui";
@@ -638,30 +638,6 @@
     });
   }
 
-  function closeDataTransferMenu() {
-    const menu=ui&&ui.panel&&ui.panel.querySelector(".data-menu");
-    if (menu) menu.remove();
-  }
-
-  function toggleDataTransferMenu() {
-    if (!ui || !ui.panel) return;
-    if (ui.panel.querySelector(".data-menu")) { closeDataTransferMenu(); return; }
-    const menu=createElement("div","data-menu");
-    menu.append(
-      createElement("strong","","Данные органайзера"),
-      createElement("p","data-menu-note","Перенос между браузерами и резервная копия папок, индекса и настроек."),
-      createButton("Сохранить копию JSON","Выбрать диск, папку и имя файла",()=>{
-        closeDataTransferMenu();
-        saveDataBackup().catch(error=>showPageToast("Не удалось сохранить копию: "+error.message));
-      },"data-menu-button"),
-      createButton("Восстановить из JSON","Выбрать файл копии и заменить данные этого браузера",()=>{
-        closeDataTransferMenu();
-        chooseDataBackupFile().catch(error=>showPageToast("Не удалось восстановить копию: "+error.message));
-      },"data-menu-button")
-    );
-    ui.panel.appendChild(menu);
-  }
-
 
   function exportChat(url) {
     if (resolveCurrentKey() === url) captureCurrentPage();
@@ -890,11 +866,11 @@
       "* { box-sizing:border-box; } [hidden] { display:none !important; }",
       ".wrap { height:100%; color-scheme:light; --gsaco-text:#202124; --gsaco-bg:#fff; --gsaco-border:#dadce0; --gsaco-muted:#5f6368; --gsaco-input:#fff; --gsaco-hover:#f1f3f4; --gsaco-link:#1a73e8; }",
       ".wrap.dark { color-scheme:dark; --gsaco-text:#e8eaed; --gsaco-bg:#202124; --gsaco-border:#5f6368; --gsaco-muted:#bdc1c6; --gsaco-input:#292a2d; --gsaco-hover:#303134; --gsaco-link:#8ab4f8; }",
-      ".panel { position:relative; display:flex; flex-direction:column; height:100%; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:12px; padding:10px; font:13px/1.4 Arial,sans-serif; min-width:0; }",
+      ".panel { display:flex; flex-direction:column; height:100%; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:12px; padding:10px; font:13px/1.4 Arial,sans-serif; min-width:0; }",
       ".bar { display:block; width:100%; height:34px; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:10px; font:12px Arial,sans-serif; cursor:pointer; }",
       ".header-action { border:1px solid var(--gsaco-border); border-radius:7px; padding:5px 7px; background:var(--gsaco-input); color:var(--gsaco-muted); font-size:10px; }",
       ".toast { display:none; flex:0 0 auto; margin-top:6px; padding:7px 8px; border:1px solid var(--gsaco-border); border-radius:7px; background:var(--gsaco-hover); color:var(--gsaco-text); font-size:10px; } .toast.visible { display:block; }",
-      ".data-menu { position:absolute; z-index:30; top:42px; right:40px; width:205px; padding:9px; display:flex; flex-direction:column; gap:7px; border:1px solid var(--gsaco-border); border-radius:9px; background:var(--gsaco-bg); color:var(--gsaco-text); box-shadow:0 4px 18px #0005; } .data-menu strong { font-size:11px; } .data-menu-note { margin:0; color:var(--gsaco-muted); font-size:10px; line-height:1.35; } .data-menu-button { border:1px solid var(--gsaco-border); border-radius:7px; background:var(--gsaco-input); color:var(--gsaco-text); padding:7px; font-size:11px; text-align:left; } .data-menu-button:hover { background:var(--gsaco-hover); }",
+      ".data-actions { flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:0 0 8px; } .data-action { display:flex; align-items:center; justify-content:center; min-width:0; height:30px; padding:0 5px; border:1px solid var(--gsaco-border); border-radius:8px; background:var(--gsaco-input); color:var(--gsaco-text); font-size:10px; white-space:nowrap; } .data-action:hover { background:var(--gsaco-hover); }",
       ".header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }",
       ".brand { min-width:0; } .brand strong { display:block; font-size:13px; font-weight:700; } .brand small { display:block; color:var(--gsaco-muted); font-size:10px; }",
       ".header-actions { display:flex; align-items:center; gap:4px; }",
@@ -928,11 +904,20 @@
     const headerActions = createElement("div", "header-actions");
     headerActions.append(
       createButton("+ Папка", "Создать папку верхнего уровня", () => addFolder(), "primary"),
-      createButton("⇄", "Резервная копия и перенос данных между браузерами", () => toggleDataTransferMenu(), "header-action"),
       createButton("i", "Диагностика: показать или скрыть панель и снимок DOM", () => toggleDiagnostics(), "header-action"),
       createButton("⌃", "Свернуть органайзер и показать родной список Google", () => setOpen(false))
     );
     header.append(brand, headerActions);
+
+    const dataActions=createElement("div","data-actions");
+    dataActions.append(
+      createButton("↓ Сохранить","Сохранить резервную копию JSON в выбранное место",()=>{
+        saveDataBackup().catch(error=>showPageToast("Не удалось сохранить копию: "+error.message));
+      },"data-action"),
+      createButton("↑ Восстановить","Восстановить данные из выбранного JSON-файла",()=>{
+        chooseDataBackupFile().catch(error=>showPageToast("Не удалось восстановить копию: "+error.message));
+      },"data-action")
+    );
 
     const searchWrap = createElement("label", "search-wrap");
     searchWrap.appendChild(createElement("span", "search-icon", "⌕"));
@@ -970,7 +955,7 @@
     const toast = createElement("div", "toast");
     toast.setAttribute("role","status");
     toast.setAttribute("aria-live","polite");
-    panel.append(header, searchWrap, filterWrap, tree, status, toast);
+    panel.append(header, dataActions, searchWrap, filterWrap, tree, status, toast);
     const bar = createButton("⌄ Папки AI-чатов — открыть органайзер", "Развернуть органайзер вместо списка Google", () => setOpen(true), "bar");
     bar.hidden = true;
     wrap.append(panel, bar);
@@ -1926,7 +1911,7 @@
       currentThreadId: currentThreadId, currentThreadDetails: currentThreadDetails, resolveCurrentKey: resolveCurrentKey, isTemporaryThread: isTemporaryThread, getLastCaptureDebug: () => lastCaptureDebug,
       exportChat: exportChat, toggleDiagnostics: toggleDiagnostics, getLauncher: () => launcher, getPageToast: () => pageToast, getCurrentKey: () => currentKey,
       buildDataBackup: buildDataBackup, parseDataBackup: parseDataBackup, restoreDataBackup: restoreDataBackup,
-      saveDataBackup: saveDataBackup, toggleDataTransferMenu: toggleDataTransferMenu
+      saveDataBackup: saveDataBackup, chooseDataBackupFile: chooseDataBackupFile
     });
   } else {
     init();

@@ -377,7 +377,7 @@ test("diagnostics are restored after upgrading from an old saved hide setting",a
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
 test("diagnostics can be shown again from the organizer header",async()=>{
-  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.3"}};
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.4"}};
   const {w,T}=await boot({titles:["One"],stored});
   assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
   T.toggleDiagnostics();
@@ -536,14 +536,16 @@ test("backup save picker asks the user for a filename and writes the full JSON p
   assert.ok(parsed.data.google_ai_chats);
   assert.equal(closed,true);
 });
-test("organizer exposes JSON backup and restore actions in its data menu",async()=>{
+test("organizer exposes separate save and restore backup buttons without an ambiguous menu",async()=>{
   const {T}=await boot({titles:["One"]});
-  T.toggleDataTransferMenu();
-  const menu=T.getHost().shadowRoot.querySelector(".data-menu");
-  assert.ok(menu);
-  assert.equal(menu.querySelectorAll("button").length,2);
-  assert.match(menu.textContent,/Сохранить копию JSON/);
-  assert.match(menu.textContent,/Восстановить из JSON/);
+  const root=T.getHost().shadowRoot;
+  const save=root.querySelector('[aria-label="Сохранить резервную копию JSON в выбранное место"]');
+  const restore=root.querySelector('[aria-label="Восстановить данные из выбранного JSON-файла"]');
+  assert.ok(save);
+  assert.ok(restore);
+  assert.equal(root.querySelector(".data-menu"),null);
+  assert.match(save.textContent,/Сохранить/);
+  assert.match(restore.textContent,/Восстановить/);
 });
 test("organizer teardown restores native history when sidebar disappears",async()=>{
   const {w,T}=await boot({titles:["A chat"]});
