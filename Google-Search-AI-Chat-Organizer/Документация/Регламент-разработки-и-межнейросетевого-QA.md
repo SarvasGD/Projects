@@ -271,11 +271,28 @@ Acceptance criteria:
 
 ### Вариант работы с Claude
 
-Для Claude Chat: подключить GitHub через «+» → Add from GitHub → вставить URL репозитория `https://github.com/SarvasGD/Projects` → выбрать репозиторий и разрешить доступ; после этого отправить ссылку на PR и job-specific task brief. Перед ревью обновить GitHub sync, чтобы Claude смотрел последнюю ветку. Официальная инструкция: https://support.claude.com/en/articles/10167454-use-the-github-integration.
+**Claude Chat + GitHub connector — для изучения исходников проекта:**
 
-Для Claude Code: один раз выполнить `gh auth login`, затем открыть нужный PR командой `/pr https://github.com/SarvasGD/Projects/pull/19` и передать review task; официальная инструкция по PR review: https://support.claude.com/en/articles/14553517-claude-code-common-developer-use-cases. Reviewer должен читать diff и файлы read-only; не коммитить/не push/не merge в рамках review задания.
+1. В чате нажать `+` → **Add from GitHub**.
+2. Найти или вставить `https://github.com/SarvasGD/Projects`, добавить репозиторий.
+3. Для Claude Project: в Project knowledge нажать `+` → GitHub, добавить репозиторий, выбрать файлы/папки и нажать Sync перед новой проверкой.
+4. Ограничить область `Google-Search-AI-Chat-Organizer/**`, а не весь монорепозиторий.
+5. В задании явно назвать ветку `organizer-ui-workflow-0.4.4`, её последний head SHA и PR #19; попросить подтвердить, что загружены именно эти файлы.
 
-Специальный Claude Code Review от Anthropic — опционален и зависит от доступности/плана Team/Enterprise и установки GitHub App. Обычный Claude GitHub integration/Claude Code review по ссылке не следует путать с автоматическим PR-review service. См. https://support.claude.com/en/articles/14233555-set-up-code-review-for-claude-code.
+**Критичное ограничение:** GitHub connector Claude синхронизирует имена и содержимое файлов конкретной ветки; он не получает историю commit, PR и их метаданные. Поэтому простая ссылка на repo полезна для изучения кода, но сама по себе не является надёжным PR-review. Перед ревью нужно обновить Sync и проверить версию/файлы. Официальная справка: https://support.claude.com/en/articles/10167454-use-the-github-integration (разделы Chats, Projects и FAQ “What information is retrieved from GitHub?”).
+
+**Claude Code — предпочтительный вариант для ревью конкретного PR:**
+
+1. Установить/открыть Claude Code (в Claude Desktop или терминале) и авторизовать GitHub CLI один раз: `gh auth login`.
+2. В сессии Claude Code выполнить `/pr https://github.com/SarvasGD/Projects/pull/19`.
+3. После загрузки PR передать copy-ready task brief из конца этого сообщения.
+4. Явно оставить режим READ-ONLY: не редактировать файлы, не коммитить, не push, не принимать suggested changes и не merge. Задача только — ревью и отчёт.
+
+Claude Code по своей официальной инструкции получает diff, комментарии review и CI status, а затем читает изменённые файлы в контексте репозитория: https://support.claude.com/en/articles/14553517-claude-code-common-developer-use-cases (раздел Review a pull request).
+
+**Claude Code Review как GitHub App — необязательная отдельная функция:**
+
+Она доступна организациям на Team/Enterprise при настройке владельцем Claude organization и установке GitHub App. Её можно включить на репозитории и вызывать автоматом или top-level комментарием `@claude review` на открытом PR. Результат — inline comments, но он не approve/block PR; usage billed separately. Это не то же самое, что обычный Claude Chat connector или Claude Code `/pr`. Документация и ограничения: https://support.claude.com/en/articles/14233555-set-up-code-review-for-claude-code.
 
 
 ### Одноразовый onboarding prompt роли reviewer
