@@ -560,7 +560,7 @@ class Game{
  endRun(){
   if(this.state==='gameover')return;this.state='gameover';hud.classList.remove('visible');
   $('resultStats').innerHTML='<div class="result-stat"><small>SURVIVAL TIME</small><strong>'+fmtTime(this.time)+'</strong></div><div class="result-stat"><small>HOSTILES ELIMINATED</small><strong>'+this.stats.kills+'</strong></div><div class="result-stat"><small>DAMAGE DEALT</small><strong>'+Math.round(this.stats.damage).toLocaleString()+'</strong></div><div class="result-stat"><small>DAMAGE TAKEN</small><strong>'+Math.round(this.stats.damageTaken)+'</strong></div><div class="result-stat"><small>REACHED LEVEL</small><strong>'+this.player.level+'</strong></div><div class="result-stat"><small>BEST THREAT</small><strong>'+(this.time>=240?'CORE WARDEN':this.time>=120?'SENTINEL':'CRAWLERS')+'</strong></div>';
-  const w=this.player.weapons;let build=[];if(w.cutter)build.push('Pulse cutter Lv '+w.cutter);if(w.bombs)build.push('Bouncing bombs Lv '+w.bombs);if(w.saws)build.push('Sawblades Lv '+w.saws);if(w.laser)build.push('Orbital strike Lv '+w.laser);build=build.join(' · ');build+='<br>Chassis '+Math.round(this.player.maxHp)+' HP · Mobility '+Math.round(this.player.speed)+' · Resonance '+Math.round(this.player.magnet);
+  const w=this.player.weapons;let build=[];if(w.cutter)build.push('Pulse cutter Lv '+w.cutter);if(w.bombs)build.push('Cluster bombs Lv '+w.bombs);if(w.saws)build.push('Sawblades Lv '+w.saws);if(w.laser)build.push('Orbital strike Lv '+w.laser);build=build.join(' · ');build+='<br>Chassis '+Math.round(this.player.maxHp)+' HP · Mobility '+Math.round(this.player.speed)+' · Resonance '+Math.round(this.player.magnet);
   $('buildText').innerHTML=build;showMenu(gameOverPanel);audio.play('hurt')
  }
  updateHUD(){
