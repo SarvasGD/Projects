@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#2a1a10">
 <meta name="description" content="ТАРАКАНЬИ БЕГА / ROACH RUSH — аркада-перевёртыш «прихлопни крота»: ты не молоток, ты таракан. Ешь, уворачивайся, собирай мутации, переживи Бабушку.">
 <title>ТАРАКАНЬИ БЕГА — Roach Rush</title>
-<meta name="roachrush-build" content="261203-2250">
+<meta name="roachrush-build" content="261203-2320">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c8842c'/%3E%3Cellipse cx='16' cy='19' rx='8' ry='9' fill='%238a5a2b'/%3E%3Cellipse cx='16' cy='19' rx='3' ry='7' fill='%236b4423'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%235c3a1c'/%3E%3Cpath d='M13 7 L7 2 M19 7 L25 2' stroke='%235c3a1c' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -421,7 +421,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
       <div class="setRow"><span data-i18n="flash">Вспышки ударов</span><div class="switch on" id="swFlash"><i></i></div></div>
       <div class="setRow"><span data-i18n="hitstop">Стоп-кадр при ударе</span><div class="switch on" id="swStop"><i></i></div></div>
       <div class="setRow"><span data-i18n="telegraphs">Подсказки опасностей</span><div class="switch on" id="swTel"><i></i></div></div>
-      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261203-2250</div>
+      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261203-2320</div>
       <div class="rowBtns"><button class="btn ghost" id="btnSetBack" data-i18n="back">← НАЗАД</button></div>
     </div>
   </div>
@@ -468,7 +468,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
   <div id="toast"></div>
 </div>
 <script>
-const BUILD_ID="261203-2250";
+const BUILD_ID="261203-2320";
 /* =====================================================================
    ТАРАКАНЬИ БЕГА / ROACH RUSH  —  reverse whack-a-mole roguelite arcade
    Один файл, ноль зависимостей: Canvas2D + WebAudio, всё рисуется кодом.
@@ -769,6 +769,40 @@ const C={
 const TABLE={W:1600,H:1000};                  // размер мира
 const MARGIN=52;                               // «плинтус» — непроходимая рамка
 const PLAY={x:MARGIN,y:MARGIN,w:TABLE.W-MARGIN*2,h:TABLE.H-MARGIN*2};
+// Prototype shelter: one fixed inverted bowl. It blocks direct overhead strikes only.
+const COVER={x:TABLE.W*.28,y:TABLE.H*.38,r:70,safeR:43};
+function isUnderCover(p){
+  return !!p&&dist2(p.x,p.y,COVER.x,COVER.y)<=COVER.safeR*COVER.safeR;
+}
+function isOverheadStrike(h){
+  return !!h&&['swatter','slipper','press','plate','pot','hand'].includes(h.type);
+}
+function drawCoverBase(g){
+  g.save(); g.translate(COVER.x,COVER.y);
+  g.fillStyle='rgba(25,12,5,.25)';
+  g.beginPath(); g.ellipse(2,10,COVER.r*1.32,COVER.r*.94,0,0,TAU); g.fill();
+  g.fillStyle='#9b765b'; outline(g,5);
+  g.beginPath(); g.ellipse(0,0,COVER.r*1.28,COVER.r*.92,0,0,TAU); g.fill(); g.stroke();
+  g.fillStyle='#e7d2b2'; outline(g,4);
+  g.beginPath(); g.ellipse(0,-2,COVER.r*1.14,COVER.r*.78,0,0,TAU); g.fill(); g.stroke();
+  g.fillStyle='#b49a7a';
+  g.beginPath(); g.ellipse(0,-3,COVER.r*.82,COVER.r*.54,0,0,TAU); g.fill();
+  g.fillStyle='rgba(255,255,255,.32)';
+  g.beginPath(); g.ellipse(-COVER.r*.27,-COVER.r*.30,COVER.r*.38,COVER.r*.12,-.25,0,TAU); g.fill();
+  g.fillStyle='#8c6b51'; outline(g,3);
+  g.beginPath(); g.ellipse(0,-4,12,8,0,0,TAU); g.fill(); g.stroke();
+  g.restore();
+}
+function drawCoverOccupied(g){
+  if(!G.players.some(p=>p.alive&&isUnderCover(p))) return;
+  g.save(); g.translate(COVER.x,COVER.y);
+  // A translucent shell keeps the sheltered roach readable from the top-down camera.
+  g.globalAlpha=.56; g.fillStyle='#d9c6a9'; outline(g,4);
+  g.beginPath(); g.ellipse(0,-2,COVER.r*1.12,COVER.r*.76,0,0,TAU); g.fill(); g.stroke();
+  g.globalAlpha=.7; g.strokeStyle='#fff0d6'; g.lineWidth=3;
+  g.beginPath(); g.arc(-4,-5,COVER.r*.83,Math.PI*1.12,Math.PI*1.82); g.stroke();
+  g.restore();
+}
 
 let texTable=null, texCloth=null;
 function buildTextures(){
@@ -1594,6 +1628,13 @@ function impact(h){
   let hitAny=false;
   for(const p of G.players){
     if(!p.alive) continue;
+    if(isUnderCover(p)&&isOverheadStrike(h)){
+      if(!p.coverNoticeAt||G.t>=p.coverNoticeAt){
+        p.coverNoticeAt=G.t+1.4;
+        pop(LANG==='ru'?'УКРЫТИЕ!':'COVER!',COVER.x,COVER.y-COVER.safeR,'#ffd769',19,.8);
+      }
+      continue;
+    }
     if(shapeHit(p,s)){
       // A dash/i-frame through the landing point is a clean dodge, not a hit.
       if(h.type==='hand'&&h.boss&&(p.dashT>0||p.invT>0||p.starT>0)) continue;
@@ -2423,6 +2464,7 @@ function drawTable(g){
   g.save();
   rr(g,0,0,TABLE.W,TABLE.H,16); g.clip();
   if(texTable) g.drawImage(texTable,0,0);
+  drawCoverBase(g);
   // скатерть в углу
   if(texCloth){
     g.save(); g.translate(120,TABLE.H-40); g.rotate(-.10);
@@ -2745,6 +2787,9 @@ function descend(h){
   // возвращает {x,y,s,a} — положение предмета в воздухе
   if(h.phase==='warn'){
     const p=warnProgress(h), e=easeIn(p);
+    if(h.type==='hand'){
+      return {x:h.x, y:h.y-lerp(350,0,e), s:lerp(1.65,1,e), a:clamp(p*2.2,0,1), rot:lerp(-.04,0,e)};
+    }
     return {x:h.x-lerp(190,0,e), y:h.y-lerp(330,0,e), s:lerp(2.35,1,e), a:clamp(p*2.2,0,1), rot:lerp(-.5,0,e)};
   }
   const k=hitProgress(h), sq=k<.25? 1-Math.sin(k/.25*Math.PI)*.22 : 1;
@@ -3798,6 +3843,7 @@ function render(){
   drawFoods(g);
   drawPredators(g);
   for(const p of G.players) p.draw(g);
+  drawCoverOccupied(g);
   for(const h of G.hazards) drawHazardAir(g,h);
   drawBoss(g);
   drawParts(g);
