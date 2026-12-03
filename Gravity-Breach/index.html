@@ -311,8 +311,8 @@ class Enemy{
 
 class Player{
  constructor(startWeapon='cutter'){
-  this.x=0;this.y=1050;this.w=30;this.h=48;this.vx=0;this.vy=0;this.facing=1;this.grounded=false;this.coyote=.1;this.jumpBuffer=0;this.dropTimer=0;this.fuel=72;this.fuelMax=72;this.hp=100;this.maxHp=100;this.invuln=0;this.dashCd=0;this.dashTime=0;this.dashDir=1;this.jetFx=0;
-  this.primaryWeapon=startWeapon;this.speed=370;this.magnet=155;this.damageMod=1;this.fireRate=1;this.fuelRegen=1;this.jetPower=1800;this.jetEfficiency=1;this.phaseDrop=false;this.weapons={cutter:0,bombs:0,saws:0,laser:0};this.weapons[startWeapon]=1;this.cooldowns={cutter:.25,bombs:.55,laser:2.2,saw:0};this.sawAngle=0;this.sawHits=new Map();this.level=1;this.xp=0;this.nextXp=12
+  this.x=0;this.y=1050;this.w=30;this.h=48;this.vx=0;this.vy=0;this.facing=1;this.grounded=false;this.coyote=.1;this.jumpBuffer=0;this.dropTimer=0;this.fuel=48;this.fuelMax=48;this.hp=100;this.maxHp=100;this.invuln=0;this.dashCd=0;this.dashTime=0;this.dashDir=1;this.jetFx=0;
+  this.primaryWeapon=startWeapon;this.speed=370;this.magnet=155;this.damageMod=1;this.fireRate=1;this.fuelRegen=1;this.jetPower=1900;this.jetEfficiency=1;this.phaseDrop=false;this.weapons={cutter:0,bombs:0,saws:0,laser:0};this.weapons[startWeapon]=1;this.cooldowns={cutter:.25,bombs:.55,laser:2.2,saw:0};this.sawAngle=0;this.sawHits=new Map();this.level=1;this.xp=0;this.nextXp=12
  }
  update(dt,g){
   this.invuln=Math.max(0,this.invuln-dt);this.dashCd=Math.max(0,this.dashCd-dt);this.dropTimer=Math.max(0,this.dropTimer-dt);this.jetFx-=dt;
@@ -321,7 +321,7 @@ class Player{
   if(input.jumpPressed){this.jumpBuffer=.14;input.jumpPressed=false}
   this.jumpBuffer=Math.max(0,this.jumpBuffer-dt);
   if(this.grounded)this.coyote=.105;else this.coyote=Math.max(0,this.coyote-dt);
-  if(this.jumpBuffer>0&&this.coyote>0){this.vy=-520;this.grounded=false;this.coyote=0;this.jumpBuffer=0;g.particleBurst(this.x,this.y+20,'#9afaff',7,100);audio.play('jet')}
+  if(this.jumpBuffer>0&&this.coyote>0){this.vy=-420;this.grounded=false;this.coyote=0;this.jumpBuffer=0;g.particleBurst(this.x,this.y+20,'#9afaff',7,100);audio.play('jet')}
   if(input.jump&& !this.grounded&&this.fuel>0&&this.dashTime<=0&&this.vy<100){
    this.vy-=this.jetPower*dt;this.vy=Math.max(-900,this.vy);this.fuel=Math.max(0,this.fuel-60*this.jetEfficiency*dt);
    if(this.jetFx<=0){g.particleBurst(this.x-this.facing*6,this.y+22,'#00eaff',2,75);this.jetFx=.045;audio.play('jet')}
