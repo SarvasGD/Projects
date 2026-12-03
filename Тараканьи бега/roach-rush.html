@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#2a1a10">
 <meta name="description" content="ТАРАКАНЬИ БЕГА / ROACH RUSH — аркада-перевёртыш «прихлопни крота»: ты не молоток, ты таракан. Ешь, уворачивайся, собирай мутации, переживи Бабушку.">
 <title>ТАРАКАНЬИ БЕГА — Roach Rush</title>
-<meta name="roachrush-build" content="261201-0615">
+<meta name="roachrush-build" content="261203-2231">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c8842c'/%3E%3Cellipse cx='16' cy='19' rx='8' ry='9' fill='%238a5a2b'/%3E%3Cellipse cx='16' cy='19' rx='3' ry='7' fill='%236b4423'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%235c3a1c'/%3E%3Cpath d='M13 7 L7 2 M19 7 L25 2' stroke='%235c3a1c' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -326,7 +326,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
           style="width:42px;height:42px;min-width:42px;padding:4px;pointer-events:auto;font-size:18px">Ⅱ</button>
       </div>
     </div>
-    <div id="bossWrap"><div id="bossName">НАКОРМИ БАБУШКУ</div><div id="bossFed">СКОРМЛЕНО: 0 / 45</div><div id="bossBar"><i></i></div></div>
+    <div id="bossWrap"><div id="bossName">БАБУШКА</div><div id="bossFed">КОНТРАТАКИ: 0 / 3</div><div id="bossBar"><i></i></div></div>
     <div class="hudBottom">
       <div id="abilityRow">
         <div class="ab" id="abDash">💨<div class="cd"></div><span class="key">SPC</span></div>
@@ -421,7 +421,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
       <div class="setRow"><span data-i18n="flash">Вспышки ударов</span><div class="switch on" id="swFlash"><i></i></div></div>
       <div class="setRow"><span data-i18n="hitstop">Стоп-кадр при ударе</span><div class="switch on" id="swStop"><i></i></div></div>
       <div class="setRow"><span data-i18n="telegraphs">Подсказки опасностей</span><div class="switch on" id="swTel"><i></i></div></div>
-      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261201-0615</div>
+      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261203-2231</div>
       <div class="rowBtns"><button class="btn ghost" id="btnSetBack" data-i18n="back">← НАЗАД</button></div>
     </div>
   </div>
@@ -468,7 +468,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
   <div id="toast"></div>
 </div>
 <script>
-const BUILD_ID="261201-0615";
+const BUILD_ID="261203-2231";
 /* =====================================================================
    ТАРАКАНЬИ БЕГА / ROACH RUSH  —  reverse whack-a-mole roguelite arcade
    Один файл, ноль зависимостей: Canvas2D + WebAudio, всё рисуется кодом.
@@ -533,8 +533,8 @@ ru:{
   stFood:"Съедено", stCombo:"Лучшее комбо", stTime:"Прожито", stWaves:"Волн пройдено", stBoss:"Босс", stDashes:"Рывков",
   earned:"заработано крошек", unlock:"НОВЫЙ ТАРАКАН!", bought:"Куплено!", needMore:"Не хватает крошек",
   dash:"РЫВОК", playdead:"ПРИТВО-<br>РИТЬСЯ", burp:"ОТРЫВ",
-  bossName:"НАКОРМИ БАБУШКУ", bossRage:"БАБУШКА В ЯРОСТИ", bossFed:"СКОРМЛЕНО", bossIntro:"БАБУШКА ПРОСНУЛАСЬ", bossIntroSub:"она вышла на тропу войны",
-  bossWin:"БАБУШКА СДАЛАСЬ!", bossWinSub:"Стол ваш. Пока что.",
+  bossName:"БАБУШКА", bossRage:"БАБУШКА ЗЛИТСЯ", bossFed:"КОНТРАТАКИ", bossIntro:"БАБУШКА ПРОСНУЛАСЬ", bossIntroSub:"Увернись от ладони и ударь по ней рывком, пока она застряла",
+  bossWin:"БАБУШКА ОТСТУПАЕТ!", bossWinSub:"Она больше не полезет на стол. Пока что.",
   waveUp:"ВОЛНА", danger:"ОПАСНОСТЬ РАСТЁТ",
   full:"ПЕРЕЕЛ!", vsTitle:"КТО СЪЕСТ БОЛЬШЕ",
   vsLead:"90 секунд, один стол, два таракана. Первый — WASD + F/G/H, второй — стрелки + 1/2/3.",
@@ -574,8 +574,8 @@ en:{
   stFood:"Food eaten", stCombo:"Best combo", stTime:"Survived", stWaves:"Waves", stBoss:"Boss", stDashes:"Dashes",
   earned:"crumbs earned", unlock:"NEW ROACH!", bought:"Bought!", needMore:"Not enough crumbs",
   dash:"DASH", playdead:"PLAY<br>DEAD", burp:"BURP",
-  bossName:"FEED GRANDMA", bossRage:"GRANDMA IS FURIOUS", bossFed:"FED", bossIntro:"GRANDMA WOKE UP", bossIntroSub:"she is on the warpath",
-  bossWin:"GRANDMA GAVE UP!", bossWinSub:"The table is yours. For now.",
+  bossName:"GRANDMA", bossRage:"GRANDMA IS LOSING IT", bossFed:"COUNTERS", bossIntro:"GRANDMA WOKE UP", bossIntroSub:"Dodge her hand, then dash into it while it is stuck",
+  bossWin:"GRANDMA RETREATS!", bossWinSub:"She will leave the table alone. For now.",
   waveUp:"WAVE", danger:"DANGER RISING",
   full:"STUFFED!", vsTitle:"WHO EATS MORE",
   vsLead:"90 seconds, one table, two roaches. P1: WASD + F/G/H · P2: arrows + 1/2/3.",
@@ -1258,7 +1258,8 @@ const HAZ_DEF={
   trap   :{warn:.34,hit:.20,r:44, dmg:1,tag:{ru:'ЩЁЛК!',en:'SNAP!'},minWave:2,w:7},
   chalk  :{warn:.85,hit:.30,r:78, dmg:0,tag:{ru:'МЕЛОК',en:'CHALK'},minWave:3,w:5,after:'poison'},
   vacuum :{warn:.90,hit:.85,w:210,h:1500,dmg:0,tag:{ru:'ВЖУХ!',en:'WHOOSH!'},minWave:4,w:4,speed:620},
-  spider :{warn:1.05,hit:.40,r:60, dmg:1,tag:{ru:'ПАУТИНА!',en:'WEBBED!'},minWave:4,w:4,after:'web'}
+  spider :{warn:1.05,hit:.40,r:60, dmg:1,tag:{ru:'ПАУТИНА!',en:'WEBBED!'},minWave:4,w:4,after:'web'},
+  hand   :{warn:1.05,hit:2.30,r:112,dmg:1,tag:{ru:'ЛАДОНЬ!',en:'HAND SLAP!'},minWave:999,w:0}
 };
 const HAZ_KEYS=Object.keys(HAZ_DEF);
 /* предметы для «press» */
@@ -1607,6 +1608,11 @@ function impact(h){
       }
     }
   }
+  if(h.type==='hand'&&h.boss&&!hitAny){
+    h.exposed=true; h.countered=false;
+    pop(LANG==='ru'?'РУКА ЗАСТРЯЛА — РЫВОК!':'HAND STUCK — DASH!',h.x,h.y-h.r,'#ffd769',20,1.2);
+    addShake(4);
+  }
   if(hitAny) hitStop(.06);
   // послевые зоны
   if(h.after==='puddle') addZone('puddle',h.x,h.y,h.r*1.5,11);
@@ -1655,6 +1661,17 @@ function updateHazards(dt){
     }
     if(h.phase==='hit'){
       const ht=h.t-h.warn;
+      if(h.type==='hand'){
+        if(h.exposed&&!h.countered&&ht>.32){
+          for(const p of G.players){
+            if(p.alive&&p.dashT>0&&dist(p.x,p.y,h.x,h.y)<h.r*.78+p.hitR){
+              bossCounter(h,p); break;
+            }
+          }
+        }
+        if(ht>=h.hit){ G.hazards.splice(i,1); continue; }
+        continue;
+      }
       if(h.type==='news'||h.type==='vacuum'){
         const total=dist(h.x,h.y,h.tx,h.ty)||1;
         const sp=h.speed*(h.type==='vacuum'?1:1.15);
@@ -1756,7 +1773,6 @@ function eatFood(p,type,x,y){
   SFX('eat', clamp(.85+mul*.09,.85,1.9));
   if(p.full>=p.fullMax && !p._fullWarned){ p._fullWarned=true; comicPop(p.x,p.y-40,{ru:'ПЕРЕЕЛ!',en:'STUFFED!'}); }
   if(p.full<p.fullMax*.95) p._fullWarned=false;
-  if(G.boss && !G.boss.done){ bossAnger(1,p); }
 }
 function eatFoodSilent(p,full){ p.full=Math.min(p.fullMax,p.full+full); }
 </script>
@@ -2124,66 +2140,58 @@ function updatePredators(dt){
 function startBoss(){
   if(G.boss) return;
   G.boss={
-    patience:8,max:8,fed:0,feedTarget:45,anger:0,
+    counterHits:0,counterTarget:3,anger:0,
     state:'intro',t:0,atk:0,queue:[],qT:0,done:false,
     hand:{x:TABLE.W*.5,y:-160,ang:0,s:1},face:0,sweat:0
   };
   G.hazards.length=0;
-  banner(T('bossIntro'),T('bossIntroSub'),2.8);
+  banner(T('bossIntro'),T('bossIntroSub'),3.2);
   SFX('bossIn'); AudioSys.setIntensity(1); addShake(18); addFlash(.18,'#b32b21');
   const wrap=document.getElementById('bossWrap');
   wrap.classList.add('on'); wrap.classList.remove('rage');
   document.getElementById('bossName').textContent=T('bossName');
-  setText($('bossFed'),T('bossFed')+': 0 / 45');
+  setText($('bossFed'),T('bossFed')+': 0 / 3');
   $('bossBar').firstElementChild.style.width='0%';
-}function bossQueueAttack(i){
+}
+function bossQueueAttack(i){
   const b=G.boss;
-  const q=[], P=(t,type,opt)=>q.push({t,type,opt:Object.assign({boss:true},opt||{})});
-  const rage=clamp((b.anger||0)/6,0,1);
-  const fatigue=1-clamp(b.patience/b.max,0,1);
-  const pressure=Math.max(rage,fatigue*.65);
-  const fast=1-pressure*.34, force=1+pressure*.22;
-  switch(i%5){
-    case 0:
-      P(0,'slipper',{scale:1.32*force,aim:true});
-      P(.54*fast,'slipper',{scale:1.32*force,aim:true});
-      break;
-    case 1:
-      P(0,'news',{scale:1.12*force});
-      if(pressure>.3) P(.48*fast,'news',{scale:1.05*force});
-      break;
-    case 2:
-      for(let k=0;k<(pressure>.55?4:3);k++) P(k*.36*fast,'spray',{scale:1.02*force});
-      break;
-    case 3:
-      for(let k=0;k<5+Math.round(pressure);k++) P(k*.17*fast,'press',{scale:force});
-      break;
-    case 4:
-      P(0,'vacuum',{});
-      if(pressure>.45) P(.68*fast,'slipper',{scale:1.18*force,aim:true});
-      break;
+  const q=[], P=(t,scale,warnMul)=>q.push({t,type:'hand',opt:{boss:true,scale:scale||1,warnMul:warnMul||1}});
+  const pressure=clamp(i/6,0,1);
+  const scale=1+pressure*.10, warnMul=1-pressure*.18;
+  // Every pattern is built around the palm strike. Later patterns add a second,
+  // faster strike so the player must reposition instead of camping one safe edge.
+  if(i%3===0) P(0,scale,warnMul);
+  else if(i%3===1){
+    P(0,scale,warnMul);
+    P(.95*(1-pressure*.12),.86+pressure*.08,warnMul);
+  } else {
+    P(0,1.12+pressure*.08,warnMul);
+    P(.82*(1-pressure*.14),.80+pressure*.08,warnMul*.94);
   }
   b.queue=q; b.qT=0;
-}function bossAnger(n,p){
-  const b=G.boss; if(!b||b.done) return;
-  const bites=Math.max(1,Math.floor(Number(n)||1));
-  b.fed=Math.min(b.feedTarget,b.fed+bites);
-  b.anger=clamp((b.fed/b.feedTarget)*6,0,6);
-  b.sweat=1.5;
-  addShake(5+b.anger);
-  if(b.fed%5===0 || b.fed>=b.feedTarget){
-    pop(LANG==='ru'?'ЕЩЁ КУСОЧЕК!':'ONE MORE BITE!',TABLE.W/2,PLAY.y+70,'#ffb3a3',24,.9);
-  }
-  if(b.fed>=25){
+}
+function bossCounter(h,p){
+  const b=G.boss;
+  if(!b||b.done||!h||h.countered) return;
+  h.countered=true; h.exposed=false;
+  b.counterHits=Math.min(b.counterTarget,b.counterHits+1);
+  b.anger=clamp(b.counterHits/b.counterTarget,0,1);
+  b.sweat=1.8;
+  addScore(p,450,h.x,h.y-26);
+  pop(LANG==='ru'?'КОНТРАТАКА!':'COUNTER!',h.x,h.y-48,'#ffd769',28,1);
+  burst(h.x,h.y,18,['#ffd769','#fff2bf','#f0c9a4'],{sp:260,r:5,g:80,dur:.65});
+  addShake(8); SFX('slam',.8);
+  setText($('bossFed'),T('bossFed')+': '+b.counterHits+' / '+b.counterTarget);
+  $('bossBar').firstElementChild.style.width=(b.counterHits/b.counterTarget*100)+'%';
+  if(b.counterHits>=b.counterTarget){
+    endBoss(true);
+  } else {
     const wrap=document.getElementById('bossWrap');
     wrap.classList.add('rage');
     document.getElementById('bossName').textContent=T('bossRage');
   }
-  if(b.fed>=b.feedTarget){
-    b.fed=b.feedTarget;
-    endBoss(true);
-  }
-}function endBoss(win){
+}
+function endBoss(win){
   const b=G.boss; if(!b||b.done) return;
   b.done=true; b.state='leave'; b.t=0;
   const wrap=document.getElementById('bossWrap');
@@ -2209,38 +2217,42 @@ function updateBoss(dt){
     b.qT+=dt;
     while(b.queue.length && b.queue[0].t<=b.qT){
       const q=b.queue.shift();
-      const pt=q.opt.aim?aimPoint(HAZ_DEF[q.type].warn):randPoint(80,0);
-      const h=spawnHazard(q.type,pt.x,pt.y,q.opt);
-      if(h&&q.opt.boss) h.warn*=.92;
+      const targets=G.players.filter(p=>p.alive&&!p.hiding);
+      const target=targets.length?PICK(targets):null;
+      const pt=target
+        ?{x:clamp(target.x+target.vx*.12,PLAY.x+50,PLAY.x+PLAY.w-50),
+          y:clamp(target.y+target.vy*.12,PLAY.y+50,PLAY.y+PLAY.h-50)}
+        :randPoint(80,0);
+      const h=spawnHazard('hand',pt.x,pt.y,q.opt);
+      if(h){
+        h.targetPid=target?target.id:null;
+        h.warn*=q.opt.warnMul||1;
+        hh.x=pt.x; hh.y=pt.y;
+      }
     }
     hh.y=lerp(hh.y,120+Math.sin(G.t*2)*16,1-Math.exp(-dt*4));
     hh.x=lerp(hh.x,TABLE.W*.5+Math.sin(G.t*.7)*220,1-Math.exp(-dt*2));
     if(!b.queue.length && !G.hazards.some(h=>h.boss)){
-      if(b.t>3.4){
-        b.state='rest'; b.t=0;
-        // Короткая передышка: на стол падает еда для выполнения цели 45 кусочков.
-        for(let i=0;i<6;i++) spawnFood(1,{float:true,vy:R(60,-40)});
+      if(b.t>3.0){
+        b.state='rest'; b.t=0; b.face=1;
         SFX('wave');
       }
     }
   } else if(b.state==='rest'){
     hh.y=lerp(hh.y,-170,1-Math.exp(-dt*2.2));
     b.face=1;
-    if(b.t>2.6){
+    if(b.t>1.35){
       b.face=0; b.atk++;
-      // Failsafe из GDD: бой не должен затягиваться бесконечно.
-      b.patience=Math.max(0,b.patience-1);
-      pop(LANG==='ru'?'БАБУШКА УСТАЛА':'GRANDMA IS TIRED',TABLE.W/2,PLAY.y+120,'#ffd769',24,1.2);
-      if(b.patience<=0){ endBoss(true); }
-      else { b.state='attack'; b.t=0; bossQueueAttack(b.atk); }
+      b.state='attack'; b.t=0; bossQueueAttack(b.atk);
     }
   } else if(b.state==='leave'){
     hh.y=lerp(hh.y,-260,1-Math.exp(-dt*2));
     if(b.t>2.4) b.state='gone';
   }
-}/* ============================== 12. РЕЖИССЁР (волны, спавн, сложность) ============================== */
+}
+/* ============================== 12. РЕЖИССЁР (волны, спавн, сложность) ============================== */
 function hazardPool(){
-  return HAZ_KEYS.filter(k=>HAZ_DEF[k].minWave<=G.wave && k!=='trap');
+  return HAZ_KEYS.filter(k=>HAZ_DEF[k].minWave<=G.wave && k!=='trap' && k!=='hand');
 }
 function spawnOneHazard(){
   const pool=hazardPool(); if(!pool.length) return;
@@ -2659,6 +2671,39 @@ function drawHazardGround(g,h){
     g.restore();
   }
 }
+function drawGrandmaHand(g,h){
+  const d=descend(h), r=h.r, open=!!(h.exposed&&h.t-h.warn>.32);
+  g.save();
+  g.translate(d.x,d.y);
+  g.rotate(d.rot||0);
+  g.globalAlpha=open?Math.max(.92,d.a):d.a;
+  g.scale(d.s*(h.scale||1),d.s*(h.scale||1));
+
+  // Forearm, palm and four fingers: a readable overhead slap, not an abstract rod.
+  g.fillStyle='#e7b994'; outline(g,5);
+  rr(g,-r*.34,-r*1.95,r*.68,r*1.95,r*.24); g.fill(); g.stroke();
+  g.fillStyle='#f0c9a4'; outline(g,5);
+  g.beginPath(); g.ellipse(0,0,r*.78,r*.67,0,0,TAU); g.fill(); g.stroke();
+  for(let i=0;i<4;i++){
+    const fx=(i-1.5)*r*.34;
+    g.beginPath(); g.ellipse(fx,r*.52,r*.16,r*.48,0,0,TAU); g.fill(); g.stroke();
+  }
+  g.beginPath(); g.ellipse(-r*.72,-r*.02,r*.20,r*.42,-.8,0,TAU); g.fill(); g.stroke();
+  g.fillStyle='rgba(180,105,82,.28)';
+  for(let i=-1;i<=1;i++){
+    g.beginPath(); g.arc(i*r*.26,r*.04,4.2,0,TAU); g.fill();
+  }
+  if(open){
+    g.globalAlpha=.95;
+    g.strokeStyle='#ffd769'; g.lineWidth=7; g.setLineDash([12,8]);
+    g.beginPath(); g.arc(0,0,r*1.05,G.t*2,G.t*2+TAU*.86); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle='#fff2bf'; g.font='900 18px "Nunito",sans-serif';
+    g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(LANG==='ru'?'РЫВОК!':'DASH!',0,r*1.45);
+  }
+  g.restore();
+}
 function drawHazardAir(g,h){
   switch(h.type){
     case 'swatter': drawSwatter(g,h); break;
@@ -2672,6 +2717,7 @@ function drawHazardAir(g,h){
     case 'chalk':   drawChalk(g,h); break;
     case 'trap':    break; // рисуется в «наземном» проходе
     case 'spider':  drawSpider(g,h); break;
+    case 'hand':    drawGrandmaHand(g,h); break;
   }
   // ударная «звезда» в первые мгновения
   if(h.phase==='hit'){
@@ -3103,7 +3149,7 @@ function drawBoss(g){
     :(b.state==='leave'?1-clamp(b.t/2.0,0,1):1);
   if(k<=0) return;
   const rage=clamp((b.anger||0)/6,0,1);
-  const anger=Math.max(1-b.patience/b.max,rage);
+  const anger=Math.max(rage,clamp((b.counterHits||0)/(b.counterTarget||3),0,1));
   const viewTop=VIEW.y, centerX=VIEW.x+VIEW.w*.5;
 
   // Grandma is anchored to the visible camera, not a fixed world coordinate.
@@ -3325,13 +3371,13 @@ function updateHUD(){
     const n=p.cards.filter(c=>c===id).length;
     return '<span class="chip">'+u.ico+(n>1?' <b>x'+n+'</b>':'')+'</span>'; }).join('');
   setHTML($('upgRow'),chips);
-  // Босс: полоса — прогресс кормления, терпение — резервный ограничитель длительности боя.
+  // Босс: прогресс — успешные контратаки по застрявшей ладони.
   if(G.boss&&!G.boss.done){
     $('bossWrap').classList.add('on');
-    const fed=G.boss.fed||0, target=G.boss.feedTarget||45;
-    $('bossBar').firstElementChild.style.width=clamp(fed/target*100,0,100)+'%';
-    setText($('bossFed'),T('bossFed')+': '+fed+' / '+target);
-    setText($('bossName'),fed>=25?T('bossRage'):T('bossName'));
+    const hits=G.boss.counterHits||0, target=G.boss.counterTarget||3;
+    $('bossBar').firstElementChild.style.width=clamp(hits/target*100,0,100)+'%';
+    setText($('bossFed'),T('bossFed')+': '+hits+' / '+target);
+    setText($('bossName'),hits>=2?T('bossRage'):T('bossName'));
   } else $('bossWrap').classList.remove('on');
 }
 
