@@ -377,7 +377,7 @@ test("diagnostics are restored after upgrading from an old saved hide setting",a
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
 test("diagnostics can be shown again from the organizer header",async()=>{
-  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.2"}};
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.3"}};
   const {w,T}=await boot({titles:["One"],stored});
   assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
   T.toggleDiagnostics();
@@ -479,8 +479,8 @@ test("portable backup contains folders, indexed chats and UI preferences",async(
   const backup=T.buildDataBackup();
   assert.equal(backup.format,"google-search-ai-chat-organizer-backup");
   assert.equal(backup.formatVersion,1);
-  assert.deepEqual(backup.data.google_ai_folders,stored.google_ai_folders);
-  assert.deepEqual(backup.data.google_ai_chats,stored.google_ai_chats);
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_folders)),stored.google_ai_folders);
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_chats)),stored.google_ai_chats);
   assert.equal(backup.data.google_ai_ui.messageFilter,"multi");
 });
 test("backup restore replaces browser-local data while preserving nested folders and indexed text",async()=>{
@@ -510,7 +510,7 @@ test("backup restore replaces browser-local data while preserving nested folders
 test("invalid portable backup is rejected without changing local data",async()=>{
   const {T,saved}=await boot({titles:["Existing chat"]});
   const before=structuredClone(saved.google_ai_chats);
-  await assert.rejects(()=>T.restoreDataBackup({format:"not-our-backup",data:{}},false),/не является резервной копией/i);
+  await assert.rejects(()=>T.restoreDataBackup({format:"not-our-backup",data:{}},false),/не резервная копия/i);
   assert.deepEqual(saved.google_ai_chats,before);
 });
 test("backup save picker asks the user for a filename and writes the full JSON payload",async()=>{
