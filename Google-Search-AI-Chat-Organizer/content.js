@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "0.4.1";
+  const VERSION = "0.4.2";
   const FOLDERS_KEY = "google_ai_folders";
   const CHATS_KEY = "google_ai_chats";
   const UI_KEY = "google_ai_ui";
@@ -26,6 +26,12 @@
   const primedScrollers = new WeakSet();
   const completedSnapshots = new WeakMap();
   let activePriming = null;
+  let primingProgress = null;
+  let launcher = null;
+  let pageToast = null;
+  let pageToastTimer = null;
+  let pendingCurrentKey = null;
+  let pendingCurrentHref = "";
   let host = null;
   let shadow = null;
   let ui = null;
@@ -133,33 +139,67 @@
     }
   }
 
-  function countUserTurns(root) {
-    if (!root) return { count: null, source: "unknown" };
-    const selectors = [
-      '[data-message-author-role="user"]',
-      '[data-message-author="user"]',
-      '[data-role="user"]',
-      "user-query"
+  const USER_MESSAGE_SELECTOR = [
+    '[data-message-author-role="user"]',
+    '[data-message-author="user"]',
+    '[data-role="user"]',
+    '[data-message-type="user"]',
+    '[data-author="user"]',
+    'user-query',
+    '[data-testid="user-query"]',
+    '[data-testid*="user-query" i]',
+    '[aria-label^="You said:" i]',
+    '[aria-label^="Вы сказали:" i]'
+  ].join(",");
+
+  function currentConversationRoot() {
+    const roots = Array.from(document.querySelectorAll("main,[role='main']"))
+      .filter((node) => !node.closest("#google-search-ai-chat-organizer"));
+    if (!roots.length) return document.body;
+    const score = (root) => {
+      const messages = root.querySelectorAll(USER_MESSAGE_SELECTOR);
+      const transcript = /(?:AI Mode Conversation:|Разговор в режиме ИИ:)/i.test(String(root.innerText || root.textContent || ""));
+      return messages.length * 10 + (transcript ? 1 : 0);
+    };
+    return roots.sort((a,b) => score(b)-score(a))[0] || roots[0];
+  }
+
+  function isTemporaryThread() {
+    if (document.querySelector('[data-temporary-thread="true"],[data-is-temporary-thread="true"]')) return true;
+    const activeSelectors = [
+      'button[aria-label*="temporary thread" i][aria-pressed="true"]',
+      '[role="button"][aria-label*="temporary thread" i][aria-pressed="true"]',
+      'button[aria-label*="временн" i][aria-pressed="true"]',
+      '[role="button"][aria-label*="временн" i][aria-pressed="true"]'
     ];
-    const selector = selectors.join(",");
-    const candidates = Array.from(root.querySelectorAll(selector)).filter((node) =>
+    return !!document.querySelector(activeSelectors.join(","));
+  }
+
+  function countUserTurns(root) {
+    if (!root) return { count:null, source:"unknown" };
+    const candidates = Array.from(root.querySelectorAll(USER_MESSAGE_SELECTOR)).filter((node) =>
       cleanText(node.innerText || node.textContent).length > 0
     );
-    const outermost = candidates.filter((node) => !candidates.some((other) => other !== node && other.contains(node)));
-    if (outermost.length) return { count: outermost.length, source: "dom-role" };
-
-    const text = String(root.innerText || root.textContent || "").replace(/\u00a0/g, " ");
+    const outermost = candidates.filter((node) =>
+      !candidates.some((other) => other !== node && other.contains(node))
+    );
+    if (outermost.length) {
+      const source = outermost.some((node) => node.matches("user-query")) ? "google-user-query" :
+        outermost.some((node) => node.matches('[data-message-type="user"],[data-author="user"]')) ? "google-message-type" : "dom-role";
+      return { count:outermost.length, source };
+    }
+    const text = String(root.innerText || root.textContent || "").replace(/\u00a0/g," ");
     const hasConversationHeader = /(?:AI Mode Conversation:|Разговор в режиме ИИ:)/i.test(text);
     if (hasConversationHeader) {
       const markers = text.match(/(?:^|\n)\s*(?:You said|Вы сказали)\s*:/gi) || [];
-      if (markers.length) return { count: markers.length, source: "conversation-markers" };
+      if (markers.length) return { count:markers.length, source:"conversation-markers" };
     }
-    return { count: null, source: "unknown" };
+    return { count:null, source:"unknown" };
   }
 
   function currentMessageStats() {
-    const root = document.querySelector("main,[role='main']") || document.body;
-    return countUserTurns(root);
+    if (isTemporaryThread()) return { count:null, source:"temporary-thread" };
+    return countUserTurns(currentConversationRoot());
   }
 
   function cleanText(value) { return String(value || "").replace(/\s+/g, " ").trim(); }
@@ -256,7 +296,8 @@
     const stored = await storageGet([FOLDERS_KEY, CHATS_KEY, UI_KEY]);
     if (stored[UI_KEY] && typeof stored[UI_KEY] === "object") {
       uiPrefs.open = stored[UI_KEY].open !== false;
-      uiPrefs.diagHidden = !!stored[UI_KEY].diagHidden;
+      // Re-open diagnostics once after a major extension update; thereafter the user choice persists.
+      uiPrefs.diagHidden = stored[UI_KEY].diagVersion === VERSION ? !!stored[UI_KEY].diagHidden : false;
       uiPrefs.messageFilter = ["all", "single", "multi", "unknown"].includes(stored[UI_KEY].messageFilter)
         ? stored[UI_KEY].messageFilter : "all";
     }
@@ -317,6 +358,14 @@
       callback(event);
     });
     return button;
+  }
+
+  function showOrganizerToast(message) {
+    if (!ui || !ui.toast) { showPageToast(message); return; }
+    ui.toast.textContent=message;
+    ui.toast.classList.add("visible");
+    if (ui.toastTimer) window.clearTimeout(ui.toastTimer);
+    ui.toastTimer=window.setTimeout(()=>ui.toast.classList.remove("visible"),5200);
   }
 
   function setStatus(message) {
@@ -407,26 +456,56 @@
     return Array.from(urls);
   }
 
+  function showPageToast(message, duration = 5200) {
+    if (!pageToast || !pageToast.isConnected) {
+      pageToast = document.createElement("div");
+      pageToast.id = "gsaco-toast";
+      pageToast.style.cssText = "position:fixed;left:228px;bottom:20px;z-index:2147483647;max-width:min(420px,calc(100vw - 250px));padding:11px 14px;border:1px solid #5f6368;border-radius:10px;background:#202124;color:#f1f3f4;box-shadow:0 6px 24px #0008;font:13px/1.45 Arial,sans-serif;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .15s ease,transform .15s ease;";
+      document.documentElement.appendChild(pageToast);
+    }
+    pageToast.textContent = message;
+    pageToast.style.opacity = "1";
+    pageToast.style.transform = "translateY(0)";
+    if (pageToastTimer) window.clearTimeout(pageToastTimer);
+    pageToastTimer = window.setTimeout(() => {
+      if (!pageToast) return;
+      pageToast.style.opacity = "0";
+      pageToast.style.transform = "translateY(8px)";
+    },duration);
+  }
+
+  function toggleDiagnostics() {
+    uiPrefs.diagHidden = !uiPrefs.diagHidden;
+    saveUiPrefs();
+    if (uiPrefs.diagHidden) removeDetectionDiagnostic();
+    else updateDetectionDiagnostic(lastScan);
+  }
+
   function exportChat(url) {
+    if (resolveCurrentKey() === url) captureCurrentPage();
     const item = state.chats[url];
     if (!item || !item.text) {
-      window.alert("Текст этой сессии ещё не проиндексирован. Откройте чат в Google AI Mode, чтобы расширение сохранило его текст, затем повторите экспорт.");
+      const current = resolveCurrentKey() === url;
+      showPageToast(current
+        ? "Текст пока не удалось извлечь из открытой сессии. Откройте «Диагностика» → «Снимок DOM»: нужно проверить маркеры сообщения и ID текущей ветки."
+        : "Этот диалог ещё не индексирован. Откройте его в AI Mode и дождитесь полной загрузки ответа; затем повторите экспорт.");
       return;
     }
     const title = item.title || titleForUrl(url);
     const output = "# " + title + "\n\nИсточник: " +
       (item.url || (/^https:/.test(url) ? url : "")) + "\n\n" + item.text + "\n";
-    const blob = new Blob(["\uFEFF", output], { type: "text/markdown;charset=utf-8" });
+    const blob = new Blob(["\uFEFF", output], { type:"text/markdown;charset=utf-8" });
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const safeName = title.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 70) || "google-ai-chat";
+    const safeName = title.replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").trim().slice(0,70) || "google-ai-chat";
     link.href = objectUrl;
     link.download = safeName + ".md";
     link.style.display = "none";
     document.body.appendChild(link);
     link.click();
     link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl),1500);
+    showPageToast("Экспорт Markdown подготовлен: " + safeName + ".md");
   }
 
   function createChatRow(url) {
@@ -608,8 +687,11 @@
     const multiTurn = all.filter((url) => Number.isInteger(state.chats[url].userMessageCount) && state.chats[url].userMessageCount >= 2).length;
     const unknown = all.filter((url) => !Number.isInteger(state.chats[url].userMessageCount)).length;
     const unverified = Object.keys(state.chats).filter((key) => !isStableChatKey(key)).length;
-    setStatus(all.length + " диалогов · 1 реплика: " + oneTurn + " · 2+: " + multiTurn +
-      " · не рассчитано: " + unknown + " · без ID скрыто: " + unverified + " · проиндексировано: " + indexed);
+    const googleCount = lastScan && lastScan.complete ? lastScan.rows.length : null;
+    const googleLabel = googleCount === null ? "Google: список загружается" : "Google: " + googleCount;
+    const loadingLabel = primingProgress ? " · подгрузка " + primingProgress.rows.size + (primingProgress.expectedCount ? "/" + primingProgress.expectedCount : "") : "";
+    setStatus(googleLabel + " · в базе: " + all.length + " · 1 реплика: " + oneTurn + " · 2+: " + multiTurn +
+      " · не рассчитано: " + unknown + " · без ID скрыто: " + unverified + " · текст: " + indexed + loadingLabel);
   }
 
   function createInterface() {
@@ -628,6 +710,8 @@
       ".wrap.dark { color-scheme:dark; --gsaco-text:#e8eaed; --gsaco-bg:#202124; --gsaco-border:#5f6368; --gsaco-muted:#bdc1c6; --gsaco-input:#292a2d; --gsaco-hover:#303134; --gsaco-link:#8ab4f8; }",
       ".panel { display:flex; flex-direction:column; height:100%; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:12px; padding:10px; font:13px/1.4 Arial,sans-serif; min-width:0; }",
       ".bar { display:block; width:100%; height:34px; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:10px; font:12px Arial,sans-serif; cursor:pointer; }",
+      ".header-action { border:1px solid var(--gsaco-border); border-radius:7px; padding:5px 7px; background:var(--gsaco-input); color:var(--gsaco-muted); font-size:10px; }",
+      ".toast { display:none; flex:0 0 auto; margin-top:6px; padding:7px 8px; border:1px solid var(--gsaco-border); border-radius:7px; background:var(--gsaco-hover); color:var(--gsaco-text); font-size:10px; } .toast.visible { display:block; }",
       ".header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }",
       ".brand { min-width:0; } .brand strong { display:block; font-size:13px; font-weight:700; } .brand small { display:block; color:var(--gsaco-muted); font-size:10px; }",
       ".header-actions { display:flex; align-items:center; gap:4px; }",
@@ -661,6 +745,7 @@
     const headerActions = createElement("div", "header-actions");
     headerActions.append(
       createButton("+ Папка", "Создать папку верхнего уровня", () => addFolder(), "primary"),
+      createButton("Диагностика", "Показать или скрыть диагностику Google AI Mode", () => toggleDiagnostics(), "header-action"),
       createButton("⌃", "Свернуть органайзер и показать родной список Google", () => setOpen(false))
     );
     header.append(brand, headerActions);
@@ -698,12 +783,15 @@
 
     const tree = createElement("div", "tree");
     const status = createElement("div", "status");
-    panel.append(header, searchWrap, filterWrap, tree, status);
+    const toast = createElement("div", "toast");
+    toast.setAttribute("role","status");
+    toast.setAttribute("aria-live","polite");
+    panel.append(header, searchWrap, filterWrap, tree, status, toast);
     const bar = createButton("⌄ Папки AI-чатов — открыть органайзер", "Развернуть органайзер вместо списка Google", () => setOpen(true), "bar");
     bar.hidden = true;
     wrap.append(panel, bar);
     shadow.appendChild(wrap);
-    ui = { wrap: wrap, panel: panel, bar: bar, tree: tree, status: status, search: search, filter: filter };
+    ui = { wrap:wrap, panel, bar, tree, status, toast, search, filter };
     render();
   }
 
@@ -998,15 +1086,31 @@
     });
   }
 
-  function openChat(key) {
-    const item = state.chats[key] || {};
-    const row = findNativeRow(key);
-    if (row) { clickNative(row); return; }
-    if (item.url) { location.assign(item.url); return; }
-    setStatus("Этого чата сейчас нет в списке «Недавнее» Google. Раскройте «Недавнее» и повторите.");
+  function handleNativeRowClick(event) {
+    const target=event.target && event.target.nodeType===1 ? event.target : event.target && event.target.parentElement;
+    const identityNode=target && target.closest("[data-thread-id],[data-session-thread-id],[data-conversation-id],[data-chat-id],[data-session-id],[data-mtid]");
+    if (!identityNode || !region || !region.contains(identityNode) || (host && host.contains(target))) return;
+    const row=identityNode.closest("[role='listitem']") || identityNode;
+    const item=describeRow(row);
+    if (!item.key || !isStableChatKey(item.key)) return;
+    pendingCurrentKey=item.key;
+    pendingCurrentHref=location.href;
+    currentKey=item.key;
+    render();
+    scheduleCapture();
   }
 
-  // ===================== Overlay layout =====================
+  function openChat(key) {
+    const item=state.chats[key]||{};
+    const row=findNativeRow(key);
+    pendingCurrentKey=key;
+    pendingCurrentHref=location.href;
+    currentKey=key;
+    render();
+    if (row) { clickNative(row); return; }
+    if (item.url) { location.assign(item.url); return; }
+    showPageToast("Этого диалога сейчас нет в истории Google. Раскройте список «Недавнее» и повторите.");
+  }
 
   function detectBackground(el) {
     for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
@@ -1024,6 +1128,47 @@
   function ensureInterface() {
     if (!host) createInterface();
     if (!host.isConnected) (document.body || document.documentElement).appendChild(host);
+    ensureLauncher();
+  }
+
+  function ensureLauncher() {
+    if (launcher && launcher.isConnected) return;
+    launcher = document.createElement("button");
+    launcher.id = "gsaco-launcher";
+    launcher.type = "button";
+    launcher.textContent = "☷";
+    launcher.title = "Открыть AI Chat Organizer";
+    launcher.setAttribute("aria-label","Открыть AI Chat Organizer");
+    launcher.style.cssText = "position:fixed;left:8px;top:50%;transform:translateY(-50%);z-index:2147483001;width:40px;height:40px;border:1px solid #8ab4f8;border-radius:12px;background:#1a73e8;color:#fff;box-shadow:0 3px 14px #0007;font:20px Arial,sans-serif;cursor:pointer;";
+    launcher.addEventListener("click",() => {
+      if (activePriming) {
+        const p=primingProgress||{};
+        showPageToast("Список Google ещё загружается: найдено "+(p.rows?p.rows.size:0)+
+          (p.expectedCount?" из "+p.expectedCount:"")+" строк. Панель откроется автоматически после завершения.");
+        return;
+      }
+      if (!canReplaceNativeHistory(lastScan)) {
+        showPageToast("Пока нельзя безопасно заменить список Google: не все строки истории распознаны. Родная история оставлена открытой.");
+        return;
+      }
+      setOpen(true);
+    });
+    document.documentElement.appendChild(launcher);
+  }
+
+  function syncLauncher(scan = lastScan) {
+    if (!launcher || !launcher.isConnected) return;
+    const hostVisible = !!(host && host.isConnected && host.style.display !== "none");
+    const show = !!activePriming || !uiPrefs.open || !hostVisible;
+    launcher.style.display = show ? "block" : "none";
+    const blocked = !!activePriming || !canReplaceNativeHistory(scan);
+    launcher.setAttribute("aria-disabled",blocked?"true":"false");
+    launcher.style.opacity = blocked ? "0.58" : "1";
+    launcher.style.cursor = "pointer";
+    launcher.textContent = activePriming ? "…" : "☷";
+    launcher.title = activePriming
+      ? "Список Google загружается; нажмите, чтобы увидеть состояние"
+      : blocked ? "Список ещё не готов к безопасному замещению" : "Открыть AI Chat Organizer";
   }
 
   function canReplaceNativeHistory(scan) {
@@ -1031,31 +1176,35 @@
   }
 
   function positionHost() {
-    if (!host || !ui || !region || !region.isConnected) return false;
-    if (!canReplaceNativeHistory(lastScan)) {
+    if (!host || !ui || !region || !region.isConnected) {
+      syncLauncher(lastScan);
+      return false;
+    }
+    if (!canReplaceNativeHistory(lastScan) || !uiPrefs.open) {
       host.style.display = "none";
+      ui.panel.hidden = true;
+      ui.bar.hidden = true;
+      syncLauncher(lastScan);
       return false;
     }
     const r = region.getBoundingClientRect();
     if (r.width < 150 || r.height < 100 || r.width > 460 || r.left > 360) {
       host.style.display = "none";
+      syncLauncher(lastScan);
       return false;
     }
-
-    const open = uiPrefs.open;
-    const height = open ? r.height : 34;
     host.style.display = "block";
     host.style.left = Math.round(r.left) + "px";
     host.style.width = Math.round(r.width) + "px";
-    host.style.top = Math.round(open ? r.top : r.bottom - height) + "px";
-    host.style.height = Math.round(height) + "px";
-
+    host.style.top = Math.round(r.top) + "px";
+    host.style.height = Math.round(r.height) + "px";
     const bg = detectBackground(region);
     const dark = bg ? bg.dark : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    ui.wrap.classList.toggle("dark", dark);
-    host.style.background = open && bg ? bg.css : "transparent";
-    ui.panel.hidden = !open;
-    ui.bar.hidden = open;
+    ui.wrap.classList.toggle("dark",dark);
+    host.style.background = bg ? bg.css : "transparent";
+    ui.panel.hidden = false;
+    ui.bar.hidden = true;
+    syncLauncher(lastScan);
     return true;
   }
 
@@ -1076,84 +1225,129 @@
   }
 
   function setOpen(value) {
+    if (value && (activePriming || !canReplaceNativeHistory(lastScan))) {
+      showPageToast(activePriming
+        ? "Подождите завершения загрузки истории Google — органайзер откроется сам."
+        : "Список ещё не готов к безопасному замещению. Google history оставлена открытой.");
+      syncLauncher(lastScan);
+      return;
+    }
     uiPrefs.open = !!value;
     saveUiPrefs();
     const positioned = positionHost();
     setNativeHidden(uiPrefs.open && canReplaceNativeHistory(lastScan) && positioned);
+    syncLauncher(lastScan);
   }
 
   function teardown() {
     setNativeHidden(false);
     if (host) host.remove();
+    if (launcher) launcher.style.display = "none";
     host = null; shadow = null; ui = null; region = null; lastScan = null;
   }
 
-  // ===================== Priming lazy-loaded history =====================
-
   function finishPriming(scroller,progress,stable) {
-    if(scroller.isConnected)scroller.scrollTop=progress.initialScrollTop;
-    if(stable)completedSnapshots.set(scroller,{
+    const restoreScroll = () => {
+      if (!scroller.isConnected) return;
+      const maxTop = Math.max(0,(Number(scroller.scrollHeight)||0)-(Number(scroller.clientHeight)||1));
+      scroller.scrollTop = Math.min(progress.initialScrollTop,maxTop);
+    };
+    restoreScroll();
+    if (stable) completedSnapshots.set(scroller,{
       rows:Array.from(progress.rows.values()),
       unclassifiedCount:progress.hasUnclassified?1:0,
       excludedSearchCount:progress.excludedSearchCount||0
     });
     else primedScrollers.delete(scroller);
-    activePriming=null;
+    activePriming = null;
+    primingProgress = null;
+    syncLauncher(lastScan);
+    window.setTimeout(restoreScroll,0);
     scheduleScan();
   }
 
   function stepPriming(scroller,heading,progress) {
-    if(!scroller.isConnected){finishPriming(scroller,progress,false);return;}
-    const clientHeight=Math.max(1,Number(scroller.clientHeight)||640);
-    const maxTop=Math.max(0,(Number(scroller.scrollHeight)||0)-clientHeight);
-    const currentTop=Math.max(0,Number(scroller.scrollTop)||0);
-    const stepSize=Math.max(180,Math.floor(clientHeight*0.9));
-    const nextTop=Math.min(maxTop,currentTop+stepSize);
-    if(nextTop>currentTop+1)scroller.scrollTop=nextTop;
-    progress.steps+=1;
-    window.setTimeout(()=>{
-      if(!scroller.isConnected){finishPriming(scroller,progress,false);return;}
-      const candidates=getHistoryRowCandidates(scroller,heading);
-      let discovered=0;
-      candidates.forEach(el=>{
-        const row=describeRow(el);
-        if(row.key&&isStableChatKey(row.key)){if(!progress.rows.has(row.key))discovered+=1;progress.rows.set(row.key,row);}
-        else if(row.identityStatus==="query-only")progress.excludedSearchCount=1;
-        else progress.hasUnclassified=true;
+    if (!scroller.isConnected) { finishPriming(scroller,progress,false); return; }
+    const clientHeight = Math.max(1,Number(scroller.clientHeight)||640);
+    const maxTop = Math.max(0,(Number(scroller.scrollHeight)||0)-clientHeight);
+    const currentTop = Math.max(0,Number(scroller.scrollTop)||0);
+    const stepSize = Math.max(180,Math.floor(clientHeight*0.9));
+    const nextTop = Math.min(maxTop,currentTop+stepSize);
+    if (nextTop>currentTop+1) {
+      scroller.style.scrollBehavior = "auto";
+      scroller.scrollTop = nextTop;
+    }
+    progress.steps += 1;
+    progress.expectedCount = Math.max(progress.expectedCount||0,getExpectedHistoryRowCount(scroller));
+    if (primingProgress) primingProgress.steps = progress.steps;
+    syncLauncher(lastScan);
+    window.setTimeout(() => {
+      if (!scroller.isConnected) { finishPriming(scroller,progress,false); return; }
+      const candidates = getHistoryRowCandidates(scroller,heading);
+      let discovered = 0;
+      candidates.forEach(el => {
+        const row = describeRow(el);
+        if (row.key && isStableChatKey(row.key)) {
+          if (!progress.rows.has(row.key)) discovered += 1;
+          progress.rows.set(row.key,row);
+        } else if (row.identityStatus === "query-only") progress.excludedSearchCount = 1;
+        else progress.hasUnclassified = true;
       });
-      const height=Number(scroller.scrollHeight)||0;
-      const actualTop=Math.max(0,Number(scroller.scrollTop)||0);
-      const actualMaxTop=Math.max(0,height-(Number(scroller.clientHeight)||clientHeight));
-      const atBottom=actualTop>=actualMaxTop-2;
-      const busy=Array.from(scroller.querySelectorAll('[aria-busy="true"],[role="progressbar"],[data-loading="true"]')).some(el=>{
+      const height = Number(scroller.scrollHeight)||0;
+      const actualTop = Math.max(0,Number(scroller.scrollTop)||0);
+      const actualMaxTop = Math.max(0,height-(Number(scroller.clientHeight)||clientHeight));
+      const atBottom = actualTop >= actualMaxTop-2;
+      const busy = Array.from(scroller.querySelectorAll('[aria-busy="true"],[role="progressbar"],[data-loading="true"]')).some(el => {
         const rect=el.getBoundingClientRect(),style=window.getComputedStyle(el);
-        return rect.width>0&&rect.height>0&&style.display!=="none"&&style.visibility!=="hidden";
+        return rect.width>0 && rect.height>0 && style.display!=="none" && style.visibility!=="hidden";
       });
-      if(discovered>0||height!==progress.previousScrollHeight||busy||!atBottom)progress.stableSteps=0;
+      if (discovered>0 || height!==progress.previousScrollHeight || busy || !atBottom) progress.stableSteps=0;
       else progress.stableSteps+=1;
       progress.previousScrollHeight=height;
-      if(progress.stableSteps>=8)finishPriming(scroller,progress,true);
-      else if(progress.steps>=160)finishPriming(scroller,progress,false);
+      progress.expectedCount=Math.max(progress.expectedCount||0,getExpectedHistoryRowCount(scroller));
+      const countReached = progress.expectedCount>0 && progress.rows.size>=progress.expectedCount;
+      if (countReached || progress.stableSteps>=4) finishPriming(scroller,progress,true);
+      else if (progress.steps>=120) finishPriming(scroller,progress,false);
       else stepPriming(scroller,heading,progress);
-    },450);
+    },busyWait(scroller,progress));
+  }
+
+  function busyWait(scroller,progress) {
+    const busy = !!scroller.querySelector('[aria-busy="true"],[role="progressbar"],[data-loading="true"]');
+    if (busy) return 360;
+    return progress.stableSteps>0 ? 220 : 180;
+  }
+
+  function getExpectedHistoryRowCount(root) {
+    if (!root) return 0;
+    const nodes = [root,...Array.from(root.querySelectorAll("[aria-setsize]"))];
+    const sizes = nodes.map(node => Number(node.getAttribute && node.getAttribute("aria-setsize")))
+      .filter(value => Number.isInteger(value) && value>0 && value<100000);
+    return sizes.length ? Math.max(...sizes) : 0;
   }
 
   function startPriming(scan) {
-    const scroller=scan.scroller;
-    if(!scroller||primedScrollers.has(scroller)||completedSnapshots.has(scroller)||activePriming)return;
+    const scroller = scan.scroller;
+    if (!scroller || primedScrollers.has(scroller) || completedSnapshots.has(scroller) || activePriming) return;
     primedScrollers.add(scroller);
-    activePriming=scroller;
-    const rows=new Map();scan.rows.forEach(row=>rows.set(row.key,row));
-    stepPriming(scroller,scan.heading,{
-      initialScrollTop:scroller.scrollTop,rows,hasUnclassified:scan.unclassifiedCount>0,
+    activePriming = scroller;
+    const rows = new Map();
+    scan.rows.forEach(row => rows.set(row.key,row));
+    primingProgress = { steps:0, rows, expectedCount:getExpectedHistoryRowCount(scroller) };
+    const progress = {
+      initialScrollTop:scroller.scrollTop, rows, hasUnclassified:scan.unclassifiedCount>0,
       excludedSearchCount:scan.excludedSearchCount||0,
-      previousScrollHeight:Number(scroller.scrollHeight)||0,stableSteps:0,steps:0
-    });
+      previousScrollHeight:Number(scroller.scrollHeight)||0,
+      stableSteps:0, steps:0, expectedCount:getExpectedHistoryRowCount(scroller)
+    };
+    primingProgress = progress;
+    syncLauncher(scan);
+    stepPriming(scroller,scan.heading,progress);
   }
 
   function saveUiPrefs() {
     const value = {};
-    value[UI_KEY] = { open: uiPrefs.open, diagHidden: uiPrefs.diagHidden, messageFilter: uiPrefs.messageFilter };
+    value[UI_KEY] = { open: uiPrefs.open, diagHidden: uiPrefs.diagHidden, diagVersion: VERSION, messageFilter: uiPrefs.messageFilter };
     storageQueue = storageQueue.then(() => storageSet(value)).catch(() => {});
   }
 
@@ -1202,7 +1396,7 @@
 
   function buildSnapshot(scan) {
     const lines=["--- DOM snapshot (v"+VERSION+") ---"];
-    if(scan){
+    if (scan) {
       lines.push("Цепочка предков заголовка:");
       let node=scan.heading;
       for(let i=0;i<9&&node&&node!==document.body;i+=1,node=node.parentElement)lines.push("  "+describeNode(node));
@@ -1211,28 +1405,25 @@
       const unresolved=getUnclassifiedRows(scan.region,scan.heading);
       lines.push("Неопознанные строки (значения атрибутов и текст скрыты): "+unresolved.length);
       unresolved.slice(0,12).forEach((row,index)=>lines.push("  ?#"+(index+1)+" "+describeNode(row.el)+" type="+row.identityStatus+" data-attrs="+(dataAttributeNames(row.el).join(",")||"none")+" · "+safeHrefSummary(row.el)));
+      lines.push("Ожидаемое число строк по aria-setsize: "+(getExpectedHistoryRowCount(scan.scroller)||"не объявлено"));
       lines.push("Полный обход истории завершён: "+(scan.complete?"да":"нет"));
     }
-    const main=document.querySelector("main,[role='main']");
-    if(main){
+    const main=currentConversationRoot();
+    if (main) {
       lines.push("Структура открытой сессии (без текста):");
-      const selector=["[data-message-author-role]","[data-message-author]","[data-role]","user-query","model-response","response-container"].join(",");
-      const messages=Array.from(main.querySelectorAll(selector)).slice(0,80);
-      lines.push("Найдено узлов с признаками роли: "+messages.length);
+      const messages=Array.from(main.querySelectorAll(USER_MESSAGE_SELECTOR+",[data-message-author-role],[data-message-author],[data-role],[data-message-type],[data-author],model-response,response-container")).slice(0,80);
+      lines.push("Найдено узлов с признаками сообщения/роли: "+messages.length);
       lines.push("Имена data-* атрибутов в main: "+(dataAttributeNames(main).join(",")||"none"));
       messages.forEach((el,index)=>{
-        const role=el.getAttribute("data-message-author-role")||el.getAttribute("data-message-author")||el.getAttribute("data-role")||el.tagName.toLowerCase();
+        const role=el.getAttribute("data-message-author-role")||el.getAttribute("data-message-author")||el.getAttribute("data-role")||el.getAttribute("data-message-type")||el.getAttribute("data-author")||el.tagName.toLowerCase();
         lines.push("  #"+(index+1)+" role="+role+" "+describeNode(el)+" data-attrs="+(dataAttributeNames(el).join(",")||"none"));
       });
       const stats=countUserTurns(main);
       lines.push("Реплик пользователя: "+(stats.count===null?"не определено":stats.count)+" · источник: "+stats.source);
-      const text=String(main.innerText||main.textContent||"");
-      lines.push("Маркер AI Mode Conversation: "+(/(?:AI Mode Conversation:|Разговор в режиме ИИ:)/i.test(text)?"есть":"нет"));
-      lines.push("Маркер You said: "+(/(?:^|\n)\s*(?:You said|Вы сказали)\s*:/i.test(text)?"есть":"нет"));
-    }else lines.push("Открытая сессия: main не найден");
-    const thread=document.querySelector("main [data-session-thread-id],main [data-thread-id],main [data-conversation-id],main [data-chat-id],main [data-session-id],main [data-mtid]");
-    const details=thread?attributeIdDetails(thread):{value:"",name:""};
-    lines.push("ID в содержимом страницы: "+(details.value?details.name+" (значение скрыто)":"нет"));
+    } else lines.push("Открытая сессия: main не найден");
+    const identity=currentThreadDetails();
+    lines.push("ID текущей сессии: "+(identity.id?identity.source+" (значение скрыто)":identity.source)+" · candidates="+identity.candidateCount);
+    lines.push("Временная ветка: "+(isTemporaryThread()?"да":"нет/не обнаружена"));
     const url=new URL(location.href);
     lines.push("Параметры URL текущей страницы: "+Array.from(new Set(Array.from(url.searchParams.keys()))).sort().join(","));
     lines.push("mtid в URL: "+(url.searchParams.has("mtid")?"есть (значение скрыто)":"нет"));
@@ -1240,36 +1431,37 @@
   }
 
   function buildDiagnosticText(scan) {
-    const rows = scan ? scan.rows : [];
-    const keys = getAllChatUrls();
-    const oneTurn = keys.filter((key) => state.chats[key].userMessageCount === 1).length;
-    const multiTurn = keys.filter((key) => Number.isInteger(state.chats[key].userMessageCount) && state.chats[key].userMessageCount >= 2).length;
-    const unknownCount = keys.filter((key) => !Number.isInteger(state.chats[key].userMessageCount)).length;
-    const unverified = Object.keys(state.chats).filter((key) => !isStableChatKey(key)).length;
-    const lines = [
-      "Версия " + VERSION + " · скрипт ЗАГРУЖЕН",
-      "Страница: " + location.pathname + " · " + location.hostname + " · AI-страница: " + (isCurrentAiPage() ? "да" : "нет"),
-      "Ширина viewport: " + Math.round(Math.max(document.documentElement.clientWidth, window.innerWidth || 0)) + " CSS px"
+    const rows=scan?scan.rows:[];
+    const keys=getAllChatUrls();
+    const oneTurn=keys.filter(key=>state.chats[key].userMessageCount===1).length;
+    const multiTurn=keys.filter(key=>Number.isInteger(state.chats[key].userMessageCount)&&state.chats[key].userMessageCount>=2).length;
+    const unknownCount=keys.filter(key=>!Number.isInteger(state.chats[key].userMessageCount)).length;
+    const unverified=Object.keys(state.chats).filter(key=>!isStableChatKey(key)).length;
+    const identity=currentThreadDetails();
+    const lines=[
+      "Версия "+VERSION+" · скрипт ЗАГРУЖЕН",
+      "Страница: "+location.pathname+" · "+location.hostname+" · AI-страница: "+(isCurrentAiPage()?"да":"нет"),
+      "Ширина viewport: "+Math.round(Math.max(document.documentElement.clientWidth,window.innerWidth||0))+" CSS px"
     ];
     if (scan) {
-      const hr = scan.heading.getBoundingClientRect();
-      const rr = scan.region.getBoundingClientRect();
-      lines.push("Заголовок «Недавнее»: НАЙДЕН x=" + Math.round(hr.left) + " y=" + Math.round(hr.top));
-      lines.push("Область истории: " + scan.region.tagName.toLowerCase() + " x=" + Math.round(rr.left) + " w=" + Math.round(rr.width) +
-        " h=" + Math.round(rr.height) + (scan.scroller ? " · прокрутка " + scan.scroller.scrollHeight + "/" + scan.scroller.clientHeight : " · без прокрутки"));
-      lines.push("Подтверждённых диалогов: " + rows.length + " · без thread ID: " + scan.unclassifiedCount);
-      lines.push("Список загружен полностью: " + (scan.complete ? "да" : "нет") + (activePriming ? " · идёт подгрузка…" : ""));
-    } else {
-      lines.push("Заголовок «Недавнее»: НЕ НАЙДЕН");
-    }
-    const stats = currentMessageStats();
-    lines.push("Текущая сессия: " + (stats.count === null ? "реплики не определены" : stats.count + " репл. пользователя") + " · источник: " + stats.source);
-    lines.push("Текущий thread ID: " + (currentThreadId() || "не найден"));
-    lines.push("Ключ текущей сессии: " + (resolveCurrentKey() || "не определён"));
-    lines.push("В базе: " + keys.length + " подтверждённых · 1 реплика: " + oneTurn + " · 2+: " + multiTurn + " · не рассчитано: " + unknownCount);
-    lines.push("Скрыто неподтверждённых локальных записей: " + unverified);
-    lines.push("Органайзер: " + (host && host.isConnected ? (uiPrefs.open ? "заменяет список" : "свёрнут") : "НЕ ВСТАВЛЕН") +
-      " · родной список скрыт: " + (nativeHidden ? "да" : "нет"));
+      const hr=scan.heading.getBoundingClientRect(),rr=scan.region.getBoundingClientRect();
+      lines.push("Заголовок истории: НАЙДЕН x="+Math.round(hr.left)+" y="+Math.round(hr.top));
+      lines.push("Область истории: "+scan.region.tagName.toLowerCase()+" x="+Math.round(rr.left)+" w="+Math.round(rr.width)+
+        " h="+Math.round(rr.height)+(scan.scroller?" · прокрутка "+scan.scroller.scrollHeight+"/"+scan.scroller.clientHeight:" · без прокрутки"));
+      lines.push("Диалоги в Google DOM: "+rows.length+" · неизвестные строки: "+scan.unclassifiedCount+
+        " · q-only исключено: "+(scan.excludedSearchCount||0));
+      lines.push("aria-setsize: "+(getExpectedHistoryRowCount(scan.scroller)||"не объявлено"));
+      lines.push("Список загружен полностью: "+(scan.complete?"да":"нет")+(activePriming?" · загружается "+(primingProgress&&primingProgress.rows?primingProgress.rows.size:0)+" строк":""));
+    } else lines.push("Заголовок истории: НЕ НАЙДЕН");
+    const stats=currentMessageStats();
+    lines.push("Текущий ID: "+(identity.id?"распознан":"не распознан")+" · источник: "+identity.source+" · кандидатов: "+identity.candidateCount);
+    lines.push("Текущая запись органайзера: "+(resolveCurrentKey()?"определена":"не определена"));
+    lines.push("Реплик пользователя: "+(stats.count===null?"не определено":stats.count)+" · источник: "+stats.source);
+    lines.push("Временная ветка: "+(isTemporaryThread()?"да":"нет/не обнаружена"));
+    lines.push("В локальной базе: "+keys.length+" · 1 реплика: "+oneTurn+" · 2+: "+multiTurn+" · не рассчитано: "+unknownCount);
+    lines.push("Скрыто неподтверждённых локальных записей: "+unverified);
+    lines.push("Органайзер: "+(host&&host.isConnected&&host.style.display!=="none"?"открыт":uiPrefs.open?"ожидает готовности":"свёрнут")+
+      " · родной список скрыт: "+(nativeHidden?"да":"нет"));
     return lines.join("\n");
   }
 
@@ -1288,91 +1480,118 @@
   }
 
   function updateDetectionDiagnostic(scan) {
-    if (!isGoogleHost(location.hostname) || location.pathname !== "/search" || uiPrefs.diagHidden) { removeDetectionDiagnostic(); return; }
+    if (!isGoogleHost(location.hostname) || location.pathname!=="/search" || uiPrefs.diagHidden) {
+      removeDetectionDiagnostic();
+      return;
+    }
     if (!diagnosticHost || !diagnosticHost.isConnected) {
-      diagnosticHost = document.createElement("div");
-      diagnosticHost.id = "gsaco-detection-diagnostic";
-      diagnosticHost.style.cssText = "position:fixed;top:76px;right:12px;z-index:2147483647;width:min(380px,calc(100vw - 24px));max-height:42vh;box-sizing:border-box;pointer-events:auto;";
-      const root = diagnosticHost.attachShadow({ mode: "open" });
-      const style = document.createElement("style");
-      style.textContent = ":host{all:initial;pointer-events:auto}section{font:12px/1.4 Arial,sans-serif;background:#202124;color:#e8eaed;border:1px solid #fbbc04;border-radius:9px;box-shadow:0 3px 16px #0008;padding:10px;max-height:42vh;overflow:auto}header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}strong{color:#fbbc04;font-size:12px}button{font:11px Arial,sans-serif;color:#e8eaed;background:#3c4043;border:1px solid #5f6368;border-radius:5px;padding:4px 7px;cursor:pointer}button:hover{background:#4b5055}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:11px/1.45 Consolas,monospace;user-select:text}";
-      const panel = document.createElement("section");
-      const header = document.createElement("header");
-      const title = document.createElement("strong");
-      title.textContent = "AI Chat Organizer — диагностика";
-      const actions = document.createElement("div");
-      actions.style.cssText = "display:flex;gap:5px";
-      const makeButton = (label, handler) => {
-        const b = document.createElement("button");
-        b.type = "button"; b.textContent = label; b.dataset.label = label;
-        b.title = label === "×" ? "Скрыть диагностику" : label;
-        b.addEventListener("click", () => handler(b));
-        return b;
+      diagnosticHost=document.createElement("div");
+      diagnosticHost.id="gsaco-detection-diagnostic";
+      diagnosticHost.style.cssText="position:fixed;top:76px;right:12px;z-index:2147483647;width:min(410px,calc(100vw - 24px));max-height:44vh;box-sizing:border-box;pointer-events:auto;";
+      const root=diagnosticHost.attachShadow({mode:"open"});
+      const style=document.createElement("style");
+      style.textContent=":host{all:initial;pointer-events:auto}section{font:12px/1.4 Arial,sans-serif;background:#202124;color:#e8eaed;border:1px solid #8ab4f8;border-radius:9px;box-shadow:0 3px 16px #0008;padding:10px;max-height:44vh;overflow:auto}header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}strong{color:#8ab4f8;font-size:12px}button{font:11px Arial,sans-serif;color:#e8eaed;background:#3c4043;border:1px solid #5f6368;border-radius:5px;padding:4px 7px;cursor:pointer}button:hover{background:#4b5055}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:11px/1.45 Consolas,monospace;user-select:text}";
+      const panel=document.createElement("section"),header=document.createElement("header"),title=document.createElement("strong"),actions=document.createElement("div");
+      title.textContent="AI Chat Organizer — диагностика";
+      actions.style.cssText="display:flex;gap:5px;flex-wrap:wrap";
+      const makeButton=(label,handler)=>{
+        const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.label=label;b.addEventListener("click",()=>handler(b));return b;
       };
       actions.append(
-        makeButton("Копировать", (b) => copyText(diagnosticInfo ? diagnosticInfo.textContent : "", b)),
-        makeButton("Снимок DOM", (b) => copyText((diagnosticInfo ? diagnosticInfo.textContent : "") + "\n\n" + diagnosticSnapshot(), b)),
-        makeButton("×", () => { uiPrefs.diagHidden = true; saveUiPrefs(); removeDetectionDiagnostic(); })
+        makeButton("Копировать",b=>copyText(diagnosticInfo?diagnosticInfo.textContent:"",b)),
+        makeButton("Снимок DOM",b=>copyText((diagnosticInfo?diagnosticInfo.textContent:"")+"\n\n"+diagnosticSnapshot(),b)),
+        makeButton("Захватить чат",()=>{captureCurrentPage();showPageToast("Текущая сессия повторно обработана. Смотрите источник ID и счётчик в диагностике.");}),
+        makeButton("×",()=>{uiPrefs.diagHidden=true;saveUiPrefs();removeDetectionDiagnostic();})
       );
-      header.append(title, actions);
-      diagnosticInfo = document.createElement("pre");
-      panel.append(header, diagnosticInfo);
-      root.append(style, panel);
+      header.append(title,actions);
+      diagnosticInfo=document.createElement("pre");
+      panel.append(header,diagnosticInfo);
+      root.append(style,panel);
       document.documentElement.appendChild(diagnosticHost);
     }
-    diagnosticSnapshot = () => buildSnapshot(lastScan);
-    const text = buildDiagnosticText(scan);
-    if (diagnosticInfo.textContent !== text) diagnosticInfo.textContent = text;
+    diagnosticSnapshot=()=>buildSnapshot(lastScan);
+    const text=buildDiagnosticText(scan);
+    if (diagnosticInfo.textContent!==text) diagnosticInfo.textContent=text;
   }
-
-  // ===================== Capturing the open chat =====================
 
   function pageTitle() {
     return (document.title || "").replace(/\s*-\s*Google (Search|Поиск)\s*$/i, "").trim();
   }
 
+  function currentThreadDetails() {
+    const urlId = extractThreadIdFromUrl(location.href);
+    if (urlId) return { id:urlId, source:"url-mtid", candidateCount:1 };
+    const root = currentConversationRoot();
+    const selector = "[data-session-thread-id],[data-thread-id],[data-conversation-id],[data-chat-id],[data-session-id],[data-mtid]";
+    const candidates = Array.from(root.querySelectorAll(selector)).filter(node =>
+      !node.closest("nav,[role='navigation'],aside,#google-search-ai-chat-organizer,[role='menu']")
+    ).map(node => {
+      const details=attributeIdDetails(node);
+      return details.value ? { id:details.value, source:details.name, node } : null;
+    }).filter(Boolean);
+    const active = candidates.filter(item => {
+      for (let node=item.node; node && root.contains(node); node=node.parentElement) {
+        const current=(node.getAttribute("aria-current")||"").toLowerCase();
+        if (current==="page" || current==="true" || node.getAttribute("aria-selected")==="true" ||
+            node.getAttribute("data-selected")==="true" || node.getAttribute("data-active")==="true") return true;
+        if (node===root) break;
+      }
+      return false;
+    });
+    const uniqueActive=Array.from(new Set(active.map(item=>item.id)));
+    if (uniqueActive.length===1) return { id:uniqueActive[0],source:"active-dom-"+active[0].source,candidateCount:active.length };
+    const unique=Array.from(new Set(candidates.map(item=>item.id)));
+    if (unique.length===1 && candidates.length>0) return { id:unique[0],source:"content-dom-"+candidates[0].source,candidateCount:candidates.length };
+    return { id:"",source:unique.length>1?"ambiguous-dom":"not-found",candidateCount:candidates.length };
+  }
+
   function currentThreadId() {
-    const main = document.querySelector("main,[role='main']");
-    const node = main && main.querySelector("[data-session-thread-id],[data-thread-id],[data-conversation-id],[data-chat-id],[data-session-id],[data-mtid]");
-    if (node) {
-      const id = attributeId(node);
-      if (id) return id;
-    }
-    return extractThreadIdFromUrl(location.href);
+    return currentThreadDetails().id;
   }
 
   function isCurrentRow(el) {
-    if (el.getAttribute("aria-current") || el.getAttribute("aria-selected") === "true") return true;
-    if (el.querySelector("[aria-current],[aria-selected='true']")) return true;
-    const anchor = el.matches("a[href]") ? el : el.querySelector("a[href]");
-    return !!(anchor && anchor.href === location.href);
+    const nodes=[el,...Array.from(el.querySelectorAll("[aria-current],[aria-selected],[data-selected],[data-active]"))];
+    const active=nodes.some(node => {
+      const current=(node.getAttribute("aria-current")||"").toLowerCase();
+      return current==="page" || current==="true" || node.getAttribute("aria-selected")==="true" ||
+        node.getAttribute("data-selected")==="true" || node.getAttribute("data-active")==="true";
+    });
+    if (active) return true;
+    const row=describeRow(el);
+    const currentId=currentThreadId();
+    if (currentId && row.threadId===currentId) return true;
+    const anchor=el.matches("a[href]")?el:el.querySelector("a[href]");
+    return !!(anchor && toStableThreadKey(anchor.href) && toStableThreadKey(anchor.href)===toStableThreadKey(location.href));
   }
 
   function resolveCurrentKey() {
+    if (isTemporaryThread()) return null;
     const threadId = currentThreadId();
     if (threadId) {
-      const byThread = Object.keys(state.chats).find((key) => isStableChatKey(key) && state.chats[key].threadId === threadId);
-      if (byThread) return byThread;
-      // A currently opened session may be new to local storage. Its explicit DOM ID
-      // is sufficient to create the first local record; do not require a prior history scan.
-      return "id:" + threadId;
+      const byThread = Object.keys(state.chats).find(key => isStableChatKey(key) && state.chats[key].threadId===threadId);
+      return byThread || "id:"+threadId;
     }
     if (lastScan) {
-      const row = lastScan.rows.find((item) => isCurrentRow(item.el));
-      if (row && state.chats[row.key]) return row.key;
+      const activeRows=lastScan.rows.filter(item=>isCurrentRow(item.el));
+      if (activeRows.length===1) return activeRows[0].key;
     }
-    const urlKey = toStableThreadKey(location.href);
-    if (urlKey && state.chats[urlKey]) return urlKey;
-    return urlKey;
+    const urlKey=toStableThreadKey(location.href);
+    if (urlKey) return urlKey;
+    if (pendingCurrentKey && state.chats[pendingCurrentKey]) {
+      if (pendingCurrentHref===location.href) return pendingCurrentKey;
+      pendingCurrentKey=null;
+      pendingCurrentHref="";
+    }
+    return null;
   }
 
   function extractPageText() {
-    const source = document.querySelector("main,[role='main']") || document.body;
+    const source=currentConversationRoot();
     if (!source) return "";
-    const clone = source.cloneNode(true);
-    clone.querySelectorAll("#google-search-ai-chat-organizer,script,style,noscript,nav,header,footer").forEach((node) => node.remove());
-    const raw = (clone.innerText || clone.textContent || "").replace(/\u00a0/g, " ");
-    return raw.split("\n").map((line) => line.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n").slice(0, MAX_INDEX_TEXT);
+    const clone=source.cloneNode(true);
+    clone.querySelectorAll("#google-search-ai-chat-organizer,script,style,noscript,nav,header,footer,[role='navigation']").forEach(node=>node.remove());
+    const raw=String(clone.innerText||clone.textContent||"").replace(/\u00a0/g," ");
+    return raw.split("\n").map(line=>line.replace(/[ \t]+/g," ").trim()).filter(Boolean).join("\n").slice(0,MAX_INDEX_TEXT);
   }
 
   function scheduleCapture() {
@@ -1381,35 +1600,34 @@
   }
 
   function captureCurrentPage() {
-    if (!isCurrentAiPage()) return;
-    const key = resolveCurrentKey();
+    if (!isCurrentAiPage() || isTemporaryThread()) return;
+    const key=resolveCurrentKey();
     if (!key || !isStableChatKey(key)) return;
-    const text = extractPageText();
-    const stats = currentMessageStats();
-    const threadId = currentThreadId();
-    const previous = state.chats[key] || {
-      title: pageTitle() || titleForUrl(key), text: "", updatedAt: 0, url: "",
-      threadId: "", order: null, missing: false, userMessageCount: null,
-      countSource: "unknown", classification: "unknown"
+    const text=extractPageText();
+    const stats=currentMessageStats();
+    const threadId=currentThreadId();
+    const previous=state.chats[key] || {
+      title:pageTitle()||titleForUrl(key), text:"", updatedAt:0, url:"",
+      threadId:"", order:null, missing:false, userMessageCount:null,
+      countSource:"unknown", classification:"unknown"
     };
-    const nextCount = Number.isInteger(stats.count) ? stats.count : previous.userMessageCount;
-    const nextClassification = nextCount === null ? "unknown" : (nextCount >= 2 ? "multi-turn" : "single-turn");
-    const textChanged = text.length >= 40 && text !== previous.text;
-    const countChanged = nextCount !== previous.userMessageCount || stats.source !== previous.countSource;
-    if (!textChanged && !countChanged && (!threadId || previous.threadId === threadId)) return;
-
-    state.chats[key] = Object.assign({}, previous, {
-      text: textChanged ? text : previous.text,
-      updatedAt: textChanged || countChanged ? Date.now() : previous.updatedAt,
-      threadId: threadId || previous.threadId,
-      url: previous.url || location.href,
-      userMessageCount: nextCount,
-      countSource: Number.isInteger(stats.count) ? stats.source : previous.countSource,
-      classification: nextClassification
+    const nextCount=Number.isInteger(stats.count)?stats.count:previous.userMessageCount;
+    const nextClassification=nextCount===null?"unknown":(nextCount>=2?"multi-turn":"single-turn");
+    const textChanged=text.length>=40 && text!==previous.text;
+    const countChanged=nextCount!==previous.userMessageCount || (Number.isInteger(stats.count)&&stats.source!==previous.countSource);
+    if (!textChanged && !countChanged && (!threadId || previous.threadId===threadId)) return;
+    state.chats[key]=Object.assign({},previous,{
+      text:textChanged?text:previous.text,
+      updatedAt:textChanged||countChanged?Date.now():previous.updatedAt,
+      threadId:threadId||previous.threadId,
+      url:previous.url||location.href,
+      userMessageCount:nextCount,
+      countSource:Number.isInteger(stats.count)?stats.source:previous.countSource,
+      classification:nextClassification
     });
-    const keys = Object.keys(state.chats).filter(isStableChatKey)
-      .sort((a, b) => (state.chats[b].updatedAt || 0) - (state.chats[a].updatedAt || 0));
-    keys.slice(MAX_INDEXED_CHATS).forEach((oldKey) => { if (oldKey !== key) state.chats[oldKey].text = ""; });
+    const keys=Object.keys(state.chats).filter(isStableChatKey)
+      .sort((a,b)=>(state.chats[b].updatedAt||0)-(state.chats[a].updatedAt||0));
+    keys.slice(MAX_INDEXED_CHATS).forEach(oldKey=>{if(oldKey!==key)state.chats[oldKey].text="";});
     persist();
     render();
   }
@@ -1432,6 +1650,7 @@
       setNativeHidden(uiPrefs.open && canReplaceNativeHistory(scan) && positioned);
     }
     updateDetectionDiagnostic(scan);
+    syncLauncher(scan);
     if (isCurrentAiPage()) {
       const key = resolveCurrentKey();
       if (key !== currentKey) { currentKey = key; changed = true; }
@@ -1477,8 +1696,9 @@
       });
       observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["href","data-session-thread-id","data-thread-id","data-conversation-id","data-chat-id","data-session-id","data-mtid"] });
     }
-    window.addEventListener("popstate", scheduleScan);
-    window.addEventListener("hashchange", scheduleScan);
+    document.addEventListener("click",handleNativeRowClick,true);
+    window.addEventListener("popstate", () => { pendingCurrentKey=null; pendingCurrentHref=""; scheduleScan(); });
+    window.addEventListener("hashchange", () => { pendingCurrentKey=null; pendingCurrentHref=""; scheduleScan(); });
     window.addEventListener("pageshow", scheduleScan);
     window.addEventListener("resize", positionHost);
     window.setInterval(positionHost, 400);      // sidebar collapse/expand animations
@@ -1492,7 +1712,9 @@
       getHost: () => host, getNativeHidden: () => nativeHidden, loaded: init(),
       countUserTurns: countUserTurns, toStableThreadKey: toStableThreadKey,
       isStableChatKey: isStableChatKey, currentMessageStats: currentMessageStats,
-      getAllChatUrls: getAllChatUrls, assignChat: assignChat, captureCurrentPage: captureCurrentPage, applyScan: applyScan, render: render
+      getAllChatUrls: getAllChatUrls, assignChat: assignChat, captureCurrentPage: captureCurrentPage, applyScan: applyScan, render: render,
+      currentThreadId: currentThreadId, resolveCurrentKey: resolveCurrentKey, isTemporaryThread: isTemporaryThread,
+      exportChat: exportChat, toggleDiagnostics: toggleDiagnostics, getLauncher: () => launcher, getPageToast: () => pageToast
     });
   } else {
     init();
