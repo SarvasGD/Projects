@@ -1570,6 +1570,8 @@ function impact(h){
       decal(h.x,h.y,h.r*.62,'rgba(120,70,35,.22)','smudge'); burst(h.x,h.y,10,['#e8d3a8','#c9a76f'],{sp:200,r:4,g:200}); break;
     case 'slipper': SFX('slam',1.1); addShake(17); dustRing(h.x,h.y,h.r*1.5,'#ffd9a8');
       decal(h.x,h.y,h.r*.7,'rgba(90,50,22,.28)','smudge'); burst(h.x,h.y,16,['#e8d3a8','#c9a76f','#fff'],{sp:280,r:5,g:220}); break;
+    case 'hand': SFX('slam',1.35); addShake(19); dustRing(h.x,h.y,h.r*1.35,'#ffd9a8');
+      burst(h.x,h.y,20,['#f0c9a4','#e8d3a8','#fff'],{sp:300,r:5,g:180,dur:.65}); break;
     case 'press':
       if(h.item==='glass'||h.item==='jar'||h.item==='mug'){ SFX('glass'); burst(h.x,h.y,20,['#cfe6ef','#fff','#9be8ff'],{sp:340,r:4,g:420,kind:'shard'}); }
       else { SFX('slam',.7); burst(h.x,h.y,16,['#d9a05b','#ef4b3c','#f6e2bb'],{sp:260,r:5,g:380}); }
@@ -1592,8 +1594,11 @@ function impact(h){
   let hitAny=false;
   for(const p of G.players){
     if(!p.alive) continue;
-    if(shapeHit(p,s)){ damage(p,h.dmg||1,h); hitAny=true; }
-    else {
+    if(shapeHit(p,s)){
+      // A dash/i-frame through the landing point is a clean dodge, not a hit.
+      if(h.type==='hand'&&h.boss&&(p.dashT>0||p.invT>0||p.starT>0)) continue;
+      damage(p,h.dmg||1,h); hitAny=true;
+    } else {
       const d=shapeDist(p,s);
       if(d<30 && !p.hiding){ closeCall(p,h.x,h.y); }
     }
@@ -1633,7 +1638,7 @@ function closeCall(p,x,y){
 }
 function updateHazards(dt){
   for(let i=G.hazards.length-1;i>=0;i--){
-    const h=G.hazards[i]; h.t+=dt;
+    const h=G.hazards[i]; if(!h) continue; h.t+=dt;
     if(h.phase==='armed'){                       // мышеловка ждёт
       h.life-=dt;
       if(h.life<=0){ G.hazards.splice(i,1); continue; }
@@ -1661,6 +1666,7 @@ function updateHazards(dt){
     }
     if(h.phase==='hit'){
       const ht=h.t-h.warn;
+      if(!h) continue;
       if(h.type==='hand'){
         if(h.exposed&&!h.countered&&ht>.32){
           for(const p of G.players){
@@ -1880,7 +1886,7 @@ class Player{
     if(this.up.burpStun){
       for(const pr of G.preds){ pr.stun=Math.max(pr.stun||0,2.6); }
       for(const h of G.hazards){ if(h.phase==='warn'&&!h.boss&&dist(h.x,h.y,this.x,this.y)<260) h.t=Math.max(0,h.t-.55); }
-      if(G.boss&&!G.boss.done) bossAnger(2,this);
+      // The shockwave can stun predators and weaken nearby telegraphs, but it does not feed or damage Grandma.
       dustRing(this.x,this.y,240,'#c8f06a');
     }
   }
