@@ -166,4 +166,6 @@ Chrome Storage API: `storage.local` имеет стандартную квоту
 Проверки v0.5.0:
 - Push CI: https://github.com/SarvasGD/Projects/actions/runs/47164335924
 - PR CI: https://github.com/SarvasGD/Projects/actions/runs/47164350100
-- Финальный head: `f586efd008949bef830639729fe0a4e96c185fd4` — 55/55 DOM + Playwright Chromium passed.
+- Code head: `f586efd008949bef830639729fe0a4e96c185fd4`; latest PR branch head after scoped Claude reviewer instructions: `e7ecdf42f30688caad0b817646fad01c6348f82b`.
+- Final push CI: https://github.com/SarvasGD/Projects/actions/runs/47165525471 — 55/55 DOM + Playwright Chromium passed.
+- Final PR CI: https://github.com/SarvasGD/Projects/actions/runs/47165538127 — 55/55 DOM + Playwright Chromium passed.
