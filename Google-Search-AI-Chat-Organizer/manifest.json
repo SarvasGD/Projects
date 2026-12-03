@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Google Search AI Chat Organizer",
-  "version": "0.4.2",
-  "description": "Organize Google AI Mode search conversations into nested folders, search local indexes and export chats.",
+  "version": "0.4.3",
+  "description": "Organize Google AI Mode conversations, search local indexes, export chats and move organizer data between browsers.",
   "permissions": [
     "storage"
   ],
