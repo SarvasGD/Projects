@@ -1,7 +1,7 @@
 # Google Search AI Chat Organizer
 
 **Версия в main:** 0.4.3  
-**Кандидат в PR #19:** 0.5.0 — раздельные Save/Restore, импорт истории с Progress/Resume/Retry и независимый AI-QA workflow. **55 DOM-тестов в наборе**; CI текущего revision проверяется. Независимый AI-review ещё ожидается.
+**Кандидат в PR #19:** 0.5.0 — раздельные Save/Restore, импорт истории с Progress/Resume/Retry и независимый AI-QA workflow. **55/55 DOM-тестов + Playwright Chromium прошли** на финальном head. Независимый AI-review ещё ожидается.
 
 Расширение Manifest V3 для Яндекс Браузера, Vivaldi, Opera и Chromium. Заменяет штатную область истории Google AI Mode деревом папок и локальным поиском.
 
@@ -164,6 +164,6 @@ Chrome Storage API: `storage.local` имеет стандартную квоту
 
 
 Проверки v0.5.0:
-- Push CI: https://github.com/SarvasGD/Projects/actions/runs/47163077820
-- PR CI: https://github.com/SarvasGD/Projects/actions/runs/47163090790
-- Финальный head: `fb2b91929fae4c60a2447d1d50040475ab5319cd`
+- Push CI: https://github.com/SarvasGD/Projects/actions/runs/47164335924
+- PR CI: https://github.com/SarvasGD/Projects/actions/runs/47164350100
+- Финальный head: `f586efd008949bef830639729fe0a4e96c185fd4` — 55/55 DOM + Playwright Chromium passed.
