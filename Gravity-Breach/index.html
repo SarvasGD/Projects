@@ -32,6 +32,8 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;touch-action:no
 .weapon-chip{background:rgba(6,15,25,.82);border:1px solid rgba(0,243,255,.22);padding:7px 10px;font-size:10px;letter-spacing:1px;color:#9eb8c7}
 .weapon-chip b{color:var(--cyan);margin-left:7px}
 #muteBtn{pointer-events:auto;border:1px solid var(--line);background:rgba(7,16,27,.8);color:#bdeff3;padding:9px 13px;font-size:10px;letter-spacing:1.8px;cursor:pointer}
+#touchDashBtn{display:none;position:absolute;right:3.5%;bottom:17%;width:78px;height:78px;border:2px solid rgba(0,243,255,.55);border-radius:50%;background:rgba(6,19,30,.66);color:#bdfbff;font-weight:900;letter-spacing:1.5px;pointer-events:auto;touch-action:none;box-shadow:0 0 24px rgba(0,243,255,.12);z-index:3}
+@media(pointer:coarse){#touchDashBtn{display:grid;place-items:center}}
 #muteBtn:hover{border-color:var(--cyan);color:white}
 #bossWrap{position:absolute;top:15%;left:25%;width:50%;opacity:0;transition:opacity .2s;text-align:center}
 #bossWrap.active{opacity:1}
@@ -94,6 +96,7 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
  <div id="bossWrap"><div id="bossName">BREACH SENTINEL</div><div id="bossFill"><i id="bossHealth"></i></div></div>
  <div id="toast"></div>
  <div class="hud-bottom"><div class="weapon-list" id="weaponList"></div><button id="muteBtn" type="button">♫ SOUND ON [M]</button></div>
+ <button id="touchDashBtn" type="button" aria-label="Dash">DASH</button>
 </div>
 <div id="overlay">
  <section class="menu" id="startPanel">
@@ -440,8 +443,8 @@ class Game{
    this.platformChunks.add(ci);const base=ci*PLATFORM_CHUNK;
    for(let row=0;row<bands.length;row++){
     const y=bands[row];
-    this.platforms.push(new Platform(base+rand(55,155),y+rand(-22,22),rand(230,390)));
-    this.platforms.push(new Platform(base+rand(760,850),y+rand(-22,22),rand(230,390)));
+    this.platforms.push(new Platform(base+rand(55,155),y+rand(-4,4),rand(230,390)));
+    this.platforms.push(new Platform(base+rand(760,850),y+rand(-4,4),rand(230,390)));
    }
   }
  }
@@ -688,6 +691,7 @@ $('playBtn').addEventListener('click',openStarterSelect);
 $('restartBtn').addEventListener('click',openStarterSelect);
 $('resumeBtn').addEventListener('click',resumeGame);
 $('muteBtn').addEventListener('click',()=>audio.toggle());
+$('touchDashBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();input.dashPressed=true});
 window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k))e.preventDefault();
  if(k==='m'){audio.toggle();return}
