@@ -1,7 +1,7 @@
 # Google Search AI Chat Organizer
 
 **Версия в main:** 0.4.3  
-**Кандидат в PR #19:** 0.5.0 — раздельные Save/Restore, импорт истории с Progress/Resume/Retry и независимый AI-QA workflow. Кандидат содержит 54 DOM-регрессии; финальный CI и независимый review ожидаются.
+**Кандидат в PR #19:** 0.5.0 — раздельные Save/Restore, импорт истории с Progress/Resume/Retry и независимый AI-QA workflow. **54/54 DOM-тестов и Playwright Chromium прошли** на финальном head. Независимый AI-review ещё ожидается.
 
 Расширение Manifest V3 для Яндекс Браузера, Vivaldi, Opera и Chromium. Заменяет штатную область истории Google AI Mode деревом папок и локальным поиском.
 
@@ -161,3 +161,9 @@ E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
 Внешний референс LLMnesia описывает тот же общий паттерн безопасного импорта видимой истории: поочерёдно открывать чаты в Google-вкладке, сохранять прогресс, продолжать после прерывания и повторять отдельные медленные/частичные чаты. Это ориентир поведения, не заимствование кода: https://www.llmnesia.com/blog/google-ai-mode-history ; https://www.llmnesia.com/changelog.
 
 Chrome Storage API: `storage.local` имеет стандартную квоту 10 MB, которую расширение может увеличить разрешением `unlimitedStorage`: https://developer.chrome.com/docs/extensions/reference/api/storage.
+
+
+Проверки v0.5.0:
+- Push CI: https://github.com/SarvasGD/Projects/actions/runs/47163077820
+- PR CI: https://github.com/SarvasGD/Projects/actions/runs/47163090790
+- Финальный head: `fb2b91929fae4c60a2447d1d50040475ab5319cd`
