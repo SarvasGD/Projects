@@ -957,6 +957,15 @@
     };
   }
 
+  function pauseRestoredImportJob(job) {
+    if (!job) return null;
+    return Object.assign({},job,{
+      status:"paused",pauseReason:"restored-backup",currentKey:"",phase:"idle",
+      attempts:0,captureRetries:0,locateAttempts:0,
+      baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0
+    });
+  }
+
   async function restoreDataBackup(input,requireConfirmation=true) {
     const incoming=parseDataBackup(input);
     const incomingChatCount=Object.keys(incoming.chats).length;
@@ -971,7 +980,7 @@
     const filter=["all","single","multi","unknown"].includes(incoming.ui.messageFilter)?incoming.ui.messageFilter:"all";
     const nextUi={open:true,diagHidden:false,diagVersion:VERSION,messageFilter:filter};
     await storageQueue;
-    if (incoming.importJob) { incoming.importJob.status="paused"; incoming.importJob.pauseReason="restored-backup"; }
+    incoming.importJob=pauseRestoredImportJob(incoming.importJob);
     await storageSet({[FOLDERS_KEY]:incoming.folders,[CHATS_KEY]:incoming.chats,[UI_KEY]:nextUi,[IMPORT_KEY]:incoming.importJob});
     state.folders=[];
     state.chats={};
@@ -979,7 +988,7 @@
     uiPrefs.diagHidden=false;
     uiPrefs.messageFilter=filter;
     await loadState();
-    if (importJob) { importJob.status="paused"; importJob.pauseReason="restored-backup"; await persistImportJob(); }
+    if (importJob) { importJob=pauseRestoredImportJob(importJob); await persistImportJob(); }
     openFolders.clear();
     currentKey=null;
     pendingCurrentKey=null;
@@ -2376,6 +2385,7 @@
       getPageFingerprint:getPageFingerprint,hasUnsentDraft:hasUnsentDraft,
       stepHistoryImport:stepHistoryImport,completeCurrentImportItem:completeCurrentImportItem,
       isImportTargetLoaded:isImportTargetLoaded,scrollToImportRow:scrollToImportRow,normalizeImportJob:normalizeImportJob,
+      pauseRestoredImportJob:pauseRestoredImportJob,
       findNativeRow:findNativeRow,
       startHistoryImport:startHistoryImport,pauseHistoryImport:pauseHistoryImport,
       resumeHistoryImport:resumeHistoryImport,retryFailedHistoryImport:retryFailedHistoryImport,

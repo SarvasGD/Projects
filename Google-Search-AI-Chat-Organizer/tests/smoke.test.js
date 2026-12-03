@@ -619,6 +619,37 @@ test("history importer retries partial transcripts or unknown counts instead of 
   assert.equal(saved.google_ai_import_job.failed.length,1);
   assert.equal(saved.google_ai_import_job.failed[0].partial,true);
 });
+test("restoring a v2 backup pauses the importer and revalidates the target while preserving its cursor",async()=>{
+  const {T,saved}=await boot({titles:["One"]});
+  const portable={
+    format:"google-search-ai-chat-organizer-backup",formatVersion:2,
+    data:{
+      google_ai_folders:[],
+      google_ai_chats:{},
+      google_ai_ui:{messageFilter:"all"},
+      google_ai_import_job:{
+        schemaVersion:1,status:"running",queue:["id:thread-0","id:thread-1"],cursor:1,
+        processed:[{key:"id:thread-0",status:"complete",textLength:100,userMessageCount:2}],
+        failed:[],total:2,skipped:0,positions:{"id:thread-0":1,"id:thread-1":2},
+        currentKey:"id:thread-1",phase:"opening",attempts:2,captureRetries:1,locateAttempts:3,
+        baselineUrl:"https://www.google.com/search?mtid=old",
+        baselineFingerprint:"stale-fingerprint",lastFingerprint:"old-fingerprint",stablePasses:1,
+        lastError:"",pauseReason:"",createdAt:1,updatedAt:2,finishedAt:0,retryRun:0
+      }
+    }
+  };
+  await T.restoreDataBackup(portable,false);
+  const job=saved.google_ai_import_job;
+  assert.equal(job.status,"paused");
+  assert.equal(job.cursor,1);
+  assert.equal(job.currentKey,"");
+  assert.equal(job.phase,"idle");
+  assert.equal(job.baselineFingerprint,"");
+  assert.equal(job.baselineUrl,"");
+  assert.equal(job.attempts,0);
+  assert.equal(job.captureRetries,0);
+  assert.equal(job.locateAttempts,0);
+});
 test("backup v2 carries importer progress and still accepts existing v1 backups",async()=>{
   const importJob={
     schemaVersion:1,status:"paused",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
