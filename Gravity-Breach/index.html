@@ -344,7 +344,7 @@ this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
  }
  aimAngleTo(target,speed){const t=interceptTime(target.x-this.x,target.y-this.y,target.vx||0,target.vy||0,speed);return Math.atan2(target.y+(target.vy||0)*t-this.y,target.x+(target.vx||0)*t-this.x)}
  updateWeapons(dt,g){
-  const w=this.weapons,target=this.findTarget(g);
+  const p=this,w=this.weapons,target=this.findTarget(g);
   if(w.cutter>0){
    this.cooldowns.cutter-=dt*this.fireRate;
    if(this.cooldowns.cutter<=0&&target){
