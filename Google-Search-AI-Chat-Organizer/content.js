@@ -2479,6 +2479,8 @@
       stepHistoryImport:stepHistoryImport,completeCurrentImportItem:completeCurrentImportItem,
       isImportTargetLoaded:isImportTargetLoaded,scrollToImportRow:scrollToImportRow,normalizeImportJob:normalizeImportJob,
       pauseRestoredImportJob:pauseRestoredImportJob,
+      setImportPrimingForTest:()=>{activePriming=null;},
+      flushStorageForTest:()=>storageQueue,
       findNativeRow:findNativeRow,
       startHistoryImport:startHistoryImport,pauseHistoryImport:pauseHistoryImport,
       resumeHistoryImport:resumeHistoryImport,retryFailedHistoryImport:retryFailedHistoryImport,

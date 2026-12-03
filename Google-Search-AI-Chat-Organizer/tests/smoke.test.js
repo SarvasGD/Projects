@@ -387,7 +387,7 @@ test("diagnostics are restored after upgrading from an old saved hide setting",a
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
 test("diagnostics can be shown again from the organizer header",async()=>{
-  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.5.0"}};
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.5.1"}};
   const {w,T}=await boot({titles:["One"],stored});
   assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
   T.toggleDiagnostics();
@@ -692,6 +692,8 @@ test("importer status controls expose Start/Resume, Pause and Retry without auto
 });
 test("Pause invalidates an in-flight import step before it clicks the next Google row",async()=>{
   const {w,T,saved,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=old"});
+  await T.flushStorageForTest();
+  T.setImportPrimingForTest();
   const scan=T.scanHistory(); scan.complete=true; scan.unclassifiedCount=0; T.setImportScanForTest(scan);
   const target=w.document.querySelector('nav button[data-thread-id="thread-0"]');
   let clicks=0; target.addEventListener("click",()=>{clicks+=1;});
@@ -721,6 +723,8 @@ test("Pause invalidates an in-flight import step before it clicks the next Googl
 });
 test("storage failure pauses import before navigation instead of swallowing the error",async()=>{
   const {w,T,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=old"});
+  await T.flushStorageForTest();
+  T.setImportPrimingForTest();
   const scan=T.scanHistory(); scan.complete=true; scan.unclassifiedCount=0; T.setImportScanForTest(scan);
   const target=w.document.querySelector('nav button[data-thread-id="thread-0"]');
   let clicks=0; target.addEventListener("click",()=>{clicks+=1;});
@@ -742,6 +746,8 @@ test("storage failure pauses import before navigation instead of swallowing the 
 });
 test("chat storage failure does not advance importer cursor or mark the item complete",async()=>{
   const {w,T,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=thread-0"});
+  await T.flushStorageForTest();
+  T.setImportPrimingForTest();
   const main=w.document.querySelector("main");
   main.innerHTML='<div data-message-author-role="user">A user message with more than forty characters in this transcript.</div><div data-message-author-role="assistant">A sufficiently long answer that forms the current transcript body.</div>';
   const fingerprint=T.getPageFingerprint();
