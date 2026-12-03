@@ -245,3 +245,34 @@ Acceptance criteria:
 - Не заявлять абсолютную безошибочность; описывать доказательства и остаточные риски.
 - Не оставлять найденные P0/P1, устаревшие версии и противоречивые статусы в main.
 ~~~
+
+## 9. Формат передачи независимому рецензенту
+
+### Роль задаётся один раз
+
+В начале первого взаимодействия с выбранным reviewer AI отправляется единый onboarding prompt с ролью **Independent Adversarial Reviewer — Google Search AI Chat Organizer**. Он устанавливает постоянные правила рецензента для этого проекта: read-only по умолчанию, evidence-based, severity P0–P3, проверка всего релевантного diff и product invariants из README/Architecture/Roadmap/Copilot instructions. В рамках того же проекта и той же reviewer-сессии не повторять полное назначение роли в каждом следующем задании; дальнейшие prompts содержат только конкретную веху, PR/commit, scope и критерии проверки. Если начинается новая сессия или новый reviewer, onboarding prompt задаётся один раз снова.
+
+### Что получает пользователь при handoff
+
+Когда этап готов передавать на независимое AI-review, основной исполнитель обязательно завершает своё сообщение одним отдельным Markdown-блоком, полностью готовым для копирования. В нём должны быть:
+
+- ссылка на точный PR и/или commit SHA;
+- файлы/папки scope и список главных изменений;
+- acceptance criteria именно этой вехи;
+- точные CI links и количество тестов на финальном head;
+- конкретные вопросы/рискованные сценарии для рецензента;
+- требуемый формат findings и запрет прямых изменений/merge без отдельной команды пользователя.
+
+В каждом следующем handoff не повторять роль рецензента — только task brief. Не выдавать внутренний self-review за независимое заключение. Не завершать сообщение после фразы «передать на review»: пользователь должен получить сам копируемый текст задания.
+
+### Вариант работы с Copilot
+
+Открыть PR на GitHub → справа в **Reviewers** рядом с Copilot нажать **Request**. Репозиторий уже содержит path-scoped custom instructions для `Google-Search-AI-Chat-Organizer/**`. По умолчанию Copilot публикует Comment review, а не approval; после новых commits review может потребоваться запросить повторно. Проверить наличие реального review submission/комментариев, не считать сам запрос доказательством. Официально: https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/copilot-code-review.
+
+### Вариант работы с Claude
+
+Для Claude Chat: подключить GitHub через «+» → Add from GitHub → вставить URL репозитория `https://github.com/SarvasGD/Projects` → выбрать репозиторий и разрешить доступ; после этого отправить ссылку на PR и job-specific task brief. Перед ревью обновить GitHub sync, чтобы Claude смотрел последнюю ветку. Официальная инструкция: https://support.claude.com/en/articles/10167454-use-the-github-integration.
+
+Для Claude Code: один раз выполнить `gh auth login`, затем открыть нужный PR командой `/pr https://github.com/SarvasGD/Projects/pull/19` и передать review task; официальная инструкция по PR review: https://support.claude.com/en/articles/14553517-claude-code-common-developer-use-cases. Reviewer должен читать diff и файлы read-only; не коммитить/не push/не merge в рамках review задания.
+
+Специальный Claude Code Review от Anthropic — опционален и зависит от доступности/плана Team/Enterprise и установки GitHub App. Обычный Claude GitHub integration/Claude Code review по ссылке не следует путать с автоматическим PR-review service. См. https://support.claude.com/en/articles/14233555-set-up-code-review-for-claude-code.

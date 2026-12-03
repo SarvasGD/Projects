@@ -51,7 +51,10 @@ async function waitForOrganizer(page, expectedDisplay) {
     await page.locator("#google-search-ai-chat-organizer").evaluate((host) => {
       const save = host.shadowRoot.querySelector('[aria-label="Сохранить резервную копию JSON в выбранное место"]');
       const restore = host.shadowRoot.querySelector('[aria-label="Восстановить данные из выбранного JSON-файла"]');
+      const importer = host.shadowRoot.querySelector('[aria-label="Последовательно открыть доступные диалоги и сохранить текст/счётчики"]');
+      const importStatus = host.shadowRoot.querySelector(".import-status");
       if (!save || !restore) throw new Error("Separate backup save/restore controls are missing");
+      if (!importer || !importStatus) throw new Error("History importer start/status controls are missing");
       if (host.shadowRoot.querySelector(".data-menu")) throw new Error("Unexpected intermediate data menu remains");
     });
     await page.waitForSelector("#gsaco-detection-diagnostic", { state:"attached", timeout:10000 });

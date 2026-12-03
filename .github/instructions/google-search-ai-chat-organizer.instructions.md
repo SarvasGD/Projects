@@ -34,3 +34,17 @@ Prioritize:
 6. Tests that assert observable behavior rather than implementation details only.
 
 For every finding, provide severity (P0/P1/P2/P3), file and function/line, trigger scenario, user impact, and a concrete regression test or reproduction. Distinguish a confirmed bug from an unverified live-Google hypothesis. Do not label independent review as passed unless this review submission exists on the PR.
+
+
+## History importer v0.5.0 review invariants
+
+- Import is user-initiated and runs sequentially in the active Google AI Mode tab. Do not suggest private Google APIs, cookies, hidden endpoints, or background account scraping.
+- Start is allowed only after a complete stable-ID history scan without ambiguous rows.
+- Persist queue/cursor/processed/failed state after each step; validate Resume after reload and Retry only failed/partial IDs.
+- Never click away from a non-empty composer draft. Pause before each navigation if draft input is detected.
+- Virtualized rows may unmount. Do not click detached elements from snapshots; locate using aria-posinset and current connected DOM evidence.
+- URL/ID may update before main content. Require the target transcript to change from the baseline fingerprint or otherwise prove the loaded stable ID before capture. Never put old transcript text under a new ID.
+- Partial text/count must be explicit and retryable; do not mark as a full success when either text or user-turn count is missing.
+- Do not silently drop old indexed text: the prior 100-chat rolling body cap was removed. Manifest requests unlimitedStorage, but review quota handling, disk growth, failed writes, and backups.
+- Backup schema v2 includes importer progress and must remain backward-compatible with v1 backup files.
+- Text content extraction currently limits one conversation to 100,000 characters; treat truncation as an explicit limitation, not full transcript guarantee.
