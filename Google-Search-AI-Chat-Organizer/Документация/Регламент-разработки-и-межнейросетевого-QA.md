@@ -151,6 +151,11 @@ P0/P1 должны быть исправлены до закрытия вехи.
 
 В PR #19 была предпринята попытка запросить reviewer copilot через GitHub API, но GitHub не зарегистрировал его в requested reviewers; review submission отсутствует. Поэтому v0.4.4 имеет статус «CI green; independent AI review pending» и не считается прошедшей независимый QA.
 
+
+
+GitHub Copilot Code Review is an optional reviewer when enabled for the repository/account. Request it from the PR Reviewers panel. By default, Copilot submits a Comment review, not an approval, so its findings must still be triaged and CI remains mandatory. Re-review may need to be requested after new pushes unless automatic review of new pushes is enabled.
+
+Official guide: https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/copilot-code-review.
 ## 4. Когда подключать пользователя
 
 Пользовательский тест запрашивается только при одновременном выполнении условий:
