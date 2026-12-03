@@ -32,6 +32,7 @@
   let pageToastTimer = null;
   let pendingCurrentKey = null;
   let pendingCurrentHref = "";
+  let lastCaptureDebug = "not-yet-run";
   let host = null;
   let shadow = null;
   let ui = null;
@@ -1087,15 +1088,16 @@
   }
 
   function handleNativeRowClick(event) {
-    const target=event.target && event.target.nodeType===1 ? event.target : event.target && event.target.parentElement;
-    const identityNode=target && target.closest("[data-thread-id],[data-session-thread-id],[data-conversation-id],[data-chat-id],[data-session-id],[data-mtid]");
-    if (!identityNode || !region || !region.contains(identityNode) || (host && host.contains(target))) return;
-    const row=identityNode.closest("[role='listitem']") || identityNode;
+    const target=event.target&&event.target.nodeType===1?event.target:event.target&&event.target.parentElement;
+    const identityNode=target&&target.closest("[data-thread-id],[data-session-thread-id],[data-conversation-id],[data-chat-id],[data-session-id],[data-mtid]");
+    if (!identityNode||!region||!region.contains(identityNode)||(host&&host.contains(target))) return;
+    const row=identityNode.closest("[role='listitem']")||identityNode;
     const item=describeRow(row);
-    if (!item.key || !isStableChatKey(item.key)) return;
+    if (!item.key||!isStableChatKey(item.key)) return;
     pendingCurrentKey=item.key;
-    pendingCurrentHref=location.href;
+    pendingCurrentHref=(identityNode.closest("a[href]")||row.closest("a[href]")||{}).href||location.href;
     currentKey=item.key;
+    lastCaptureDebug="native-history-click:"+item.key;
     render();
     scheduleCapture();
   }
@@ -1460,7 +1462,8 @@
     } else lines.push("Заголовок истории: НЕ НАЙДЕН");
     const stats=currentMessageStats();
     lines.push("Текущий ID: "+(identity.id?"распознан":"не распознан")+" · источник: "+identity.source+" · кандидатов: "+identity.candidateCount);
-    lines.push("Текущая запись органайзера: "+(resolveCurrentKey()?"определена":"не определена"));
+    lines.push("Текущая запись органайзера: "+(resolveCurrentKey()||"не определена"));
+    lines.push("Последний захват: "+lastCaptureDebug);
     lines.push("Реплик пользователя: "+(stats.count===null?"не определено":stats.count)+" · источник: "+stats.source);
     lines.push("Временная ветка: "+(isTemporaryThread()?"да":"нет/не обнаружена"));
     lines.push("В локальной базе: "+keys.length+" · 1 реплика: "+oneTurn+" · 2+: "+multiTurn+" · не рассчитано: "+unknownCount);
@@ -1571,23 +1574,22 @@
 
   function resolveCurrentKey() {
     if (isTemporaryThread()) return null;
-    const threadId = currentThreadId();
+    const threadId=currentThreadId();
     if (threadId) {
-      const byThread = Object.keys(state.chats).find(key => isStableChatKey(key) && state.chats[key].threadId===threadId);
-      return byThread || "id:"+threadId;
+      const byThread=Object.keys(state.chats).find(key=>isStableChatKey(key)&&state.chats[key].threadId===threadId);
+      pendingCurrentKey=byThread||"id:"+threadId;
+      return pendingCurrentKey;
     }
     if (lastScan) {
       const activeRows=lastScan.rows.filter(item=>isCurrentRow(item.el));
-      if (activeRows.length===1) return activeRows[0].key;
+      if (activeRows.length===1) {
+        pendingCurrentKey=activeRows[0].key;
+        return pendingCurrentKey;
+      }
     }
+    if (pendingCurrentKey) return pendingCurrentKey;
     const urlKey=toStableThreadKey(location.href);
-    if (urlKey) return urlKey;
-    if (pendingCurrentKey && state.chats[pendingCurrentKey]) {
-      if (pendingCurrentHref===location.href) return pendingCurrentKey;
-      pendingCurrentKey=null;
-      pendingCurrentHref="";
-    }
-    return null;
+    return urlKey||null;
   }
 
   function extractPageText() {
@@ -1605,22 +1607,36 @@
   }
 
   function captureCurrentPage() {
-    if (!isCurrentAiPage() || isTemporaryThread()) return;
+    if (!isCurrentAiPage()) { lastCaptureDebug="skipped:not-ai-page"; updateDetectionDiagnostic(lastScan); return; }
+    if (isTemporaryThread()) { lastCaptureDebug="skipped:temporary-thread"; updateDetectionDiagnostic(lastScan); return; }
     const key=resolveCurrentKey();
-    if (!key || !isStableChatKey(key)) return;
+    if (!key||!isStableChatKey(key)) {
+      lastCaptureDebug="skipped:no-stable-current-key";
+      updateDetectionDiagnostic(lastScan);
+      return;
+    }
+    const root=currentConversationRoot();
     const text=extractPageText();
-    const stats=currentMessageStats();
+    const stats=countUserTurns(root);
     const threadId=currentThreadId();
-    const previous=state.chats[key] || {
-      title:pageTitle()||titleForUrl(key), text:"", updatedAt:0, url:"",
-      threadId:"", order:null, missing:false, userMessageCount:null,
-      countSource:"unknown", classification:"unknown"
+    const previous=state.chats[key]||{
+      title:pageTitle()||titleForUrl(key),text:"",updatedAt:0,url:"",
+      threadId:"",order:null,missing:false,userMessageCount:null,
+      countSource:"unknown",classification:"unknown"
     };
     const nextCount=Number.isInteger(stats.count)?stats.count:previous.userMessageCount;
     const nextClassification=nextCount===null?"unknown":(nextCount>=2?"multi-turn":"single-turn");
-    const textChanged=text.length>=40 && text!==previous.text;
-    const countChanged=nextCount!==previous.userMessageCount || (Number.isInteger(stats.count)&&stats.source!==previous.countSource);
-    if (!textChanged && !countChanged && (!threadId || previous.threadId===threadId)) return;
+    const textChanged=text.length>=40&&text!==previous.text;
+    const countChanged=nextCount!==previous.userMessageCount||
+      (Number.isInteger(stats.count)&&stats.source!==previous.countSource);
+    lastCaptureDebug="key="+key+" · root="+(root?root.tagName.toLowerCase():"none")+
+      " · markers="+stats.count+"/"+stats.source+" · textLength="+text.length+
+      " · previous="+previous.userMessageCount+"/"+previous.countSource;
+    if (!textChanged&&!countChanged&&(!threadId||previous.threadId===threadId)) {
+      lastCaptureDebug+=" · unchanged";
+      updateDetectionDiagnostic(lastScan);
+      return;
+    }
     state.chats[key]=Object.assign({},previous,{
       text:textChanged?text:previous.text,
       updatedAt:textChanged||countChanged?Date.now():previous.updatedAt,
@@ -1630,11 +1646,14 @@
       countSource:Number.isInteger(stats.count)?stats.source:previous.countSource,
       classification:nextClassification
     });
+    lastCaptureDebug+=" · saved="+nextCount+"/"+state.chats[key].countSource;
     const keys=Object.keys(state.chats).filter(isStableChatKey)
       .sort((a,b)=>(state.chats[b].updatedAt||0)-(state.chats[a].updatedAt||0));
     keys.slice(MAX_INDEXED_CHATS).forEach(oldKey=>{if(oldKey!==key)state.chats[oldKey].text="";});
     persist();
+    currentKey=key;
     render();
+    updateDetectionDiagnostic(lastScan);
   }
 
   function scanForChats() {
@@ -1702,8 +1721,8 @@
       observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["href","data-session-thread-id","data-thread-id","data-conversation-id","data-chat-id","data-session-id","data-mtid"] });
     }
     document.addEventListener("click",handleNativeRowClick,true);
-    window.addEventListener("popstate", () => { pendingCurrentKey=null; pendingCurrentHref=""; scheduleScan(); });
-    window.addEventListener("hashchange", () => { pendingCurrentKey=null; pendingCurrentHref=""; scheduleScan(); });
+    window.addEventListener("popstate", scheduleScan);
+    window.addEventListener("hashchange", scheduleScan);
     window.addEventListener("pageshow", scheduleScan);
     window.addEventListener("resize", positionHost);
     window.setInterval(positionHost, 400);      // sidebar collapse/expand animations
@@ -1718,7 +1737,7 @@
       countUserTurns: countUserTurns, toStableThreadKey: toStableThreadKey,
       isStableChatKey: isStableChatKey, currentMessageStats: currentMessageStats,
       getAllChatUrls: getAllChatUrls, assignChat: assignChat, captureCurrentPage: captureCurrentPage, applyScan: applyScan, render: render,
-      currentThreadId: currentThreadId, currentThreadDetails: currentThreadDetails, resolveCurrentKey: resolveCurrentKey, isTemporaryThread: isTemporaryThread,
+      currentThreadId: currentThreadId, currentThreadDetails: currentThreadDetails, resolveCurrentKey: resolveCurrentKey, isTemporaryThread: isTemporaryThread, getLastCaptureDebug: () => lastCaptureDebug,
       exportChat: exportChat, toggleDiagnostics: toggleDiagnostics, getLauncher: () => launcher, getPageToast: () => pageToast, getCurrentKey: () => currentKey
     });
   } else {
