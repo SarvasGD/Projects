@@ -50,15 +50,25 @@ async function boot(opts = {}) {
     runScripts: "outside-only", pretendToBeVisual: true
   });
   const w = dom.window;
+  let storageSetHandler=null;
   w.chrome = { runtime:{}, storage:{ local:{
     get:(keys,cb)=>{ const o={}; [].concat(keys).forEach(k=>{if(k in saved)o[k]=structuredClone(saved[k]);}); cb(o); },
-    set:(v,cb)=>{Object.assign(saved,structuredClone(v)); if(cb)cb();}
+    set:(v,cb)=>{
+      const finish=(error)=>{
+        if(!error) Object.assign(saved,structuredClone(v));
+        if(error) w.chrome.runtime.lastError={message:String(error)};
+        if(cb) cb();
+        if(error) delete w.chrome.runtime.lastError;
+      };
+      if(storageSetHandler) storageSetHandler(v,finish);
+      else finish(null);
+    }
   } } };
   w.eval(PATCH);
   w.__GSACO_TEST__ = {};
   w.eval(CODE);
   await w.__GSACO_TEST__.loaded;
-  return { w, T:w.__GSACO_TEST__, saved };
+  return { w, T:w.__GSACO_TEST__, saved, setStorageSetHandler:(handler)=>{storageSetHandler=handler;} };
 }
 const tests=[];
 function test(name, fn){tests.push([name,fn]);}
@@ -679,6 +689,101 @@ test("importer status controls expose Start/Resume, Pause and Retry without auto
   assert.ok(retry);
   assert.equal(pause.hidden,true);
   assert.equal(retry.hidden,true);
+});
+test("Pause invalidates an in-flight import step before it clicks the next Google row",async()=>{
+  const {w,T,saved,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=old"});
+  const scan=T.scanHistory(); scan.complete=true; scan.unclassifiedCount=0; T.setImportScanForTest(scan);
+  const target=w.document.querySelector('nav button[data-thread-id="thread-0"]');
+  let clicks=0; target.addEventListener("click",()=>{clicks+=1;});
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"",positions:{"id:thread-0":1},phase:"idle",
+    attempts:0,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+  let releaseFirstWrite=null,held=false;
+  setStorageSetHandler((value,finish)=>{
+    if(!held&&value.google_ai_import_job){
+      held=true;
+      releaseFirstWrite=()=>finish(null);
+    } else finish(null);
+  });
+  const step=T.stepHistoryImport();
+  await sleep(0);
+  assert.equal(held,true,"the import step must be waiting for progress persistence");
+  const pause=T.pauseHistoryImport("manual");
+  releaseFirstWrite();
+  await Promise.all([step,pause]);
+  assert.equal(clicks,0,"a stale in-flight step must not click after Pause");
+  assert.equal(T.getImportJob().status,"paused");
+  assert.equal(saved.google_ai_import_job.status,"paused");
+});
+test("storage failure pauses import before navigation instead of swallowing the error",async()=>{
+  const {w,T,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=old"});
+  const scan=T.scanHistory(); scan.complete=true; scan.unclassifiedCount=0; T.setImportScanForTest(scan);
+  const target=w.document.querySelector('nav button[data-thread-id="thread-0"]');
+  let clicks=0; target.addEventListener("click",()=>{clicks+=1;});
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"",positions:{"id:thread-0":1},phase:"idle",
+    attempts:0,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+  setStorageSetHandler((value,finish)=>{
+    if(value.google_ai_import_job) finish("quota exceeded");
+    else finish(null);
+  });
+  await T.stepHistoryImport();
+  assert.equal(clicks,0,"navigation must not continue when progress could not be persisted");
+  assert.equal(T.getImportJob().status,"paused");
+  assert.equal(T.getImportJob().pauseReason,"storage-error");
+});
+test("chat storage failure does not advance importer cursor or mark the item complete",async()=>{
+  const {w,T,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=thread-0"});
+  const main=w.document.querySelector("main");
+  main.innerHTML='<div data-message-author-role="user">A user message with more than forty characters in this transcript.</div><div data-message-author-role="assistant">A sufficiently long answer that forms the current transcript body.</div>';
+  const fingerprint=T.getPageFingerprint();
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"id:thread-0",positions:{"id:thread-0":1},phase:"stabilizing",
+    attempts:1,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"https://www.google.com/search?mtid=old",baselineFingerprint:"old-fingerprint",
+    lastFingerprint:fingerprint,stablePasses:0,lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+  setStorageSetHandler((value,finish)=>{
+    if(value.google_ai_chats) finish("quota exceeded");
+    else finish(null);
+  });
+  await T.stepHistoryImport();
+  assert.equal(T.getImportJob().status,"paused");
+  assert.equal(T.getImportJob().pauseReason,"storage-error");
+  assert.equal(T.getImportJob().cursor,0);
+  assert.equal(T.getImportJob().processed.length,0);
+  assert.equal(T.getImportJob().failed.length,0);
+});
+test("transcripts at the 100000-character cap are flagged partial and remain retryable",async()=>{
+  const {w,T,saved}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=thread-0"});
+  const main=w.document.querySelector("main");
+  main.innerHTML='<div data-message-author-role="user">A user question for this long transcript.</div><div data-message-author-role="assistant">'+("Long answer body segment. ".repeat(6000))+'</div>';
+  const captured=await T.captureCurrentPage();
+  assert.equal(captured.ok,true);
+  assert.equal(T.state.chats["id:thread-0"].text.length,100000);
+  assert.equal(T.state.chats["id:thread-0"].textTruncated,true);
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"id:thread-0",positions:{"id:thread-0":1},
+    phase:"stabilizing",attempts:1,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:1,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+  await T.completeCurrentImportItem();
+  assert.equal(T.getImportJob().status,"completed");
+  assert.equal(T.getImportJob().processed[0].status,"partial");
+  assert.equal(T.getImportJob().processed[0].textTruncated,true);
+  assert.equal(T.getImportJob().failed[0].partial,true);
+  assert.match(T.getImportJob().failed[0].error,/100000/);
 });
 test("captured transcript bodies are no longer discarded after the former 100-chat rolling cap",async()=>{
   const chats={};

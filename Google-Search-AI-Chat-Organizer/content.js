@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "0.5.0";
+  const VERSION = "0.5.1";
   const FOLDERS_KEY = "google_ai_folders";
   const CHATS_KEY = "google_ai_chats";
   const UI_KEY = "google_ai_ui";
@@ -52,6 +52,7 @@
   let storageQueue = Promise.resolve();
   let importJob = null;
   let importTimer = null;
+  let importGeneration = 0;
 
   function storageGet(keys) {
     return new Promise((resolve, reject) => {
@@ -273,6 +274,7 @@
     return {
       title: typeof src.title === "string" && src.title.trim() ? src.title : titleForUrl(key),
       text: typeof src.text === "string" ? src.text.slice(0, MAX_INDEX_TEXT) : "",
+      textTruncated: !!src.textTruncated || (typeof src.text === "string" && src.text.length >= MAX_INDEX_TEXT),
       updatedAt: Number(src.updatedAt) || 0,
       url: typeof src.url === "string" && src.url ? src.url : (/^https:/.test(rawKey) ? rawKey : ""),
       threadId: typeof src.threadId === "string" ? src.threadId : "",
@@ -378,14 +380,27 @@
     if (ui && ui.status) ui.status.textContent = message;
   }
 
+  function markImportStorageFailure(error) {
+    console.warn("[GSACO] Could not save local/import data:",error);
+    setStatus("Не удалось сохранить данные или прогресс импорта. Импорт приостановлен.");
+    if (importJob) {
+      importJob.status="paused";
+      importJob.pauseReason="storage-error";
+      importGeneration+=1;
+    }
+    if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
+    renderImportControls();
+  }
+
   function persist() {
     const value = {};
     value[FOLDERS_KEY] = state.folders;
     value[CHATS_KEY] = state.chats;
     value[IMPORT_KEY] = importJob;
-    storageQueue = storageQueue.then(() => storageSet(value)).catch((error) => {
-      console.warn("[GSACO] Could not save local data:", error);
-      setStatus("Не удалось сохранить данные. Проверьте свободное место в хранилище.");
+    const write=storageQueue.then(()=>storageSet(value));
+    storageQueue=write.then(()=>true).catch(error=>{
+      markImportStorageFailure(error);
+      return false;
     });
     return storageQueue;
   }
@@ -524,6 +539,7 @@
       baselineFingerprint:typeof value.baselineFingerprint==="string"?value.baselineFingerprint:"",
       lastFingerprint:typeof value.lastFingerprint==="string"?value.lastFingerprint:"",
       stablePasses:Number.isInteger(value.stablePasses)?Math.max(0,Math.min(5,value.stablePasses)):0,
+      busyPasses:Number.isInteger(value.busyPasses)?Math.max(0,Math.min(25,value.busyPasses)):0,
       lastError:typeof value.lastError==="string"?value.lastError.slice(0,500):"",
       pauseReason:typeof value.pauseReason==="string"?value.pauseReason:"",
       createdAt:Number(value.createdAt)||Date.now(),
@@ -534,10 +550,16 @@
   }
 
   function persistImportJob() {
-    storageQueue=storageQueue.then(()=>storageSet({[IMPORT_KEY]:importJob})).catch(error=>{
-      console.warn("[GSACO] Could not save importer progress:",error);
-      setStatus("Не удалось сохранить прогресс импорта. Импорт приостановлен.");
-      if (importJob) { importJob.status="paused"; importJob.pauseReason="storage-error"; }
+    let snapshot=null;
+    try { snapshot=importJob?JSON.parse(JSON.stringify(importJob)):null; }
+    catch (error) {
+      markImportStorageFailure(error);
+      return Promise.resolve(false);
+    }
+    const write=storageQueue.then(()=>storageSet({[IMPORT_KEY]:snapshot}));
+    storageQueue=write.then(()=>true).catch(error=>{
+      markImportStorageFailure(error);
+      return false;
     });
     renderImportControls();
     return storageQueue;
@@ -589,7 +611,7 @@
     if (extractThreadIdFromUrl(location.href)===id) return hasConversationEvidence() && hasNewContent;
     const details=currentThreadDetails();
     if (details.id===id) return hasConversationEvidence() && hasNewContent;
-    return !!(importJob && importJob.currentKey===key && fingerprint &&
+    return !!(importJob && importJob.currentKey===key && pendingCurrentKey===key && fingerprint &&
       hasNewContent && hasConversationEvidence());
   }
 
@@ -630,10 +652,24 @@
     ui.importStatus.textContent=label+" · "+detail+reason;
   }
 
-  function scheduleHistoryImportStep(delay=0) {
-    if (importTimer) window.clearTimeout(importTimer);
-    if (!importJob || importJob.status!=="running") return;
-    importTimer=window.setTimeout(()=>{importTimer=null;stepHistoryImport();},Math.max(0,delay));
+  function isImportRunActive(generation) {
+    return generation===importGeneration && !!importJob && importJob.status==="running";
+  }
+
+  function scheduleHistoryImportStep(delay=0,generation=importGeneration) {
+    if (generation!==importGeneration) return;
+    if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
+    if (!isImportRunActive(generation)) return;
+    importTimer=window.setTimeout(()=>{
+      if (generation!==importGeneration) return;
+      importTimer=null;
+      stepHistoryImport(generation).catch(error=>{
+        if (!isImportRunActive(generation)) return;
+        console.error("[GSACO] Import step failed:",error);
+        pauseHistoryImport("runtime-error");
+        showPageToast("Импорт приостановлен из-за внутренней ошибки. Прогресс сохранён; можно продолжить.");
+      });
+    },Math.max(0,delay));
   }
 
   function scrollToImportRow(key) {
@@ -671,7 +707,6 @@
     scroller.scrollTop=targetTop;
     importJob.locateAttempts=(importJob.locateAttempts||0)+1;
     importJob.phase="locating";
-    persistImportJob();
     return true;
   }
 
@@ -699,34 +734,41 @@
     const queue=[]; let skipped=0;
     rows.forEach(row=>{
       const item=state.chats[row.key]||{};
-      const hasText=typeof item.text==="string"&&item.text.length>=40;
+      const hasText=typeof item.text==="string"&&item.text.length>=40&&!item.textTruncated;
       const hasCount=Number.isInteger(item.userMessageCount);
       if (hasText&&hasCount) skipped++;
       else queue.push(row.key);
     });
     const positions={};
     rows.forEach((row,index)=>{positions[row.key]=row.position||index+1;});
+    importGeneration+=1;
+    const generation=importGeneration;
     importJob={
       schemaVersion:1,status:queue.length?"running":"completed",queue,cursor:0,processed:[],failed:[],
-      total:rows.length,skipped,currentKey:"",positions,locateAttempts:0,
+      total:rows.length,skipped,currentKey:"",positions,locateAttempts:0,busyPasses:0,
       historyScrollTop:Number(lastScan.scroller&&lastScan.scroller.scrollTop)||0,
       phase:"idle",attempts:0,captureRetries:0,
       baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,lastError:"",
       pauseReason:"",createdAt:Date.now(),updatedAt:Date.now(),finishedAt:queue.length?0:Date.now(),retryRun:0
     };
-    await persistImportJob();
-    if (queue.length) scheduleHistoryImportStep(350);
+    const saved=await persistImportJob();
+    if (!saved) return {started:false,reason:"storage-error"};
+    if (queue.length) scheduleHistoryImportStep(350,generation);
     else showPageToast("Все "+rows.length+" доступных диалогов уже имеют текстовый индекс и счётчик.");
     return {started:queue.length>0,total:rows.length,queued:queue.length,skipped};
   }
 
   async function pauseHistoryImport(reason="manual") {
     if (!importJob || importJob.status!=="running") return {paused:false};
+    importGeneration+=1;
     if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
-    await updateImportJob({status:"paused",pauseReason:reason||"manual"});
+    const saved=await updateImportJob({status:"paused",pauseReason:reason||"manual"});
     restoreImportScrollPosition();
-    showPageToast(reason==="unsent-draft"?"Импорт приостановлен: обнаружен незавершённый ввод.":"Импорт приостановлен. Прогресс сохранён.");
-    return {paused:true};
+    renderImportControls();
+    showPageToast(reason==="unsent-draft"?"Импорт приостановлен: обнаружен незавершённый ввод.":
+      reason==="storage-error"?"Импорт приостановлен: не удалось сохранить прогресс.":
+      "Импорт приостановлен. Прогресс сохранён.");
+    return {paused:true,saved};
   }
 
   async function resumeHistoryImport() {
@@ -735,8 +777,11 @@
       showPageToast("Обнаружен незавершённый ввод. Импорт не возобновлён, чтобы не потерять черновик.");
       return {resumed:false,reason:"unsent-draft"};
     }
-    await updateImportJob({status:"running",pauseReason:""});
-    scheduleHistoryImportStep(250);
+    importGeneration+=1;
+    const generation=importGeneration;
+    const saved=await updateImportJob({status:"running",pauseReason:""});
+    if (!saved || !isImportRunActive(generation)) return {resumed:false,reason:"storage-error"};
+    scheduleHistoryImportStep(250,generation);
     return {resumed:true};
   }
 
@@ -744,21 +789,24 @@
     if (!importJob || !importJob.failed.length) return {retried:0};
     const keys=Array.from(new Set(importJob.failed.map(item=>item.key))).filter(isStableChatKey);
     const positions=Object.fromEntries(keys.map(key=>[key,importJob.positions&&importJob.positions[key]||null]));
+    importGeneration+=1;
+    const generation=importGeneration;
     importJob={
       schemaVersion:1,status:keys.length?"running":"completed",queue:keys,cursor:0,processed:[],failed:[],
-      total:keys.length,skipped:0,currentKey:"",positions,locateAttempts:0,
+      total:keys.length,skipped:0,currentKey:"",positions,locateAttempts:0,busyPasses:0,
       historyScrollTop:Number(lastScan&&lastScan.scroller&&lastScan.scroller.scrollTop)||0,
       phase:"idle",attempts:0,captureRetries:0,
       baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,lastError:"",
       pauseReason:"",createdAt:importJob.createdAt,updatedAt:Date.now(),finishedAt:keys.length?0:Date.now(),retryRun:(importJob.retryRun||0)+1
     };
-    await persistImportJob();
-    if (keys.length) scheduleHistoryImportStep(250);
+    const saved=await persistImportJob();
+    if (!saved) return {retried:0,reason:"storage-error"};
+    if (keys.length) scheduleHistoryImportStep(250,generation);
     return {retried:keys.length};
   }
 
-  async function failCurrentImportItem(message) {
-    if (!importJob) return;
+  async function failCurrentImportItem(message,generation=importGeneration) {
+    if (!isImportRunActive(generation)) return;
     const key=importJob.queue[importJob.cursor];
     if (key) importJob.failed.push({key,attempts:importJob.attempts,error:String(message||"Не удалось открыть диалог").slice(0,300),failedAt:Date.now()});
     importJob.cursor+=1;
@@ -767,35 +815,41 @@
     importJob.attempts=0;
     importJob.captureRetries=0;
     importJob.locateAttempts=0;
+    importJob.busyPasses=0;
     importJob.baselineUrl="";
     importJob.baselineFingerprint="";
     importJob.lastFingerprint="";
     importJob.stablePasses=0;
     importJob.lastError=String(message||"").slice(0,300);
-    await persistImportJob();
+    const saved=await persistImportJob();
+    if (!saved || generation!==importGeneration) return;
     if (importJob.cursor>=importJob.queue.length) restoreImportScrollPosition();
-    scheduleHistoryImportStep(350);
+    scheduleHistoryImportStep(350,generation);
   }
 
-  async function completeCurrentImportItem() {
-    if (!importJob) return;
+  async function completeCurrentImportItem(generation=importGeneration) {
+    if (!isImportRunActive(generation)) return;
     const key=importJob.queue[importJob.cursor];
     const item=key?state.chats[key]:null;
-    const hasText=!!(item&&typeof item.text==="string"&&item.text.length>=40);
+    const textTruncated=!!(item&&item.textTruncated);
+    const hasText=!!(item&&typeof item.text==="string"&&item.text.length>=40&&!textTruncated);
     const hasCount=!!(item&&Number.isInteger(item.userMessageCount));
     if (!hasText || !hasCount) {
-      if (importJob.captureRetries<3) {
+      if (!textTruncated && importJob.captureRetries<3) {
         importJob.captureRetries+=1;
         importJob.phase="stabilizing";
         importJob.lastError="Ожидание полного текста и/или счётчика";
-        await persistImportJob();
-        scheduleHistoryImportStep(1600);
+        const saved=await persistImportJob();
+        if (!saved || !isImportRunActive(generation)) return;
+        scheduleHistoryImportStep(1600,generation);
         return;
       }
-      importJob.processed.push({key,status:"partial",textLength:hasText?item.text.length:0,userMessageCount:hasCount?item.userMessageCount:null,completedAt:Date.now()});
+      importJob.processed.push({key,status:"partial",textLength:item&&item.text?item.text.length:0,
+        textTruncated,userMessageCount:hasCount?item.userMessageCount:null,completedAt:Date.now()});
       importJob.failed.push({
         key,attempts:importJob.attempts,
-        error:!hasText&&!hasCount?"Не удалось получить текст и счётчик":
+        error:textTruncated?"Текст сессии превышает лимит 100000 символов и сохранён как обрезанный":
+          !hasText&&!hasCount?"Не удалось получить текст и счётчик":
           !hasText?"Текст сессии не извлечён":"Не распознаны реплики пользователя",
         failedAt:Date.now(),partial:true
       });
@@ -808,6 +862,7 @@
     importJob.attempts=0;
     importJob.captureRetries=0;
     importJob.locateAttempts=0;
+    importJob.busyPasses=0;
     importJob.baselineUrl="";
     importJob.baselineFingerprint="";
     importJob.lastFingerprint="";
@@ -817,9 +872,10 @@
       importJob.status="completed";
       importJob.finishedAt=Date.now();
     }
-    await persistImportJob();
+    const saved=await persistImportJob();
+    if (!saved || generation!==importGeneration) return;
     render();
-    if (importJob.status==="running") scheduleHistoryImportStep(450);
+    if (importJob.status==="running") scheduleHistoryImportStep(450,generation);
     else {
       restoreImportScrollPosition();
       showPageToast("Импорт завершён: "+importJob.processed.length+" обработано, "+importJob.failed.length+" ошибок.");
@@ -833,10 +889,10 @@
     });
   }
 
-  async function stepHistoryImport() {
-    if (!importJob || importJob.status!=="running") return;
+  async function stepHistoryImport(generation=importGeneration) {
+    if (!isImportRunActive(generation)) return;
     if (activePriming || !lastScan) {
-      scheduleHistoryImportStep(1100);
+      scheduleHistoryImportStep(1100,generation);
       return;
     }
     if (hasUnsentDraft()) {
@@ -847,7 +903,8 @@
       importJob.status="completed";
       importJob.finishedAt=Date.now();
       importJob.currentKey="";
-      await persistImportJob();
+      const saved=await persistImportJob();
+      if (!saved || generation!==importGeneration) return;
       restoreImportScrollPosition();
       render();
       showPageToast("Импорт завершён: "+importJob.processed.length+" обработано, "+importJob.failed.length+" ошибок.");
@@ -866,37 +923,54 @@
         importJob.baselineFingerprint=getPageFingerprint();
         importJob.lastFingerprint="";
         importJob.stablePasses=0;
+        importJob.busyPasses=0;
       }
       if (importJob.attempts>=3) {
-        await failCurrentImportItem("Не удалось подтвердить открытие нужной Google AI Mode-сессии.");
+        await failCurrentImportItem("Не удалось подтвердить открытие нужной Google AI Mode-сессии.",generation);
         return;
       }
       const row=findNativeRow(key);
       if (!row) {
         if (importJob.locateAttempts<8 && scrollToImportRow(key)) {
-          await persistImportJob();
-          scheduleHistoryImportStep(650);
+          const saved=await persistImportJob();
+          if (!saved || !isImportRunActive(generation)) return;
+          scheduleHistoryImportStep(650,generation);
           return;
         }
         importJob.attempts+=1;
-        await persistImportJob();
-        if (importJob.attempts>=3) await failCurrentImportItem("Строку диалога не удалось повторно найти в виртуализированной истории Google.");
-        else scheduleHistoryImportStep(1400);
+        const saved=await persistImportJob();
+        if (!saved || !isImportRunActive(generation)) return;
+        if (importJob.attempts>=3) await failCurrentImportItem("Строку диалога не удалось повторно найти в виртуализированной истории Google.",generation);
+        else scheduleHistoryImportStep(1400,generation);
         return;
       }
       importJob.locateAttempts=0;
       importJob.attempts+=1;
-      await persistImportJob();
+      const saved=await persistImportJob();
+      if (!saved || !isImportRunActive(generation)) return;
+      // The import fallback may rely on a native-row click when Google omits
+      // the thread ID from the conversation DOM. Clear stale evidence first.
+      pendingCurrentKey=null;
+      pendingCurrentHref="";
+      if (!isImportRunActive(generation)) return;
       clickNative(row);
-      scheduleHistoryImportStep(1800);
+      scheduleHistoryImportStep(1800,generation);
       return;
     }
 
     const root=currentConversationRoot();
     if (importPageIsBusy(root)) {
-      scheduleHistoryImportStep(1400);
+      importJob.busyPasses=(importJob.busyPasses||0)+1;
+      if (importJob.busyPasses>=25) {
+        await failCurrentImportItem("Google не завершил загрузку диалога за отведённое время.",generation);
+        return;
+      }
+      const saved=await persistImportJob();
+      if (!saved || !isImportRunActive(generation)) return;
+      scheduleHistoryImportStep(1400,generation);
       return;
     }
+    importJob.busyPasses=0;
     const fingerprint=getPageFingerprint();
     if (fingerprint===importJob.lastFingerprint && fingerprint!==importJob.baselineFingerprint) {
       importJob.stablePasses+=1;
@@ -906,12 +980,15 @@
     }
     importJob.phase="stabilizing";
     if (importJob.stablePasses<1) {
-      await persistImportJob();
-      scheduleHistoryImportStep(1300);
+      const saved=await persistImportJob();
+      if (!saved || !isImportRunActive(generation)) return;
+      scheduleHistoryImportStep(1300,generation);
       return;
     }
-    captureCurrentPage();
-    await completeCurrentImportItem();
+    if (!isImportRunActive(generation)) return;
+    const capture=await captureCurrentPage();
+    if (!isImportRunActive(generation) || (capture && capture.reason==="storage-error")) return;
+    await completeCurrentImportItem(generation);
   }
 
   function buildDataBackup() {
@@ -961,7 +1038,7 @@
     if (!job) return null;
     return Object.assign({},job,{
       status:"paused",pauseReason:"restored-backup",currentKey:"",phase:"idle",
-      attempts:0,captureRetries:0,locateAttempts:0,
+      attempts:0,captureRetries:0,locateAttempts:0,busyPasses:0,
       baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0
     });
   }
@@ -2221,13 +2298,18 @@
     return urlKey||null;
   }
 
-  function extractPageText() {
+  function extractPageTextDetails() {
     const source=currentConversationRoot();
-    if (!source) return "";
+    if (!source) return {text:"",truncated:false};
     const clone=source.cloneNode(true);
     clone.querySelectorAll("#google-search-ai-chat-organizer,script,style,noscript,nav,header,footer,[role='navigation']").forEach(node=>node.remove());
     const raw=String(clone.innerText||clone.textContent||"").replace(/\u00a0/g," ");
-    return raw.split("\n").map(line=>line.replace(/[ \t]+/g," ").trim()).filter(Boolean).join("\n").slice(0,MAX_INDEX_TEXT);
+    const normalized=raw.split("\n").map(line=>line.replace(/[ \t]+/g," ").trim()).filter(Boolean).join("\n");
+    return {text:normalized.slice(0,MAX_INDEX_TEXT),truncated:normalized.length>MAX_INDEX_TEXT};
+  }
+
+  function extractPageText() {
+    return extractPageTextDetails().text;
   }
 
   function scheduleCapture() {
@@ -2235,46 +2317,51 @@
     captureTimer = window.setTimeout(captureCurrentPage, 1200);
   }
 
-  function captureCurrentPage() {
-    if (!isCurrentAiPage()) { lastCaptureDebug="skipped:not-ai-page"; updateDetectionDiagnostic(lastScan); return; }
-    if (isTemporaryThread()) { lastCaptureDebug="skipped:temporary-thread"; updateDetectionDiagnostic(lastScan); return; }
+  async function captureCurrentPage() {
+    if (!isCurrentAiPage()) { lastCaptureDebug="skipped:not-ai-page"; updateDetectionDiagnostic(lastScan); return {ok:false,reason:"not-ai-page"}; }
+    if (isTemporaryThread()) { lastCaptureDebug="skipped:temporary-thread"; updateDetectionDiagnostic(lastScan); return {ok:false,reason:"temporary-thread"}; }
     const key=resolveCurrentKey();
     if (importJob && importJob.status==="running" && importJob.currentKey &&
         !isImportTargetLoaded(importJob.currentKey)) {
       lastCaptureDebug="import-waiting-for-target:"+importJob.currentKey;
       updateDetectionDiagnostic(lastScan);
-      return;
+      return {ok:false,reason:"import-waiting-for-target"};
     }
     if (!key||!isStableChatKey(key)) {
       lastCaptureDebug="skipped:no-stable-current-key";
       updateDetectionDiagnostic(lastScan);
-      return;
+      return {ok:false,reason:"no-stable-current-key"};
     }
     const root=currentConversationRoot();
-    const text=extractPageText();
+    const extracted=extractPageTextDetails();
+    const text=extracted.text;
     const stats=countUserTurns(root);
     const threadId=currentThreadId();
     const previous=state.chats[key]||{
-      title:pageTitle()||titleForUrl(key),text:"",updatedAt:0,url:"",
+      title:pageTitle()||titleForUrl(key),text:"",textTruncated:false,updatedAt:0,url:"",
       threadId:"",order:null,missing:false,userMessageCount:null,
       countSource:"unknown",classification:"unknown"
     };
     const nextCount=Number.isInteger(stats.count)?stats.count:previous.userMessageCount;
     const nextClassification=nextCount===null?"unknown":(nextCount>=2?"multi-turn":"single-turn");
     const textChanged=text.length>=40&&text!==previous.text;
+    const nextTruncated=text.length>=40?extracted.truncated:!!previous.textTruncated;
+    const truncationChanged=nextTruncated!==!!previous.textTruncated;
     const countChanged=nextCount!==previous.userMessageCount||
       (Number.isInteger(stats.count)&&stats.source!==previous.countSource);
     lastCaptureDebug="key="+key+" · root="+(root?root.tagName.toLowerCase():"none")+
       " · markers="+stats.count+"/"+stats.source+" · textLength="+text.length+
+      (nextTruncated?" · truncated":"")+
       " · previous="+previous.userMessageCount+"/"+previous.countSource;
-    if (!textChanged&&!countChanged&&(!threadId||previous.threadId===threadId)) {
+    if (!textChanged&&!countChanged&&!truncationChanged&&(!threadId||previous.threadId===threadId)) {
       lastCaptureDebug+=" · unchanged";
       updateDetectionDiagnostic(lastScan);
-      return;
+      return {ok:true,unchanged:true,key};
     }
     state.chats[key]=Object.assign({},previous,{
       text:textChanged?text:previous.text,
-      updatedAt:textChanged||countChanged?Date.now():previous.updatedAt,
+      textTruncated:nextTruncated,
+      updatedAt:textChanged||countChanged||truncationChanged?Date.now():previous.updatedAt,
       threadId:threadId||previous.threadId,
       url:previous.url||location.href,
       userMessageCount:nextCount,
@@ -2282,10 +2369,16 @@
       classification:nextClassification
     });
     lastCaptureDebug+=" · saved="+nextCount+"/"+state.chats[key].countSource;
-    persist();
     currentKey=key;
     render();
+    const saved=await persist();
+    if (!saved) {
+      lastCaptureDebug+=" · storage-error";
+      updateDetectionDiagnostic(lastScan);
+      return {ok:false,reason:"storage-error",key};
+    }
     updateDetectionDiagnostic(lastScan);
+    return {ok:true,saved:true,key,textLength:text.length,textTruncated:nextTruncated};
   }
 
   function scanForChats() {
@@ -2381,7 +2474,7 @@
       resumeHistoryImport:resumeHistoryImport,retryFailedHistoryImport:retryFailedHistoryImport,
       getImportProgress:getImportProgress,getImportJob:()=>importJob,
       setImportScanForTest:(scan)=>{lastScan=scan;region=scan&&scan.region||region;},
-      setImportJobForTest:(job)=>{importJob=normalizeImportJob(job);renderImportControls();},
+      setImportJobForTest:(job)=>{importGeneration+=1;importJob=normalizeImportJob(job);renderImportControls();},
       getPageFingerprint:getPageFingerprint,hasUnsentDraft:hasUnsentDraft,
       stepHistoryImport:stepHistoryImport,completeCurrentImportItem:completeCurrentImportItem,
       isImportTargetLoaded:isImportTargetLoaded,scrollToImportRow:scrollToImportRow,normalizeImportJob:normalizeImportJob,
