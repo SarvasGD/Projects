@@ -1678,6 +1678,9 @@
     if (isCurrentAiPage()) {
       const key = resolveCurrentKey();
       if (key !== currentKey) { currentKey = key; changed = true; }
+      // Do an immediate light capture after every completed scan. The debounce remains
+      // for streaming mutations, but a quiet/SPA page transition must not depend on it.
+      captureCurrentPage();
       scheduleCapture();
     }
     if (changed) { persist(); render(); }
