@@ -377,7 +377,7 @@ test("diagnostics are restored after upgrading from an old saved hide setting",a
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
 test("diagnostics can be shown again from the organizer header",async()=>{
-  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.2"}};
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.3"}};
   const {w,T}=await boot({titles:["One"],stored});
   assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
   T.toggleDiagnostics();
@@ -468,6 +468,82 @@ test("Google add, rename and delete changes synchronize automatically",async()=>
   T.applyScan(deleteScan4);
   assert.equal(T.state.chats["id:thread-1"],undefined,"separated complete scan confirms removal");
   assert.deepEqual(Array.from(folder.chat_urls),[],"folder binding is cleaned automatically");
+});
+test("portable backup contains folders, indexed chats and UI preferences",async()=>{
+  const stored={
+    google_ai_folders:[{id:"f1",name:"Работа",color:"#4285F4",children:[{id:"f2",name:"Вложенная",color:"#34A853",children:[],chat_urls:["id:thread-0"]}],chat_urls:[]}],
+    google_ai_chats:{"id:thread-0":{title:"Рабочий диалог",text:"Indexed response text",threadId:"thread-0",url:"https://www.google.com/search?mtid=thread-0",userMessageCount:3,countSource:"dom-role",classification:"multi-turn",updatedAt:123}},
+    google_ai_ui:{open:true,diagHidden:false,diagVersion:"0.4.2",messageFilter:"multi"}
+  };
+  const {T}=await boot({titles:["One"],stored});
+  const backup=T.buildDataBackup();
+  assert.equal(backup.format,"google-search-ai-chat-organizer-backup");
+  assert.equal(backup.formatVersion,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_folders)),JSON.parse(JSON.stringify(T.state.folders)));
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_chats)),JSON.parse(JSON.stringify(T.state.chats)));
+  assert.equal(backup.data.google_ai_ui.messageFilter,"multi");
+});
+test("backup restore replaces browser-local data while preserving nested folders and indexed text",async()=>{
+  const stored={
+    google_ai_folders:[{id:"old",name:"Old",color:"#4285F4",children:[],chat_urls:["id:thread-0"]}],
+    google_ai_chats:{"id:thread-0":{title:"Old local",text:"Old text",threadId:"thread-0"}},
+    google_ai_ui:{open:true,diagHidden:false,messageFilter:"all"}
+  };
+  const {T,saved}=await boot({titles:["Native chat"],stored});
+  const portable={
+    format:"google-search-ai-chat-organizer-backup",formatVersion:1,
+    data:{
+      google_ai_folders:[{id:"new",name:"Импортированная",color:"#34A853",children:[{id:"nested",name:"Подпапка",color:"#4285F4",children:[],chat_urls:["id:thread-9"]}],chat_urls:[]}],
+      google_ai_chats:{"id:thread-9":{title:"Imported chat",text:"Full indexed content",threadId:"thread-9",url:"https://www.google.com/search?mtid=thread-9",userMessageCount:4,countSource:"dom-role"}},
+      google_ai_ui:{messageFilter:"multi"}
+    }
+  };
+  const result=await T.restoreDataBackup(portable,false);
+  assert.equal(result.chatCount,1);
+  assert.equal(result.folderCount,2);
+  assert.equal(T.state.chats["id:thread-9"].text,"Full indexed content");
+  assert.equal(T.state.chats["id:thread-0"],undefined);
+  assert.deepEqual(Array.from(T.state.folders[0].children[0].chat_urls),["id:thread-9"]);
+  assert.equal(T.uiPrefs.messageFilter,"multi");
+  assert.ok(saved.google_ai_chats["id:thread-9"]);
+});
+test("invalid portable backup is rejected without changing local data",async()=>{
+  const {T,saved}=await boot({titles:["Existing chat"]});
+  const before=structuredClone(saved.google_ai_chats);
+  await assert.rejects(()=>T.restoreDataBackup({format:"not-our-backup",data:{}},false),/не резервная копия/i);
+  assert.deepEqual(saved.google_ai_chats,before);
+});
+test("backup save picker asks the user for a filename and writes the full JSON payload",async()=>{
+  const {w,T}=await boot({titles:["Backup source"]});
+  let options=null,written="",closed=false;
+  w.showSaveFilePicker=async(value)=>{
+    options=value;
+    return {
+      name:"D:\\Organizer\\portable-backup.json",
+      createWritable:async()=>({
+        write:async(value)=>{written=String(value);},
+        close:async()=>{closed=true;}
+      })
+    };
+  };
+  const result=await T.saveDataBackup();
+  assert.equal(result.method,"file-picker");
+  assert.equal(result.filename,"D:\\Organizer\\portable-backup.json");
+  assert.match(options.suggestedName,/Google-AI-Chat-Organizer-backup-.*\.json/);
+  const parsed=JSON.parse(written);
+  assert.equal(parsed.format,"google-search-ai-chat-organizer-backup");
+  assert.ok(Array.isArray(parsed.data.google_ai_folders));
+  assert.ok(parsed.data.google_ai_chats);
+  assert.equal(closed,true);
+});
+test("organizer exposes JSON backup and restore actions in its data menu",async()=>{
+  const {T}=await boot({titles:["One"]});
+  T.toggleDataTransferMenu();
+  const menu=T.getHost().shadowRoot.querySelector(".data-menu");
+  assert.ok(menu);
+  assert.equal(menu.querySelectorAll("button").length,2);
+  assert.match(menu.textContent,/Сохранить копию JSON/);
+  assert.match(menu.textContent,/Восстановить из JSON/);
 });
 test("organizer teardown restores native history when sidebar disappears",async()=>{
   const {w,T}=await boot({titles:["A chat"]});

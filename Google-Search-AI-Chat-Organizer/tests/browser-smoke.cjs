@@ -48,6 +48,13 @@ async function waitForOrganizer(page, expectedDisplay) {
     await routeFixture(page, stableHtml);
     await page.goto("https://www.google.com/search?udm=50&q=fixture#thread=thread-101", { waitUntil: "domcontentloaded" });
     await waitForOrganizer(page, "block");
+    await page.locator("#google-search-ai-chat-organizer").evaluate((host) => {
+      const transfer = host.shadowRoot.querySelector('[aria-label="Резервная копия и перенос данных между браузерами"]');
+      if (!transfer) throw new Error("Portable data transfer button is missing");
+      transfer.click();
+      const menu = host.shadowRoot.querySelector(".data-menu");
+      if (!menu || !menu.textContent.includes("Восстановить из JSON")) throw new Error("Portable restore menu did not open");
+    });
     await page.waitForSelector("#gsaco-detection-diagnostic", { state:"attached", timeout:10000 });
 
     try {

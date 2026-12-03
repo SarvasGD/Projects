@@ -1,10 +1,12 @@
 (() => {
   "use strict";
 
-  const VERSION = "0.4.2";
+  const VERSION = "0.4.3";
   const FOLDERS_KEY = "google_ai_folders";
   const CHATS_KEY = "google_ai_chats";
   const UI_KEY = "google_ai_ui";
+  const BACKUP_FORMAT = "google-search-ai-chat-organizer-backup";
+  const BACKUP_FORMAT_VERSION = 1;
   const MAX_DEPTH = 4;
   const MAX_INDEX_TEXT = 10000;
   const MAX_INDEXED_CHATS = 100;
@@ -482,6 +484,185 @@
     else updateDetectionDiagnostic(lastScan);
   }
 
+  function isPlainRecord(value) {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function buildDataBackup() {
+    return {
+      format:BACKUP_FORMAT,
+      formatVersion:BACKUP_FORMAT_VERSION,
+      extension:{name:"Google Search AI Chat Organizer",version:VERSION},
+      exportedAt:new Date().toISOString(),
+      data:{
+        [FOLDERS_KEY]:state.folders,
+        [CHATS_KEY]:state.chats,
+        [UI_KEY]:{open:true,diagHidden:false,diagVersion:VERSION,messageFilter:uiPrefs.messageFilter}
+      }
+    };
+  }
+
+  function countFolders(folders) {
+    return (folders||[]).reduce((total,folder)=>total+1+countFolders(folder.children||[]),0);
+  }
+
+  function parseDataBackup(input) {
+    let backup=input;
+    if (typeof input==="string") {
+      try { backup=JSON.parse(input); }
+      catch (_error) { throw new Error("Файл не является корректным JSON."); }
+    }
+    if (!isPlainRecord(backup) || backup.format!==BACKUP_FORMAT) {
+      throw new Error("Это не резервная копия Google Search AI Chat Organizer.");
+    }
+    if (backup.formatVersion!==BACKUP_FORMAT_VERSION) {
+      throw new Error("Неподдерживаемая версия резервной копии: "+String(backup.formatVersion)+".");
+    }
+    if (!isPlainRecord(backup.data) || !Array.isArray(backup.data[FOLDERS_KEY]) ||
+        !isPlainRecord(backup.data[CHATS_KEY])) {
+      throw new Error("В резервной копии отсутствуют папки или база диалогов.");
+    }
+    return {
+      folders:backup.data[FOLDERS_KEY],
+      chats:backup.data[CHATS_KEY],
+      ui:isPlainRecord(backup.data[UI_KEY])?backup.data[UI_KEY]:{}
+    };
+  }
+
+  async function restoreDataBackup(input,requireConfirmation=true) {
+    const incoming=parseDataBackup(input);
+    const incomingChatCount=Object.keys(incoming.chats).length;
+    const incomingFolderCount=countFolders(incoming.folders);
+    if (requireConfirmation && !window.confirm(
+      "Восстановить резервную копию?\n\n"+
+      "Будут заменены текущие данные этого браузера ("+Object.keys(state.chats).length+" записей).\n"+
+      "В выбранном файле: "+incomingFolderCount+" папок и "+incomingChatCount+" записей.\n\n"+
+      "Если в этом браузере уже есть нужные данные, сначала сохраните отдельную копию."
+    )) return {cancelled:true};
+
+    const filter=["all","single","multi","unknown"].includes(incoming.ui.messageFilter)?incoming.ui.messageFilter:"all";
+    const nextUi={open:true,diagHidden:false,diagVersion:VERSION,messageFilter:filter};
+    await storageQueue;
+    await storageSet({[FOLDERS_KEY]:incoming.folders,[CHATS_KEY]:incoming.chats,[UI_KEY]:nextUi});
+    state.folders=[];
+    state.chats={};
+    uiPrefs.open=true;
+    uiPrefs.diagHidden=false;
+    uiPrefs.messageFilter=filter;
+    await loadState();
+    openFolders.clear();
+    currentKey=null;
+    pendingCurrentKey=null;
+    pendingCurrentHref="";
+    await persist();
+    if (ui) { ui.filter.value=uiPrefs.messageFilter; render(); }
+    if (lastScan) { positionHost(); updateDetectionDiagnostic(lastScan); }
+    const result={cancelled:false,chatCount:getAllChatUrls().length,folderCount:countFolders(state.folders)};
+    showPageToast("Импорт завершён: "+result.chatCount+" диалогов и "+result.folderCount+" папок восстановлено.");
+    return result;
+  }
+
+  async function saveDataBackup() {
+    const json=JSON.stringify(buildDataBackup(),null,2)+"\n";
+    const suggestedName="Google-AI-Chat-Organizer-backup-"+new Date().toISOString().slice(0,10)+".json";
+    if (typeof window.showSaveFilePicker==="function") {
+      let handle;
+      try {
+        // Called directly from the user click handler to keep transient activation.
+        handle=await window.showSaveFilePicker({
+          suggestedName,
+          types:[{description:"Резервная копия органайзера (JSON)",accept:{"application/json":[".json"]}}]
+        });
+      } catch (error) {
+        if (error && error.name==="AbortError") return {cancelled:true};
+        throw error;
+      }
+      const writable=await handle.createWritable();
+      try { await writable.write(json); await writable.close(); }
+      catch (error) {
+        if (writable && typeof writable.abort==="function") { try { await writable.abort(); } catch (_ignored) {} }
+        throw error;
+      }
+      showPageToast("Резервная копия сохранена: "+(handle.name||suggestedName));
+      return {method:"file-picker",filename:handle.name||suggestedName,bytes:json.length};
+    }
+
+    const blob=new Blob([json],{type:"application/json;charset=utf-8"});
+    const objectUrl=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=objectUrl;
+    link.download=suggestedName;
+    link.style.display="none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
+    showPageToast("Файл копии отправлен в загрузки. Чтобы выбрать папку, настройте место загрузки в браузере.");
+    return {method:"download",filename:suggestedName,bytes:json.length};
+  }
+
+  async function importDataBackupFile(file) {
+    if (!file || typeof file.text!=="function") throw new Error("Не удалось прочитать выбранный файл.");
+    return restoreDataBackup(await file.text(),true);
+  }
+
+  async function chooseDataBackupFile() {
+    if (typeof window.showOpenFilePicker==="function") {
+      let handles;
+      try {
+        handles=await window.showOpenFilePicker({
+          multiple:false,
+          types:[{description:"Резервная копия органайзера (JSON)",accept:{"application/json":[".json"]}}]
+        });
+      } catch (error) {
+        if (error && error.name==="AbortError") return {cancelled:true};
+        throw error;
+      }
+      return importDataBackupFile(await handles[0].getFile());
+    }
+
+    return new Promise((resolve,reject)=>{
+      const input=document.createElement("input");
+      input.type="file";
+      input.accept=".json,application/json";
+      input.style.display="none";
+      input.addEventListener("change",async()=>{
+        const file=input.files&&input.files[0];
+        input.remove();
+        if (!file) { resolve({cancelled:true}); return; }
+        try { resolve(await importDataBackupFile(file)); }
+        catch (error) { reject(error); }
+      },{once:true});
+      (document.body||document.documentElement).appendChild(input);
+      input.click();
+    });
+  }
+
+  function closeDataTransferMenu() {
+    const menu=ui&&ui.panel&&ui.panel.querySelector(".data-menu");
+    if (menu) menu.remove();
+  }
+
+  function toggleDataTransferMenu() {
+    if (!ui || !ui.panel) return;
+    if (ui.panel.querySelector(".data-menu")) { closeDataTransferMenu(); return; }
+    const menu=createElement("div","data-menu");
+    menu.append(
+      createElement("strong","","Данные органайзера"),
+      createElement("p","data-menu-note","Перенос между браузерами и резервная копия папок, индекса и настроек."),
+      createButton("Сохранить копию JSON","Выбрать диск, папку и имя файла",()=>{
+        closeDataTransferMenu();
+        saveDataBackup().catch(error=>showPageToast("Не удалось сохранить копию: "+error.message));
+      },"data-menu-button"),
+      createButton("Восстановить из JSON","Выбрать файл копии и заменить данные этого браузера",()=>{
+        closeDataTransferMenu();
+        chooseDataBackupFile().catch(error=>showPageToast("Не удалось восстановить копию: "+error.message));
+      },"data-menu-button")
+    );
+    ui.panel.appendChild(menu);
+  }
+
+
   function exportChat(url) {
     if (resolveCurrentKey() === url) captureCurrentPage();
     const item = state.chats[url];
@@ -709,10 +890,11 @@
       "* { box-sizing:border-box; } [hidden] { display:none !important; }",
       ".wrap { height:100%; color-scheme:light; --gsaco-text:#202124; --gsaco-bg:#fff; --gsaco-border:#dadce0; --gsaco-muted:#5f6368; --gsaco-input:#fff; --gsaco-hover:#f1f3f4; --gsaco-link:#1a73e8; }",
       ".wrap.dark { color-scheme:dark; --gsaco-text:#e8eaed; --gsaco-bg:#202124; --gsaco-border:#5f6368; --gsaco-muted:#bdc1c6; --gsaco-input:#292a2d; --gsaco-hover:#303134; --gsaco-link:#8ab4f8; }",
-      ".panel { display:flex; flex-direction:column; height:100%; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:12px; padding:10px; font:13px/1.4 Arial,sans-serif; min-width:0; }",
+      ".panel { position:relative; display:flex; flex-direction:column; height:100%; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:12px; padding:10px; font:13px/1.4 Arial,sans-serif; min-width:0; }",
       ".bar { display:block; width:100%; height:34px; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:10px; font:12px Arial,sans-serif; cursor:pointer; }",
       ".header-action { border:1px solid var(--gsaco-border); border-radius:7px; padding:5px 7px; background:var(--gsaco-input); color:var(--gsaco-muted); font-size:10px; }",
       ".toast { display:none; flex:0 0 auto; margin-top:6px; padding:7px 8px; border:1px solid var(--gsaco-border); border-radius:7px; background:var(--gsaco-hover); color:var(--gsaco-text); font-size:10px; } .toast.visible { display:block; }",
+      ".data-menu { position:absolute; z-index:30; top:42px; right:40px; width:205px; padding:9px; display:flex; flex-direction:column; gap:7px; border:1px solid var(--gsaco-border); border-radius:9px; background:var(--gsaco-bg); color:var(--gsaco-text); box-shadow:0 4px 18px #0005; } .data-menu strong { font-size:11px; } .data-menu-note { margin:0; color:var(--gsaco-muted); font-size:10px; line-height:1.35; } .data-menu-button { border:1px solid var(--gsaco-border); border-radius:7px; background:var(--gsaco-input); color:var(--gsaco-text); padding:7px; font-size:11px; text-align:left; } .data-menu-button:hover { background:var(--gsaco-hover); }",
       ".header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }",
       ".brand { min-width:0; } .brand strong { display:block; font-size:13px; font-weight:700; } .brand small { display:block; color:var(--gsaco-muted); font-size:10px; }",
       ".header-actions { display:flex; align-items:center; gap:4px; }",
@@ -746,6 +928,7 @@
     const headerActions = createElement("div", "header-actions");
     headerActions.append(
       createButton("+ Папка", "Создать папку верхнего уровня", () => addFolder(), "primary"),
+      createButton("⇄", "Резервная копия и перенос данных между браузерами", () => toggleDataTransferMenu(), "header-action"),
       createButton("i", "Диагностика: показать или скрыть панель и снимок DOM", () => toggleDiagnostics(), "header-action"),
       createButton("⌃", "Свернуть органайзер и показать родной список Google", () => setOpen(false))
     );
@@ -1741,7 +1924,9 @@
       isStableChatKey: isStableChatKey, currentMessageStats: currentMessageStats,
       getAllChatUrls: getAllChatUrls, assignChat: assignChat, captureCurrentPage: captureCurrentPage, applyScan: applyScan, render: render,
       currentThreadId: currentThreadId, currentThreadDetails: currentThreadDetails, resolveCurrentKey: resolveCurrentKey, isTemporaryThread: isTemporaryThread, getLastCaptureDebug: () => lastCaptureDebug,
-      exportChat: exportChat, toggleDiagnostics: toggleDiagnostics, getLauncher: () => launcher, getPageToast: () => pageToast, getCurrentKey: () => currentKey
+      exportChat: exportChat, toggleDiagnostics: toggleDiagnostics, getLauncher: () => launcher, getPageToast: () => pageToast, getCurrentKey: () => currentKey,
+      buildDataBackup: buildDataBackup, parseDataBackup: parseDataBackup, restoreDataBackup: restoreDataBackup,
+      saveDataBackup: saveDataBackup, toggleDataTransferMenu: toggleDataTransferMenu
     });
   } else {
     init();
