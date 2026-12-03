@@ -654,6 +654,14 @@ class Game{
   for(const p of this.particles)p.draw(ctx);
   ctx.restore();
   if(this.flash>0){ctx.fillStyle='rgba(205,255,255,'+(this.flash*1.5)+')';ctx.fillRect(0,0,VIEW_W,VIEW_H)}
+  if(pointerMove.active){
+   const bx=clamp((pointerMove.startX-r.left-ox)/scale,0,VIEW_W),by=clamp((pointerMove.startY-r.top-oy)/scale,0,VIEW_H);
+   const dx=(pointerMove.x-pointerMove.startX)/scale,dy=(pointerMove.y-pointerMove.startY)/scale,d=Math.hypot(dx,dy),k=d>58?58/d:1;
+   ctx.save();ctx.globalAlpha=.62;ctx.lineWidth=3;ctx.strokeStyle='rgba(0,243,255,.72)';ctx.fillStyle='rgba(0,243,255,.10)';
+   ctx.beginPath();ctx.arc(bx,by,58,0,Math.PI*2);ctx.fill();ctx.stroke();
+   ctx.fillStyle='rgba(0,243,255,.28)';ctx.beginPath();ctx.arc(bx+dx*k,by+dy*k,18,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='rgba(195,255,255,.9)';ctx.beginPath();ctx.arc(bx+dx*k,by+dy*k,18,0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
  }
 }
 
