@@ -48,6 +48,7 @@ async function waitForOrganizer(page, expectedDisplay) {
     await routeFixture(page, stableHtml);
     await page.goto("https://www.google.com/search?udm=50&q=fixture#thread=thread-101", { waitUntil: "domcontentloaded" });
     await waitForOrganizer(page, "block");
+    await page.waitForSelector("#gsaco-detection-diagnostic", { state:"attached", timeout:10000 });
 
     try {
       await page.waitForFunction(() => {
@@ -131,10 +132,8 @@ async function waitForOrganizer(page, expectedDisplay) {
     await page.waitForFunction(() =>
       getComputedStyle(document.querySelector("#history-region")).visibility !== "hidden"
     );
-    await page.locator("#google-search-ai-chat-organizer").evaluate((host) => {
-      const button = host.shadowRoot.querySelector(".bar");
-      button.click();
-    });
+    await page.waitForSelector("#gsaco-launcher", { state:"visible", timeout:5000 });
+    await page.locator("#gsaco-launcher").click();
     await page.waitForFunction(() =>
       getComputedStyle(document.querySelector("#history-region")).visibility === "hidden"
     );

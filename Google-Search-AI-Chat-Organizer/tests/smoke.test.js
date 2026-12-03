@@ -104,6 +104,19 @@ test("counts You said markers and does not count AI replies", async()=>{
   ].join("\n");
   const result=T.countUserTurns(w.document.querySelector("main")); assert.equal(result.count,2); assert.equal(result.source,"conversation-markers");
 });
+test("counts Google user-query and data-message-type markers",async()=>{
+  const {w,T}=await boot();
+  const main=w.document.querySelector("main");
+  main.innerHTML=[
+    '<user-query>First user question</user-query>',
+    '<model-response>First answer</model-response>',
+    '<div data-message-type="user">Second user question</div>',
+    '<div data-message-type="assistant">Second answer</div>'
+  ].join("");
+  const result=T.countUserTurns(main);
+  assert.equal(result.count,2);
+  assert.equal(result.source,"google-user-query");
+});
 test("You said markers without an AI Mode conversation header remain unknown",async()=>{
   const {w,T}=await boot();
   const main=w.document.querySelector("main");
@@ -147,7 +160,7 @@ test("overlay hides native history only after full stable-ID scan",async()=>{
   const {w,T}=await boot({titles:["One","Two"]});
   T.scanForChats();
   assert.equal(T.getNativeHidden(),null);
-  await sleep(6200);
+  await sleep(2800);
   T.scanForChats();
   assert.ok(T.getNativeHidden());
   assert.equal(w.document.getElementById("scroller").style.getPropertyValue("visibility"),"hidden");
@@ -192,7 +205,7 @@ test("lazy loading accumulates identities across virtualized history pages",asyn
     });
   },configurable:true});
   T.scanForChats();
-  await sleep(7500);
+  await sleep(4200);
   const scan=T.scanHistory();
   assert.equal(scan.complete,true);
   assert.equal(scan.rows.length,12);
@@ -307,6 +320,30 @@ test("q-only DOM snapshot exposes safe row metadata but no query text or values"
   assert.ok(!snapshot.includes(secret));
 });
 
+test("current session ID ignores thread IDs in history navigation and reads the conversation root",async()=>{
+  const {w,T}=await boot({titles:["Sidebar first","Sidebar second"],url:"https://www.google.com/search?udm=50&q=active"});
+  const main=w.document.querySelector("main");
+  main.innerHTML='<section><div data-thread-id="conversation-991"></div></section>';
+  assert.equal(T.currentThreadId(),"conversation-991");
+  assert.equal(T.currentThreadDetails().source,"content-dom-data-thread-id");
+});
+test("mtid URL identity takes precedence over unrelated DOM IDs",async()=>{
+  const {w,T}=await boot({url:"https://www.google.com/search?udm=50&mtid=current-33"});
+  w.document.querySelector("main").innerHTML='<div data-thread-id="some-other-id"></div>';
+  assert.equal(T.currentThreadId(),"current-33");
+  assert.equal(T.currentThreadDetails().source,"url-mtid");
+});
+test("current chat is not guessed from the first sidebar row",async()=>{
+  const {T}=await boot({titles:["First","Second"]});
+  assert.equal(T.resolveCurrentKey(),null);
+});
+test("clicking a native history row makes that exact chat current",async()=>{
+  const {w,T}=await boot({titles:["First","Second"]});
+  const second=w.document.querySelector('[data-thread-id="thread-1"]');
+  second.dispatchEvent(new w.MouseEvent("click",{bubbles:true,cancelable:true}));
+  assert.equal(T.resolveCurrentKey(),"id:thread-1");
+});
+
 test("current session resolves identity from the live Google data-thread-id marker",async()=>{
   const {w,T}=await boot();
   const main=w.document.querySelector("main");
@@ -320,6 +357,50 @@ test("current session resolves identity from the live Google data-thread-id mark
   T.captureCurrentPage();
   assert.ok(T.state.chats["id:thread-77"]);
   assert.equal(T.state.chats["id:thread-77"].userMessageCount,2);
+});
+
+test("temporary AI Mode threads are not captured into the local archive",async()=>{
+  const {w,T}=await boot({titles:["History chat"]});
+  const main=w.document.querySelector("main");
+  main.innerHTML='<div data-message-author-role="user">Temporary prompt</div><div data-message-author-role="assistant">Temporary answer</div>';
+  const marker=w.document.createElement("div");
+  marker.setAttribute("data-temporary-thread","true");
+  w.document.body.appendChild(marker);
+  assert.equal(T.isTemporaryThread(),true);
+  T.captureCurrentPage();
+  assert.equal(T.state.chats["id:thread-0"].text,"");
+});
+test("diagnostics are restored after upgrading from an old saved hide setting",async()=>{
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.1"}};
+  const {w,T}=await boot({titles:["One"],stored});
+  assert.equal(T.uiPrefs.diagHidden,false);
+  assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
+});
+test("diagnostics can be shown again from the organizer header",async()=>{
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.2"}};
+  const {w,T}=await boot({titles:["One"],stored});
+  assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
+  T.toggleDiagnostics();
+  assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
+});
+test("pinned launcher remains available during history preparation and reports why it is blocked",async()=>{
+  const {T}=await boot({kind:"q",titles:["Unclassified search"]});
+  const button=T.getLauncher();
+  assert.ok(button);
+  assert.notEqual(button.style.display,"none");
+  assert.equal(button.getAttribute("aria-disabled"),"true");
+  button.click();
+  assert.ok(T.getPageToast());
+  assert.match(T.getPageToast().textContent,/безопасно|загружается/i);
+});
+test("export of an unindexed chat uses a nonmodal notice instead of a blocking alert",async()=>{
+  const {w,T}=await boot({titles:["Unindexed chat"]});
+  let alerts=0;
+  w.alert=()=>{alerts+=1;};
+  T.exportChat("id:thread-0");
+  assert.equal(alerts,0);
+  assert.ok(T.getPageToast());
+  assert.match(T.getPageToast().textContent,/индексирован|извлечь/i);
 });
 
 test("opening a stable AI Mode session stores its user-turn count",async()=>{
