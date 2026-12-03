@@ -745,7 +745,7 @@
     const headerActions = createElement("div", "header-actions");
     headerActions.append(
       createButton("+ Папка", "Создать папку верхнего уровня", () => addFolder(), "primary"),
-      createButton("Диагностика", "Показать или скрыть диагностику Google AI Mode", () => toggleDiagnostics(), "header-action"),
+      createButton("i", "Диагностика: показать или скрыть панель и снимок DOM", () => toggleDiagnostics(), "header-action"),
       createButton("⌃", "Свернуть органайзер и показать родной список Google", () => setOpen(false))
     );
     header.append(brand, headerActions);
@@ -1247,10 +1247,12 @@
   }
 
   function finishPriming(scroller,progress,stable) {
-    const restoreScroll = () => {
+    const originalBehavior=progress.initialScrollBehavior||"";
+    const restoreScroll=()=>{
       if (!scroller.isConnected) return;
-      const maxTop = Math.max(0,(Number(scroller.scrollHeight)||0)-(Number(scroller.clientHeight)||1));
-      scroller.scrollTop = Math.min(progress.initialScrollTop,maxTop);
+      const maxTop=Math.max(0,(Number(scroller.scrollHeight)||0)-(Number(scroller.clientHeight)||1));
+      scroller.style.scrollBehavior="auto";
+      scroller.scrollTop=Math.min(progress.initialScrollTop,maxTop);
     };
     restoreScroll();
     if (stable) completedSnapshots.set(scroller,{
@@ -1259,10 +1261,13 @@
       excludedSearchCount:progress.excludedSearchCount||0
     });
     else primedScrollers.delete(scroller);
-    activePriming = null;
-    primingProgress = null;
+    activePriming=null;
+    primingProgress=null;
     syncLauncher(lastScan);
-    window.setTimeout(restoreScroll,0);
+    window.setTimeout(()=>{
+      restoreScroll();
+      scroller.style.scrollBehavior=originalBehavior;
+    },0);
     scheduleScan();
   }
 
@@ -1335,7 +1340,7 @@
     scan.rows.forEach(row => rows.set(row.key,row));
     primingProgress = { steps:0, rows, expectedCount:getExpectedHistoryRowCount(scroller) };
     const progress = {
-      initialScrollTop:scroller.scrollTop, rows, hasUnclassified:scan.unclassifiedCount>0,
+      initialScrollTop:scroller.scrollTop, initialScrollBehavior:scroller.style.scrollBehavior, rows, hasUnclassified:scan.unclassifiedCount>0,
       excludedSearchCount:scan.excludedSearchCount||0,
       previousScrollHeight:Number(scroller.scrollHeight)||0,
       stableSteps:0, steps:0, expectedCount:getExpectedHistoryRowCount(scroller)
@@ -1713,8 +1718,8 @@
       countUserTurns: countUserTurns, toStableThreadKey: toStableThreadKey,
       isStableChatKey: isStableChatKey, currentMessageStats: currentMessageStats,
       getAllChatUrls: getAllChatUrls, assignChat: assignChat, captureCurrentPage: captureCurrentPage, applyScan: applyScan, render: render,
-      currentThreadId: currentThreadId, resolveCurrentKey: resolveCurrentKey, isTemporaryThread: isTemporaryThread,
-      exportChat: exportChat, toggleDiagnostics: toggleDiagnostics, getLauncher: () => launcher, getPageToast: () => pageToast
+      currentThreadId: currentThreadId, currentThreadDetails: currentThreadDetails, resolveCurrentKey: resolveCurrentKey, isTemporaryThread: isTemporaryThread,
+      exportChat: exportChat, toggleDiagnostics: toggleDiagnostics, getLauncher: () => launcher, getPageToast: () => pageToast, getCurrentKey: () => currentKey
     });
   } else {
     init();
