@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#2a1a10">
 <meta name="description" content="ТАРАКАНЬИ БЕГА / ROACH RUSH — аркада-перевёртыш «прихлопни крота»: ты не молоток, ты таракан. Ешь, уворачивайся, собирай мутации, переживи Бабушку.">
 <title>ТАРАКАНЬИ БЕГА — Roach Rush</title>
-<meta name="roachrush-build" content="261203-2340">
+<meta name="roachrush-build" content="261203-2345">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c8842c'/%3E%3Cellipse cx='16' cy='19' rx='8' ry='9' fill='%238a5a2b'/%3E%3Cellipse cx='16' cy='19' rx='3' ry='7' fill='%236b4423'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%235c3a1c'/%3E%3Cpath d='M13 7 L7 2 M19 7 L25 2' stroke='%235c3a1c' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -421,7 +421,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
       <div class="setRow"><span data-i18n="flash">Вспышки ударов</span><div class="switch on" id="swFlash"><i></i></div></div>
       <div class="setRow"><span data-i18n="hitstop">Стоп-кадр при ударе</span><div class="switch on" id="swStop"><i></i></div></div>
       <div class="setRow"><span data-i18n="telegraphs">Подсказки опасностей</span><div class="switch on" id="swTel"><i></i></div></div>
-      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261203-2340</div>
+      <div class="tiny" style="text-align:center;opacity:.55;margin:10px 0 0">🪳 Roach Rush · сборка 261203-2345</div>
       <div class="rowBtns"><button class="btn ghost" id="btnSetBack" data-i18n="back">← НАЗАД</button></div>
     </div>
   </div>
@@ -468,7 +468,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
   <div id="toast"></div>
 </div>
 <script>
-const BUILD_ID="261203-2340";
+const BUILD_ID="261203-2345";
 /* =====================================================================
    ТАРАКАНЬИ БЕГА / ROACH RUSH  —  reverse whack-a-mole roguelite arcade
    Один файл, ноль зависимостей: Canvas2D + WebAudio, всё рисуется кодом.
@@ -804,7 +804,7 @@ function drawCoverOccupied(g){
   g.restore();
 }
 
-let texTable=null, texCloth=null;
+let texTable=null;
 function buildTextures(){
   const c=document.createElement('canvas'); c.width=TABLE.W; c.height=TABLE.H;
   const g=c.getContext('2d');
@@ -831,16 +831,16 @@ function buildTextures(){
     g.bezierCurveTo(x+len*.3,y+(rng()-.5)*9,x+len*.7,y+(rng()-.5)*9,x+len,y+(rng()-.5)*5);
     g.stroke();
   }
-  for(let i=0;i<14;i++){                       // сучки
-    const x=rng()*TABLE.W,y=rng()*TABLE.H,r=5+rng()*11;
+  for(let i=0;i<5;i++){                        // редкие, почти незаметные сучки
+    const x=rng()*TABLE.W,y=rng()*TABLE.H,r=5+rng()*8;
     const rg=g.createRadialGradient(x,y,1,x,y,r);
-    rg.addColorStop(0,'rgba(96,55,22,.5)'); rg.addColorStop(.6,'rgba(120,72,32,.2)'); rg.addColorStop(1,'rgba(120,72,32,0)');
+    rg.addColorStop(0,'rgba(96,55,22,.20)'); rg.addColorStop(.6,'rgba(120,72,32,.08)'); rg.addColorStop(1,'rgba(120,72,32,0)');
     g.fillStyle=rg; g.beginPath(); g.ellipse(x,y,r,r*.66,rng()*3,0,TAU); g.fill();
   }
-  for(let i=0;i<44;i++){                       // пятна жизни стола
-    const x=rng()*TABLE.W,y=rng()*TABLE.H,r=10+rng()*48;
+  for(let i=0;i<18;i++){                       // очень мягкие пятна древесины
+    const x=rng()*TABLE.W,y=rng()*TABLE.H,r=10+rng()*36;
     const rg=g.createRadialGradient(x,y,1,x,y,r);
-    rg.addColorStop(0,'rgba(90,50,20,.07)'); rg.addColorStop(1,'rgba(90,50,20,0)');
+    rg.addColorStop(0,'rgba(90,50,20,.035)'); rg.addColorStop(1,'rgba(90,50,20,0)');
     g.fillStyle=rg; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill();
   }
   const lamp=g.createRadialGradient(TABLE.W*.42,TABLE.H*.3,60,TABLE.W*.42,TABLE.H*.3,TABLE.W*.85);
@@ -849,20 +849,7 @@ function buildTextures(){
   g.fillStyle=lamp; g.fillRect(0,0,TABLE.W,TABLE.H);
   texTable=c;
 
-  const c2=document.createElement('canvas'); c2.width=520; c2.height=380; const g2=c2.getContext('2d');
-  const sq=52;
-  for(let y=0;y<Math.ceil(c2.height/sq);y++) for(let x=0;x<Math.ceil(c2.width/sq);x++){
-    g2.fillStyle=((x+y)%2)?'#e9d7b8':'#8e3b34'; g2.fillRect(x*sq,y*sq,sq,sq);
-  }
-  g2.fillStyle='rgba(255,255,255,.07)';
-  for(let y=0;y<Math.ceil(c2.height/sq);y+=2) g2.fillRect(0,y*sq,c2.width,sq);
-  for(let i=0;i<26;i++){
-    const x=rng()*c2.width;
-    g2.strokeStyle='rgba(60,26,20,.14)'; g2.lineWidth=6+rng()*14;
-    g2.beginPath(); g2.moveTo(x,0);
-    g2.bezierCurveTo(x+30,c2.height*.3,x-30,c2.height*.7,x+10,c2.height); g2.stroke();
-  }
-  texCloth=c2;
+
 }
 /* --- хелперы рисования --- */
 function outline(g,w){ g.lineWidth=w||4; g.strokeStyle=C.ink; g.lineJoin='round'; g.lineCap='round'; }
@@ -2465,22 +2452,7 @@ function drawTable(g){
   rr(g,0,0,TABLE.W,TABLE.H,16); g.clip();
   if(texTable) g.drawImage(texTable,0,0);
   drawCoverBase(g);
-  // скатерть в углу
-  if(texCloth){
-    g.save(); g.translate(120,TABLE.H-40); g.rotate(-.10);
-    g.globalAlpha=.92; g.drawImage(texCloth,-190,-150);
-    g.globalAlpha=1;
-    g.strokeStyle='rgba(60,26,20,.45)'; g.lineWidth=5;
-    g.beginPath(); g.moveTo(-190,-150); g.lineTo(330,-190); g.stroke();
-    g.restore();
-  }
-  // декор: следы от кружек и крошки (низкий контраст — не путать с угрозами)
-  g.globalAlpha=.5;
-  [[1230,220,54],[1305,262,38],[240,300,44],[980,760,60]].forEach(c=>{
-    g.strokeStyle='rgba(120,72,32,.30)'; g.lineWidth=7;
-    g.beginPath(); g.arc(c[0],c[1],c[2],0,TAU); g.stroke();
-  });
-  g.globalAlpha=1;
+  // Кухонный декор, который выглядел как препятствия, убран из игрового поля.
   g.restore();
   g.restore();
   // рамка-плинтус (граница игровой зоны)
