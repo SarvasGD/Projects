@@ -163,7 +163,7 @@ E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
 Chrome Storage API: `storage.local` имеет стандартную квоту 10 MB, которую расширение может увеличить разрешением `unlimitedStorage`: https://developer.chrome.com/docs/extensions/reference/api/storage.
 
 
-Проверки v0.5.1:
+Историческая проверка начального кода v0.5.0 (55/55; до v0.5.1 hardening):
 - Push CI: https://github.com/SarvasGD/Projects/actions/runs/47164335924
 - PR CI: https://github.com/SarvasGD/Projects/actions/runs/47164350100
 - Initial importer code head v0.5.0: f586efd008949bef830639729fe0a4e96c185fd4.

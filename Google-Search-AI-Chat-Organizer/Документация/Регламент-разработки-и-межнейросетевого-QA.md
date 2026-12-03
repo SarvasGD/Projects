@@ -149,7 +149,7 @@ P0/P1 должны быть исправлены до закрытия вехи.
 - Успешный API-вызов сам по себе не доказывает, что ревьюер назначен. Проверить, что Copilot появился в Reviewers/ожидаемых reviewer и что реально появился review submission.
 - Если Copilot недоступен, использовать другой отдельный ИИ (например Qwen/Claude) через подготовленный QA-пакет. Не заменять независимый review собственным повторным анализом.
 
-В PR #19 была предпринята попытка запросить reviewer copilot через GitHub API, но GitHub не зарегистрировал его в requested reviewers; review submission отсутствует. Поэтому v0.4.4 имеет статус «CI green; independent AI review pending» и не считается прошедшей независимый QA.
+В PR #19 была предпринята попытка запросить reviewer copilot через GitHub API, но GitHub не зарегистрировал его в requested reviewers; review submission отсутствует. PR #19 сейчас содержит v0.5.1 importer hardening: CI green, independent AI review pending. Не считать веху прошедшей независимый QA до реального review submission.
 
 
 
