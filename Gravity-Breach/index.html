@@ -348,7 +348,7 @@ this.y=clamp(this.y,70+this.h/2,FLOOR-this.h/2);
   if(w.cutter>0){
    this.cooldowns.cutter-=dt*this.fireRate;
    if(this.cooldowns.cutter<=0&&target){
-    const level=w.cutter,damage=22*this.damageMod*(1+(level-1)*.28),pierce=level>=4?2:level>=2?1:0,base=this.aimAngleTo(target,1200);
+    const level=w.cutter,damage=46*this.damageMod*(1+(level-1)*.28),pierce=level>=4?2:level>=2?1:0,base=this.aimAngleTo(target,1200);
     const fire=(angle,mult=1)=>g.projectiles.push(new Projectile(this.x+Math.cos(angle)*16,this.y+Math.sin(angle)*16,Math.cos(angle)*1200,Math.sin(angle)*1200,damage*mult,'bolt',{pierce}));
     if(level>=5){fire(base-.13,.84);fire(base);fire(base+.13,.84);if(level>=3)fire(base+Math.PI,.78)}else{fire(base);if(level>=3)fire(base+Math.PI,.82)}
     this.cooldowns.cutter=Math.max(.24,.5-(level-1)*.055);audio.play('shot')
@@ -439,7 +439,8 @@ class Game{
   if(this.spawnClock<=0&&this.enemies.length<100){
    const t=this.time,r=Math.random();
    const pack=t<25?(r<.55?1:2):t<60?(r<.7?2:3):t<120?(r<.25?2:r<.75?3:4):(r<.2?3:r<.7?4:5);
-   for(let i=0;i<pack&&this.enemies.length<100;i++)this.spawnEnemy();
+   const spawnSide=Math.random()<.5?-1:1;
+   for(let i=0;i<pack&&this.enemies.length<100;i++)this.spawnEnemy(spawnSide,rand(-105,105));
    const interval=t<25?.45:t<60?.42:t<120?.4:.38;
    this.spawnClock=interval+rand(-.04,.06);
   }
@@ -469,8 +470,8 @@ class Game{
   if(this.time-this.lastSecond>=.12){this.lastSecond=this.time;this.updateHUD()}
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show')}
  }
- spawnEnemy(){
-  const side=Math.random()<.5?-1:1,x=this.player.x+side*rand(VIEW_W*.39,VIEW_W*.51);let type='crawler';
+ spawnEnemy(sideOverride=null,offset=0){
+  const side=sideOverride===null?(Math.random()<.5?-1:1):sideOverride,x=this.player.x+side*rand(VIEW_W*.39,VIEW_W*.51)+offset;let type='crawler';
   const roll=Math.random();
   if(this.time>10&&roll>.77)type='flyer';
   else if(this.time>25&&roll>.58)type='climber';
