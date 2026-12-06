@@ -468,7 +468,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
   <div id="toast"></div>
 </div>
 <script>
-const BUILD_ID="261206-1745";
+const BUILD_ID="261206-1800";
 /* =====================================================================
    ТАРАКАНЬИ БЕГА / ROACH RUSH  —  reverse whack-a-mole roguelite arcade
    Один файл, ноль зависимостей: Canvas2D + WebAudio, всё рисуется кодом.
@@ -1722,6 +1722,21 @@ function updateHazards(dt){
           break;
         }
       }
+      // A cat can be caught if its pounce/route actually enters the armed trap.
+      if(h.phase==='armed'){
+        for(const pr of G.preds){
+          if(pr.type!=='cat'||pr.state==='retreat') continue;
+          if(dist(pr.x,pr.y,h.x,h.y)<h.r*.8+24){
+            h.phase='gone';
+            sendPredatorOffTable(pr,h.x,h.y);
+            pr.stun=.28;
+            pop(LANG==='ru'?'КОТ ПОПАЛ В МЫШЕЛОВКУ!':'CAT CAUGHT IN TRAP!',h.x,h.y-34,'#ffd769',22,1);
+            burst(h.x,h.y,14,['#ffd769','#e8d3a8','#fff'],{sp:240,r:4,g:120,dur:.55});
+            addShake(4);
+            break;
+          }
+        }
+      }
       if(h.phase==='gone'){ G.hazards.splice(i,1); continue; }
       continue;
     }
@@ -2112,8 +2127,8 @@ function liveTarget(pr){
   return (best&&bd<620*620)?best:null;
 }
 function moveToward(o,tx,ty,sp,dt){
-  const d=dist(o.x,o.y,tx,ty); if(d<1) return;
-  let vx=(tx-o.x)/d,vy=(ty-o.y)/d;
+  const d=dist(o.x,o.y,tx,ty);
+  let vx=d>1?(tx-o.x)/d:0,vy=d>1?(ty-o.y)/d:0;
   // Cats and geckos steer around persistent hazards instead of walking through them.
   if((o.type==='cat'||o.type==='gecko')&&o.state!=='retreat'){
     let ax=0,ay=0;
@@ -2137,8 +2152,10 @@ function moveToward(o,tx,ty,sp,dt){
       }
     }
     vx+=ax; vy+=ay;
-    const vl=Math.hypot(vx,vy)||1; vx/=vl; vy/=vl;
-  }
+    const vl=Math.hypot(vx,vy);
+    if(vl<.01) return;
+    vx/=vl; vy/=vl;
+  } else if(d<1) return;
   const onOil=o.state!=='retreat'&&G.zones.some(z=>z.type==='oil'&&dist2(o.x,o.y,z.x,z.y)<(z.r+16)*(z.r+16));
   const moveSpeed=sp*(onOil ? 0.58 : 1);
   o.x+=vx*moveSpeed*dt; o.y+=vy*moveSpeed*dt;
