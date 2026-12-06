@@ -468,7 +468,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
   <div id="toast"></div>
 </div>
 <script>
-const BUILD_ID="261203-2345";
+const BUILD_ID="261206-1700";
 /* =====================================================================
    ТАРАКАНЬИ БЕГА / ROACH RUSH  —  reverse whack-a-mole roguelite arcade
    Один файл, ноль зависимостей: Canvas2D + WebAudio, всё рисуется кодом.
@@ -514,9 +514,9 @@ const I18N = {
 ru:{
   title:"ТАРАКАНЬИ БЕГА", tagline:"аркада на кухонном столе",
   subtitle:"Ты — не молоток. Ты — тот, по кому бьют.",
-  c1h:"Жри и выживай", c1p:"Собирай крошки и наращивай комбо. Сытость замедляет, но отрыжка превращает её в очки.",
+  c1h:"Жри и выживай", c1p:"Собирай еду и наращивай комбо. Сытость замедляет, а отрыжка отпугивает хищников рядом.",
   c2h:"Читай тени", c2p:"Мухобойка, тапок, газета, мышеловка, кот и кипяток всегда показывают, куда ударят. Успей уйти из тени.",
-  c3h:"Собирай билд", c3p:"Зарабатывай очки едой и ловкими уклонениями, чтобы открывать мутации. 32 карточки, 6 тараканов и Бабушка с тапком.",
+  c3h:"Собирай билд", c3p:"Зарабатывай очки едой и ловкими уклонениями, чтобы открывать мутации. 34 карточки, 6 тараканов и Бабушка с тапком.",
   play:"▶ ИГРАТЬ", versus:"👥 НА ДВОИХ", daily:"📅 ВЫЗОВ ДНЯ", nest:"🪳 ГНЕЗДО",
   controlsHint:"Мышь: удерживай ЛКМ и веди курсор · WASD / стрелки: бег · SPACE: рывок · SHIFT: притвориться мёртвым · E: отрыжка · P: пауза",
   hunger:"Сытость", stamina:"Дыхалка", coins:"Крошки", wave:"ВОЛНА",
@@ -532,7 +532,7 @@ ru:{
   best:"РЕКОРД", score:"ОЧКИ", newRecord:"НОВЫЙ РЕКОРД!",
   stFood:"Съедено", stCombo:"Лучшее комбо", stTime:"Прожито", stWaves:"Волн пройдено", stBoss:"Босс", stDashes:"Рывков",
   earned:"заработано крошек", unlock:"НОВЫЙ ТАРАКАН!", bought:"Куплено!", needMore:"Не хватает крошек",
-  dash:"РЫВОК", playdead:"ПРИТВО-<br>РИТЬСЯ", burp:"ОТРЫВ",
+  dash:"РЫВОК", playdead:"ПРИТВО-<br>РИТЬСЯ", burp:"ОТРЫЖКА",
   bossName:"БАБУШКА", bossRage:"БАБУШКА ЗЛИТСЯ", bossFed:"КОНТРАТАКИ", bossIntro:"БАБУШКА ПРОСНУЛАСЬ", bossIntroSub:"Увернись от ладони и ударь по ней рывком, пока она застряла",
   bossWin:"БАБУШКА ОТСТУПАЕТ!", bossWinSub:"Она больше не полезет на стол. Пока что.",
   waveUp:"ВОЛНА", danger:"ОПАСНОСТЬ РАСТЁТ",
@@ -542,11 +542,11 @@ ru:{
   dailyTitle:"ВЫЗОВ ДНЯ", dailyLead:"Один и тот же стол для всех игроков. Одна попытка в сутки.",
   dailyPar:"Цель дня", dailyDone:"Сегодня ты уже бегал. Приходи завтра!",
   yes:"ДА", no:"НЕТ", sure:"Точно сбросить весь прогресс?",
-  modeRun:"ЗАБЕГ", modeRunLead:"Классика: выживай, набирай очки и открывай мутации. На 2:00 приходит Бабушка.",
+  modeRun:"ЗАБЕГ", modeRunLead:"Набирай очки и открывай мутации. Победи Бабушку на 2:00 — и забег завершится победой.",
   modeEndless:"НОЧЬ", modeEndlessLead:"Без Бабушки. Мутации открываются за набранные очки; сложность растёт бесконечно — цель только рекорд.",
   modeZen:"СПОКОЙНЫЙ СТОЛ", modeZenLead:"Без опасностей. Просто еда, комбо и музыка — чтобы потренироваться и расслабиться.",
   tip1:"СОВЕТ: рывок даёт неуязвимость — проходи сквозь удар в последний момент.",
-  tip2:"СОВЕТ: сытость замедляет. Наелся до отказа — сделай отрыжку и получи бонус.",
+  tip2:"СОВЕТ: отрыжка тратит сытость и отпугивает хищников вокруг. Оставь её на опасный момент.",
   tip3:"СОВЕТ: «притвориться мёртвым» спасает от кота и геккона, но не от яда.",
   tip4:"СОВЕТ: тень всегда чуть больше самого удара. Стой на краю тени — и ты жив.",
   tip5:"СОВЕТ: комбо сгорает за 4 секунды. Держи цепочку — множитель растёт до x10.",
@@ -555,9 +555,9 @@ ru:{
 en:{
   title:"ROACH RUSH", tagline:"a kitchen-table arcade",
   subtitle:"You are not the hammer. You are what it hits.",
-  c1h:"Eat & survive", c1p:"Gather crumbs and build combos. Fullness slows you down, but a burp converts it into points.",
+  c1h:"Eat & survive", c1p:"Gather food and build combos. Fullness slows you down, while a burp repels nearby hunters.",
   c2h:"Read the shadows", c2p:"The swatter, slipper, newspaper, mousetrap, cat and kettle always telegraph. Get out of the shadow in time.",
-  c3h:"Build a mutation", c3p:"Earn points from food and close calls to unlock mutations. 32 cards, 6 roaches and Grandma with a slipper.",
+  c3h:"Build a mutation", c3p:"Earn points from food and close calls to unlock mutations. 34 cards, 6 roaches and Grandma with a slipper.",
   play:"▶ PLAY", versus:"👥 2 PLAYERS", daily:"📅 DAILY", nest:"🪳 THE NEST",
   controlsHint:"Mouse: hold left button and move the cursor · WASD / arrows: move · SPACE: dash · SHIFT: play dead · E: burp · P: pause",
   hunger:"Fullness", stamina:"Stamina", coins:"Crumbs", wave:"WAVE",
@@ -583,11 +583,11 @@ en:{
   dailyTitle:"DAILY CHALLENGE", dailyLead:"The same table for every player. One attempt per day.",
   dailyPar:"Today's target", dailyDone:"You already ran today. Come back tomorrow!",
   yes:"YES", no:"NO", sure:"Really wipe all progress?",
-  modeRun:"THE RUN", modeRunLead:"Classic: survive, score points and unlock mutations. Grandma shows up at 2:00.",
+  modeRun:"THE RUN", modeRunLead:"Score points and unlock mutations. Defeat Grandma at 2:00 to finish the run with a victory.",
   modeEndless:"THE NIGHT", modeEndlessLead:"No Grandma. Mutations unlock through score milestones; difficulty keeps rising — chase a high score.",
   modeZen:"QUIET TABLE", modeZenLead:"No hazards. Just food, combos and music — practice and chill.",
   tip1:"TIP: dashing grants invulnerability — slip through a hit at the last moment.",
-  tip2:"TIP: fullness slows you down. When stuffed, burp for a bonus.",
+  tip2:"TIP: a burp consumes fullness and repels nearby predators. Save it for danger.",
   tip3:"TIP: playing dead fools the cat and the gecko, but not the poison.",
   tip4:"TIP: the shadow is always a bit bigger than the hit. Live on its edge.",
   tip5:"TIP: combo burns out in 4 seconds. Keep the chain — multiplier goes to x10.",
@@ -773,6 +773,12 @@ const PLAY={x:MARGIN,y:MARGIN,w:TABLE.W-MARGIN*2,h:TABLE.H-MARGIN*2};
 const COVER={x:TABLE.W*.28,y:TABLE.H*.38,r:70,safeR:43};
 function isUnderCover(p){
   return !!p&&dist2(p.x,p.y,COVER.x,COVER.y)<=COVER.safeR*COVER.safeR;
+}
+function isConcealed(p){ return !!p&&(p.hiding||isUnderCover(p)); }
+function isCoverPoint(x,y,pad){ const r=COVER.safeR+(pad||0); return dist2(x,y,COVER.x,COVER.y)<r*r; }
+function randomUncoveredPoint(margin){
+  for(let i=0;i<24;i++){ const pt=randPoint(margin||60,0); if(!isCoverPoint(pt.x,pt.y,12)) return pt; }
+  return {x:PLAY.x+PLAY.w*.72,y:PLAY.y+PLAY.h*.72};
 }
 function isOverheadStrike(h){
   return !!h&&['swatter','slipper','press','plate','pot','hand'].includes(h.type);
@@ -1186,7 +1192,7 @@ const UPGRADES=[
  {id:'twin',ico:'🌀',rar:'r',max:2,name:{ru:'Двойной рывок',en:'Twin dash'},
   desc:{ru:'−30% расхода дыхалки на рывок',en:'−30% dash stamina cost'},ap:p=>p.up.dashCost*=.7},
  {id:'reflex',ico:'⚡',rar:'r',max:2,name:{ru:'Рефлекс',en:'Reflexes'},
-  desc:{ru:'+40% неуязвимости во время рывка',en:'+40% dash invulnerability'},ap:p=>p.up.iFrame+=.4},
+  desc:{ru:'+0,10 с защиты после завершения рывка за уровень',en:'+0.10s protection after the dash ends per level'},ap:p=>p.up.iFrame+=.10},
  {id:'zombie',ico:'💀',rar:'c',max:2,name:{ru:'Актёр',en:'Method actor'},
   desc:{ru:'+50% времени «притвориться мёртвым», дыхалка в нём качается вдвое быстрее',en:'+50% play-dead time, stamina refills twice as fast in it'},
   ap:p=>{p.up.hideT+=.5;p.up.hideRegen+=1;}},
@@ -1205,20 +1211,24 @@ const UPGRADES=[
  {id:'sticky',ico:'⏳',rar:'c',max:2,name:{ru:'Липкое комбо',en:'Sticky combo'},
   desc:{ru:'Комбо тает на 30% медленнее',en:'Combo decays 30% slower'},ap:p=>p.up.comboSlow*=.7},
  {id:'burp',ico:'🫧',rar:'e',max:1,name:{ru:'Раскат',en:'Shockwave'},
-  desc:{ru:'Отрыжка оглушает хищников и сдувает слабые удары рядом',en:'Burp stuns predators and blows away nearby weak hits'},
+  desc:{ru:'Отрыжка действует дальше, дольше оглушает хищников и сбивает ритм близких атак',en:'Burp reaches farther, stuns predators longer and disrupts nearby attacks'},
   ap:p=>p.up.burpStun=1},
  {id:'burpfuel',ico:'🍾',rar:'c',max:1,name:{ru:'Газировка',en:'Fizzy fuel'},
-  desc:{ru:'Отрыжка возвращает 45% дыхалки',en:'Burp returns 45% stamina'},ap:p=>p.up.burpFuel=.45},
+  desc:{ru:'Отрыжка дополнительно восстанавливает 20% дыхалки',en:'Burp restores an additional 20% stamina'},ap:p=>p.up.burpFuel=.20},
  {id:'gold',ico:'⭐',rar:'e',max:2,name:{ru:'Золотой зуб',en:'Gold tooth'},
   desc:{ru:'Золотая еда и пикапы появляются чаще',en:'Golden food and pickups appear more often'},ap:p=>p.up.gold+=1},
  {id:'heal',ico:'🍎',rar:'r',max:1,name:{ru:'Витамин',en:'Vitamin'},
   desc:{ru:'Каждая 12-я съеденная порция лечит 1 сердце',en:'Every 12th bite heals 1 heart'},ap:p=>p.up.foodHeal=12},
  {id:'thief',ico:'🧀',rar:'e',max:1,name:{ru:'Вор',en:'Cheese thief'},
   desc:{ru:'Можно безнаказанно утаскивать сыр из мышеловок (+40 очков)',en:'Safely steal cheese from mousetraps (+40 pts)'},ap:p=>p.up.thief=1},
- {id:'toxic',ico:'🧪',rar:'r',max:1,name:{ru:'Невосприимчивость',en:'Immunity'},
-  desc:{ru:'Яд, пар и осколки не наносят урон',en:'Poison, steam and shards deal no damage'},ap:p=>p.up.zoneImmune=1},
+ {id:'poisonward',ico:'☠️',rar:'r',max:1,name:{ru:'Защита от яда',en:'Poison resistance'},
+  desc:{ru:'Яд больше не наносит урон',en:'Poison no longer damages you'},ap:p=>p.up.immunePoison=1},
+ {id:'steamward',ico:'♨️',rar:'r',max:1,name:{ru:'Защита от пара',en:'Steam resistance'},
+  desc:{ru:'Пар больше не наносит урон',en:'Steam no longer damages you'},ap:p=>p.up.immuneSteam=1},
+ {id:'shardward',ico:'✦',rar:'r',max:1,name:{ru:'Защита от осколков',en:'Shard guard'},
+  desc:{ru:'Осколки больше не наносят урон',en:'Shards no longer damage you'},ap:p=>p.up.immuneShards=1},
  {id:'slip',ico:'🛢️',rar:'r',max:1,name:{ru:'Скользкий',en:'Slippery'},
-  desc:{ru:'Рывок оставляет масляный след, который путает хищников',en:'Dash leaves an oil slick that confuses predators'},ap:p=>p.up.trail=1},
+  desc:{ru:'Рывок оставляет масляный след, замедляющий хищников',en:'Dash leaves an oil trail that slows predators'},ap:p=>p.up.trail=1},
  {id:'bomb',ico:'💥',rar:'e',max:1,name:{ru:'Последний аргумент',en:'Last argument'},
   desc:{ru:'Смерть взрывается: стирает зоны и оглушает всё живое',en:'Death explodes: wipes zones and stuns everything'},ap:p=>p.up.deathBoom=1},
  {id:'shieldwave',ico:'🫂',rar:'r',max:1,name:{ru:'Пузырь',en:'Bubble'},
@@ -1232,7 +1242,7 @@ const UPGRADES=[
  {id:'gluttony',ico:'😋',rar:'c',max:4,name:{ru:'Жадина',en:'Greedy'},
   desc:{ru:'+15% очков за еду',en:'+15% food score'},ap:p=>p.up.pts+=.15},
  {id:'speedeat',ico:'🍽️',rar:'c',max:3,name:{ru:'Быстрый перекус',en:'Quick bite'},
-  desc:{ru:'Сытость растёт на 20% медленнее',en:'Fullness grows 20% slower'},ap:p=>p.up.eatMul*=.8},
+  desc:{ru:'Еда медленнее наполняет сытость: дольше остаёшься быстрым, но отрыжка заряжается медленнее',en:'Food fills you more slowly: stay nimble longer, but charge your burp more slowly'},ap:p=>p.up.eatMul*=.8},
  {id:'luckyfind',ico:'🍀',rar:'r',max:2,name:{ru:'Везунчик',en:'Lucky find'},
   desc:{ru:'+70% шанс появления пикапов',en:'+70% pickup chance'},ap:p=>p.up.pickupLuck+=.7},
  {id:'crunch',ico:'🔊',rar:'c',max:1,name:{ru:'Хрусть!',en:'Crunch!'},
@@ -1494,9 +1504,11 @@ const ZONE_DEF={
   web   :{col:'#e8eef2',col2:'rgba(232,238,242,.34)',dmg:0,tick:0,slow:.62,ico:'🕸',labelRu:'ПАУТИНА',labelEn:'WEB'},
   oil   :{col:'#4a4a55',col2:'rgba(60,60,72,.30)',dmg:0,tick:0,slow:.30,ico:'🛢',labelRu:'МАСЛО',labelEn:'OIL'}
 };
-function addZone(type,x,y,r,dur){
-  G.zones.push({type,x,y,r,dur:dur||9,t:0,tick:0,seed:R(99),ang:R(TAU)});
+function addZone(type,x,y,r,dur,ownerPid){
+  const z={type,x,y,r,dur:dur||9,t:0,tick:0,seed:R(99),ang:R(TAU),showLabel:type!=='oil',ownerPid:ownerPid||null};
+  G.zones.push(z);
   if(G.zones.length>44) G.zones.shift();
+  return z;
 }
 function updateZones(dt){
   for(let i=G.zones.length-1;i>=0;i--){
@@ -1508,7 +1520,7 @@ function updateZones(dt){
       if(z.tick<=0){
         for(const p of G.players){
           if(!p.alive||p.invT>0||p.dashT>0||p.starT>0) continue;
-          if(p.zoneImmune() && (z.type==='poison'||z.type==='steam'||z.type==='shards')) continue;
+          if(p.zoneImmune(z.type)) continue;
           if(dist(p.x,p.y,z.x,z.y) < z.r*.92 + p.hitR){
             damage(p,D.dmg,z); z.tick=D.tick*.8;
             burst(p.x,p.y,8,[D.col,'#fff'],{sp:180,r:3,g:60});
@@ -1524,6 +1536,7 @@ function zoneSlowAt(x,y,p){
   let s=0;
   for(const z of G.zones){
     const D=ZONE_DEF[z.type]; if(!D||!D.slow) continue;
+    if(p && z.type==='oil' && z.ownerPid===p.id) continue;
     if(p && p.up.stickRes>=1 && (z.type==='jam'||z.type==='puddle'||z.type==='web'||z.type==='oil')) continue;
     if(dist2(x,y,z.x,z.y) < (z.r*.95)*(z.r*.95)) s=Math.max(s,D.slow);
   }
@@ -1572,15 +1585,16 @@ function hazardShape(h){
 }
 function aimPoint(warn){
   // куда целится удар: 55% — по игроку (с упреждением), 45% — рядом с едой (давит «халяву»)
-  const ps=G.players.filter(p=>p.alive&&!p.hiding);
+  const ps=G.players.filter(p=>p.alive&&!isConcealed(p));
   if(ps.length && R()<.55){
     const p=PICK(ps);
     const lead = (warn||.85)*.55;
     return {x:clamp(p.x+p.vx*lead*R(1.3,.5),PLAY.x+30,PLAY.x+PLAY.w-30),
             y:clamp(p.y+p.vy*lead*R(1.3,.5),PLAY.y+30,PLAY.y+PLAY.h-30)};
   }
-  if(G.foods.length && R()<.6){ const f=PICK(G.foods); return {x:f.x+R(46,-46),y:f.y+R(46,-46)}; }
-  return randPoint(60,0);
+  const visibleFood=G.foods.filter(f=>!isCoverPoint(f.x,f.y,12));
+  if(visibleFood.length && R()<.6){ const f=PICK(visibleFood); return {x:f.x+R(46,-46),y:f.y+R(46,-46)}; }
+  return randomUncoveredPoint(60);
 }
 function impact(h){
   h.phase='hit'; h.hitAt=G.t;
@@ -1831,19 +1845,20 @@ class Player{
     this.fullMax=this.roach.fullMax; this.full=opt.startFull||0;
     this.maxStam=100; this.stam=100;
     this.alive=true; this.state='run'; this.hiding=false; this.hideT=0; this.hideCd=0;
-    this.dashT=0; this.dashCdT=0; this.dashAng=0; this.dashTrail=0;
+    this.dashT=0; this.dashCdT=0; this.dashAng=0; this.dashTrail=0; this.dashSerial=0; this._bossCounterDashSerial=-1;
     this.invT=0; this.shield=0; this.starT=0; this.magnetT=0; this.colaT=0; this.closeT=0; this.hitFlash=0;
     this.score=0; this.streak=0; this.combo=1; this.comboT=0; this.eaten=0; this.pickupsTaken=0;
     this.armorCharges=this.roach.armor||0; this.decoyT=8; this.decays=0;
     this.hitR=13; this.eatR=17; this.scale=1.0;
     this.input={x:0,y:0,dash:false,hide:false,burp:false};
     this.up={spd:0,dashT:0,dashCd:1,dashCost:1,iFrame:.20,hideT:0,hideRegen:0,fullMax:0,slowRes:0,
-      magnet:0,comboCap:0,comboSlow:1,burpStun:0,burpFuel:0,gold:0,foodHeal:0,thief:0,zoneImmune:0,
+      magnet:0,comboCap:0,comboSlow:1,burpStun:0,burpFuel:0,gold:0,foodHeal:0,thief:0,
+      immunePoison:0,immuneSteam:0,immuneShards:0,
       trail:0,deathBoom:0,shieldWave:0,decoy:0,noSlow:0,lastStand:0,pts:0,eatMul:1,pickupLuck:0,
       crunch:0,nightOwl:0,clutch:0,stickRes:0,armorWave:0,burpCd:1};
     this.cards=[];
     this.speedBase=this.roach.speed;
-    if(this.roach.poisonImmune){ this.up.zoneImmune=1; }
+    if(this.roach.poisonImmune){ this.up.immunePoison=1; this.up.immuneSteam=1; }
     if(this.roach.slowRes) this.up.slowRes=Math.min(1,this.roach.slowRes);
     if(this.roach.eatMul) this.up.eatMul*=this.roach.eatMul;
     if(this.roach.ptsMult) this.up.pts+=this.roach.ptsMult-1;
@@ -1868,7 +1883,13 @@ class Player{
   ptsMul(){ return (1+this.up.pts); }
   eatMul(){ return this.up.eatMul; }
   magnetRadius(){ return (this.magnetT>0?190:0)+this.up.magnet; }
-  zoneImmune(){ return this.up.zoneImmune||this.roach.poisonImmune||this.starT>0; }
+  zoneImmune(type){
+    if(this.starT>0) return true;
+    if(type==='poison') return !!this.up.immunePoison;
+    if(type==='steam') return !!this.up.immuneSteam;
+    if(type==='shards') return !!this.up.immuneShards;
+    return false;
+  }
   luckMul(){ return (this.roach.luck||1)*(1+this.up.gold*.5); }
   dashCost(){ return 30*this.up.dashCost; }
   hideMax(){ return this.roach.hideT*(1+this.up.hideT); }
@@ -1885,6 +1906,7 @@ class Player{
     this.dashT=this.dashDur*(1+this.up.dashT);
     this.dashCdT=this.dashCdBase*this.up.dashCd;
     this.invT=Math.max(this.invT,this.dashT+this.iFrames());
+    this.dashTrail=0; this.dashSerial++;
     G.stats.dashes++; SAVE.totals.dashes++;
     SFX('dash');
     burst(this.x,this.y,10,['#e8d3a8','#fff'],{sp:200,r:3,g:0,dur:.4});
@@ -1899,23 +1921,33 @@ class Player{
   }
   tryBurp(){
     if(!this.alive||this.burpT>0) return;
-    if(this.full<this.fullMax*.45){ SFX('back');
-      pop(LANG==='ru'?'МАЛО СЫТОСТИ':'NOT FULL',this.x,this.y-32,'#ff9c6b',17,.7); return; }
-    const pts=Math.round(this.full*2.2*this.comboMul());
-    addScore(this,pts,this.x,this.y-34);
-    comicPop(this.x,this.y-56,{ru:'ОТРЫВ! +'+pts,en:'BURP! +'+pts});
-    this.full=Math.max(0,this.full*.10);
-    this.stam=Math.min(this.maxStam,this.stam+this.maxStam*(.18+(this.up.burpFuel||0)));
+    const cost=this.fullMax*.28;
+    if(this.full<cost){ SFX('back');
+      pop(LANG==='ru'?'НУЖНА СЫТОСТЬ':'NEED FULLNESS',this.x,this.y-32,'#ff9c6b',17,.7); return; }
+    this.full=Math.max(0,this.full-cost);
+    this.stam=Math.min(this.maxStam,this.stam+this.maxStam*(.12+(this.up.burpFuel||0)));
     this.burpT=this.burpCd*this.up.burpCd;
     G.stats.burps++;
-    SFX('burp'); addShake(7);
-    part({x:this.x,y:this.y,r:26,col:'rgba(163,217,74,.55)',kind:'ring',dur:.7});
-    burst(this.x,this.y,18,['#a3d94a','#d6f08a','#fff'],{sp:280,r:6,g:-40,dur:.9,kind:'smoke'});
+    SFX('burp'); addShake(4);
+    const radius=this.up.burpStun?220:170;
+    dustRing(this.x,this.y,radius,this.up.burpStun?'#c8f06a':'#d6f08a');
+    burst(this.x,this.y,10,['#a3d94a','#d6f08a'],{sp:170,r:4,g:-24,dur:.55,kind:'smoke'});
+    for(const pr of G.preds){
+      const d=dist(pr.x,pr.y,this.x,this.y);
+      if(d>radius) continue;
+      const a=d>1?Math.atan2(pr.y-this.y,pr.x-this.x):(pr.ang||0);
+      pr.x=clamp(pr.x+Math.cos(a)*46,PLAY.x+18,PLAY.x+PLAY.w-18);
+      pr.y=clamp(pr.y+Math.sin(a)*46,PLAY.y+18,PLAY.y+PLAY.h-18);
+      pr.stun=Math.max(pr.stun||0,this.up.burpStun?1.5:.7);
+      if(pr.type==='cat'){ pr.state='roam'; pr.t=0; pr.target=null; }
+      else if(pr.type==='gecko'){ pr.state='hide'; pr.t=0; pr.target=null; pr.hitDone=false; }
+      else { pr.state='flee'; pr.t=0; pr.fx=null; pr.fy=null; }
+    }
     if(this.up.burpStun){
-      for(const pr of G.preds){ pr.stun=Math.max(pr.stun||0,2.6); }
-      for(const h of G.hazards){ if(h.phase==='warn'&&!h.boss&&dist(h.x,h.y,this.x,this.y)<260) h.t=Math.max(0,h.t-.55); }
-      // The shockwave can stun predators and weaken nearby telegraphs, but it does not feed or damage Grandma.
-      dustRing(this.x,this.y,240,'#c8f06a');
+      for(const h of G.hazards){
+        if(h.phase==='warn'&&!h.boss&&dist(h.x,h.y,this.x,this.y)<radius)
+          h.t=Math.max(0,h.t-.30);
+      }
     }
   }
   addCard(u){
@@ -1966,9 +1998,9 @@ class Player{
       const dsp=sp*3.1;
       this.vx=Math.cos(this.dashAng)*dsp; this.vy=Math.sin(this.dashAng)*dsp;
       this.dashTrail-=dt;
-      if(this.dashTrail<=0){ this.dashTrail=.022;
-        part({x:this.x,y:this.y,r:9,col:'rgba(255,240,210,.55)',kind:'ring',dur:.3});
-        if(this.up.trail) addZone('oil',this.x,this.y,26,2.4);
+      if(this.dashTrail<=0){ this.dashTrail=.10;
+        if(!this.up.trail) part({x:this.x,y:this.y,r:8,col:'rgba(255,240,210,.42)',kind:'ring',dur:.24});
+        if(this.up.trail) addZone('oil',this.x,this.y,36,1.8,this.id);
       }
     } else {
       const k=1-Math.exp(-dt*15);
@@ -2046,7 +2078,7 @@ function bestDecoyTarget(x,y){
 function liveTarget(pr){
   let best=null,bd=1e9;
   for(const p of G.players){
-    if(!p.alive||p.hiding||p.starT>0) continue;
+    if(!p.alive||isConcealed(p)||p.starT>0) continue;
     const d=dist2(p.x,p.y,pr.x,pr.y); if(d<bd){bd=d;best={x:p.x,y:p.y,vx:p.vx,vy:p.vy,player:p};}
   }
   const dec=bestDecoyTarget(pr.x,pr.y);
@@ -2055,7 +2087,9 @@ function liveTarget(pr){
 }
 function moveToward(o,tx,ty,sp,dt){
   const d=dist(o.x,o.y,tx,ty); if(d<1) return;
-  o.x+=(tx-o.x)/d*sp*dt; o.y+=(ty-o.y)/d*sp*dt; o.ang=angLerp(o.ang,Math.atan2(ty-o.y,tx-o.x),1-Math.exp(-dt*10));
+  const onOil=G.zones.some(z=>z.type==='oil'&&dist2(o.x,o.y,z.x,z.y)<(z.r+16)*(z.r+16));
+  const moveSpeed=sp*(onOil ? 0.58 : 1);
+  o.x+=(tx-o.x)/d*moveSpeed*dt; o.y+=(ty-o.y)/d*moveSpeed*dt; o.ang=angLerp(o.ang,Math.atan2(ty-o.y,tx-o.x),1-Math.exp(-dt*10));
 }
 function spawnPredator(type){
   const side=RI(0,3);
@@ -2074,10 +2108,7 @@ function catImpact(pr){
   let hit=false;
   for(const p of G.players){
     if(!p.alive) continue;
-    if(dist(p.x,p.y,pr.x,pr.y)<126){
-      if(p.hiding){ pop(LANG==='ru'?'?':'?',p.x,p.y-34,'#cfe8ff',26,.9); }
-      else { damage(p,1,pr); hit=true; }
-    }
+    if(dist(p.x,p.y,pr.x,pr.y)<126&&!isConcealed(p)){ damage(p,1,pr); hit=true; }
   }
   if(hit) hitStop(.07);
 }
@@ -2100,7 +2131,7 @@ function updatePredators(dt){
             pop(LANG==='ru'?'МЯУ!':'MEOW!',pr.x,pr.y-58,'#ffb3a3',26,.9); } }
       } else if(pr.state==='stalk'){
         const tg=pr.target;
-        if(!tg||(tg.player&&!tg.player.alive)||(tg.player&&tg.player.hiding)||(tg.decoy&&tg.decoy.life<=0)){
+        if(!tg||(tg.player&&!tg.player.alive)||(tg.player&&isConcealed(tg.player))||(tg.decoy&&tg.decoy.life<=0)){
           pr.state='roam'; pr.t=0; pop(LANG==='ru'?'?':'?',pr.x,pr.y-56,'#cfe8ff',26,.9); continue; }
         if(pr.t<.46){ pr.tx=tg.x+tg.vx*.26; pr.ty=tg.y+tg.vy*.26; }
         moveToward(pr,pr.tx,pr.ty,44,dt);
@@ -2125,7 +2156,7 @@ function updatePredators(dt){
         if(dist(pr.x,pr.y,pr.tx,pr.ty)<24||pr.t>3){ pr.state='hide'; pr.t=0; } }
       else if(pr.state==='tele'){
         const tg=pr.target;
-        if(!tg||(tg.player&&!tg.player.alive)||(tg.decoy&&tg.decoy.life<=0)){ pr.state='hide'; pr.t=0; continue; }
+        if(!tg||(tg.player&&!tg.player.alive)||(tg.player&&isConcealed(tg.player))||(tg.decoy&&tg.decoy.life<=0)){ pr.state='hide'; pr.t=0; continue; }
         if(pr.t<.34){ pr.tx=tg.x; pr.ty=tg.y; }
         pr.ang=angLerp(pr.ang,Math.atan2(pr.ty-pr.y,pr.tx-pr.x),1-Math.exp(-dt*14));
         if(pr.t>=.56){ pr.state='dash'; pr.t=0; pr.hitDone=false; pr.dx=Math.cos(pr.ang); pr.dy=Math.sin(pr.ang); SFX('whoosh'); }
@@ -2133,7 +2164,7 @@ function updatePredators(dt){
         pr.x+=pr.dx*D.dashSpeed*dt; pr.y+=pr.dy*D.dashSpeed*dt;
         if(R()<dt*40) part({x:pr.x,y:pr.y,r:5,col:'rgba(163,217,74,.5)',kind:'ring',dur:.3});
         if(!pr.hitDone) for(const p of G.players){
-          if(p.alive&&!p.hiding&&dist(p.x,p.y,pr.x,pr.y)<D.r+p.hitR){ damage(p,1,pr); pr.hitDone=true; } }
+          if(p.alive&&!isConcealed(p)&&dist(p.x,p.y,pr.x,pr.y)<D.r+p.hitR){ damage(p,1,pr); pr.hitDone=true; } }
         if(!inPlay(pr.x,pr.y,-40)||pr.t>.42){ pr.x=clamp(pr.x,PLAY.x-30,PLAY.x+PLAY.w+30);
           pr.y=clamp(pr.y,PLAY.y-30,PLAY.y+PLAY.h+30); pr.state='rec'; pr.t=0; }
       } else if(pr.state==='rec'){ if(pr.t>1.1){ const pt=randPoint(140,0); pr.tx=pt.x; pr.ty=pt.y; pr.state='move'; pr.t=0; } }
@@ -2206,10 +2237,9 @@ function bossQueueAttack(i){
 }
 function bossCounter(h,p){
   const b=G.boss;
-  if(!b||b.done||!h||h.countered) return;
-  // One dash can counter only one overlapping hand.
-  if(p._bossCounterReadyAt&&G.t<p._bossCounterReadyAt) return;
-  p._bossCounterReadyAt=G.t+.45;
+  if(!b||b.done||!h||!h.boss||!h.exposed||h.phase!=='hit'||h.countered) return;
+  if(p._bossCounterDashSerial===p.dashSerial) return;
+  p._bossCounterDashSerial=p.dashSerial;
   h.countered=true; h.exposed=false;
   b.counterHits=Math.min(b.counterTarget,b.counterHits+1);
   b.anger=clamp(b.counterHits/b.counterTarget,0,1);
@@ -2254,7 +2284,7 @@ function updateBoss(dt){
     b.qT+=dt;
     while(b.queue.length && b.queue[0].t<=b.qT){
       const q=b.queue.shift();
-      const targets=G.players.filter(p=>p.alive&&!p.hiding);
+      const targets=G.players.filter(p=>p.alive&&!isConcealed(p));
       const target=targets.length?PICK(targets):null;
       const pt=target
         ?{x:clamp(target.x+target.vx*.12,PLAY.x+50,PLAY.x+PLAY.w-50),
@@ -2338,7 +2368,10 @@ function updateDirector(dt){
   // --- босс ---
   if(!G.bossDone && !G.boss && (G.mode==='run'||G.mode==='daily') && G.t>=(G.bossAt||120)){ startBoss(); }
   if(G.boss && G.boss.state!=='gone'){ updateBoss(dt); }
-  if(G.boss && G.boss.state==='gone' && !G.bossDone){ G.bossDone=true; }
+  if(G.boss && G.boss.state==='gone' && !G.bossDone){
+    G.bossDone=true;
+    if(G.mode==='run'&&G.state==='play'){ showResult(T('victory'),true); return; }
+  }
   const bossActive = G.boss && !G.boss.done;
   // --- угрозы ---
   if(!bossActive){
@@ -2535,7 +2568,7 @@ function drawZones(g){
         g.stroke(); }
     }
     g.restore();
-    if(a>.25){
+    if(a>.25 && z.showLabel!==false){
       const name=LANG==='ru'?D.labelRu:D.labelEn;
       const effect=D.dmg>0
         ? (LANG==='ru'?'НАНОСИТ УРОН':'DAMAGE')
@@ -3477,7 +3510,7 @@ function showResult(title,win){
     '<div>'+T('stWaves')+'<b>'+G.wave+'</b></div>'+
     '<div>'+T('stDashes')+'<b>'+s.dashes+'</b></div>'+
     '<div>'+T('stBoss')+'<b>'+(s.boss?'✔':'—')+'</b></div>'+extra;
-  $('btnRevive').style.display=(G.reviveUsed||G.mode==='versus'||G.mode==='zen')?'none':'';
+  $('btnRevive').style.display=(win||G.reviveUsed||G.mode==='versus'||G.mode==='zen')?'none':'';
   showScreen('result');
   SFX(win?'win':'dead');
   AudioSys.setIntensity(0);
@@ -3728,7 +3761,7 @@ function tutorial(dt){
   else if(s===1&&G.t>7){ G.tut=2; banner('SPACE',LANG==='ru'?'рывок = неуязвимость':'dash = invulnerable',1.7); }
   else if(s===2&&(p.full>p.fullMax*.5||G.t>16)){ G.tut=3;
     banner(LANG==='ru'?'СЫТОСТЬ':'FULLNESS',LANG==='ru'?'чем сытее — тем медленнее':'the fuller, the slower',1.9); }
-  else if(s===3&&G.t>24){ G.tut=4; banner('E',LANG==='ru'?'отрывка: сытость → очки':'burp: fullness into points',1.9); }
+  else if(s===3&&G.t>24){ G.tut=4; banner('E',LANG==='ru'?'отрыжка отпугивает хищников рядом':'burp repels nearby predators',1.9); }
   else if(s===4&&G.t>32){ G.tut=5; banner('SHIFT',LANG==='ru'?'притворись мёртвым — кот не тронет':'play dead — the cat loses interest',2.0); }
 }
 function update(dtRaw){
