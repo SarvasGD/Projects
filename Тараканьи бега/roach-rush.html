@@ -468,7 +468,7 @@ h3.sec{font-family:var(--font-disp);margin:18px 0 8px;font-size:18px}
   <div id="toast"></div>
 </div>
 <script>
-const BUILD_ID="261206-1700";
+const BUILD_ID="261206-1745";
 /* =====================================================================
    ТАРАКАНЬИ БЕГА / ROACH RUSH  —  reverse whack-a-mole roguelite arcade
    Один файл, ноль зависимостей: Canvas2D + WebAudio, всё рисуется кодом.
@@ -1596,6 +1596,40 @@ function aimPoint(warn){
   if(visibleFood.length && R()<.6){ const f=PICK(visibleFood); return {x:f.x+R(46,-46),y:f.y+R(46,-46)}; }
   return randomUncoveredPoint(60);
 }
+function sendPredatorOffTable(pr,sourceX,sourceY){
+  let dx=pr.x-sourceX,dy=pr.y-sourceY;
+  if(Math.hypot(dx,dy)<1){ dx=Math.cos(pr.ang||0); dy=Math.sin(pr.ang||0); }
+  if(Math.abs(dx)>=Math.abs(dy)){
+    pr.tx=dx>=0?PLAY.x+PLAY.w+120:PLAY.x-120;
+    pr.ty=clamp(pr.y+dy/(Math.abs(dx)||1)*90,PLAY.y+24,PLAY.y+PLAY.h-24);
+  } else {
+    pr.ty=dy>=0?PLAY.y+PLAY.h+120:PLAY.y-120;
+    pr.tx=clamp(pr.x+dx/(Math.abs(dy)||1)*90,PLAY.x+24,PLAY.x+PLAY.w-24);
+  }
+  pr.state='retreat'; pr.t=0; pr.stun=Math.max(pr.stun||0,.28);
+  pr.target=null; pr.fx=null; pr.fy=null;
+}
+function hitPredatorsWithHazard(h){
+  if(!['swatter','slipper','press','plate','pot'].includes(h.type)) return;
+  for(const pr of G.preds){
+    const bodyR=pr.type==='cat'?78:(pr.type==='gecko'?36:24);
+    if(dist(pr.x,pr.y,h.x,h.y)>=h.r*.72+bodyR) continue;
+    const ejectCat=pr.type==='cat'&&(h.type==='slipper'||(h.type==='press'&&h.item==='pan'));
+    if(ejectCat){
+      sendPredatorOffTable(pr,h.x,h.y);
+      pop(LANG==='ru'?'КОТ СБЕЖАЛ СО СТОЛА!':'CAT KNOCKED OFF THE TABLE!',pr.x,pr.y-54,'#ffd769',22,1.1);
+      burst(pr.x,pr.y,18,['#ffd769','#e8d3a8','#fff'],{sp:300,r:5,g:120,dur:.6});
+      addShake(5);
+      continue;
+    }
+    pr.stun=Math.max(pr.stun||0,h.type==='swatter'?.9:1.35);
+    if(pr.type==='cat'){ pr.state='roam'; pr.t=0; pr.target=null; }
+    else if(pr.type==='gecko'){ pr.state='hide'; pr.t=0; pr.target=null; pr.hitDone=false; }
+    else { pr.state='flee'; pr.t=0; pr.fx=null; pr.fy=null; }
+    pop(LANG==='ru'?'ОГЛУШЁН!':'STUNNED!',pr.x,pr.y-34,'#ffd769',21,.8);
+    burst(pr.x,pr.y,9,['#ffd769','#fff'],{sp:180,r:4,g:90,dur:.45});
+  }
+}
 function impact(h){
   h.phase='hit'; h.hitAt=G.t;
   const D=HAZ_DEF[h.type];
@@ -1645,16 +1679,8 @@ function impact(h){
       if(d<30 && !p.hiding){ closeCall(p,h.x,h.y); }
     }
   }
-  if(h.type==='press'&&h.item==='pan'){
-    for(const pr of G.preds){
-      const bodyR=pr.type==='cat'?78:(pr.type==='gecko'?36:24);
-      if(dist(pr.x,pr.y,h.x,h.y)<h.r*.72+bodyR){
-        pr.stun=Math.max(pr.stun||0,1.6);
-        pop(LANG==='ru'?'ОГЛУШЁН!':'STUNNED!',pr.x,pr.y-34,'#ffd769',22,.9);
-        burst(pr.x,pr.y,10,['#ffd769','#fff'],{sp:180,r:4,g:90,dur:.45});
-      }
-    }
-  }
+  // Direct overhead objects can affect predators too; heavy slipper/pan hits can drive the cat off-table.
+  if(!h.boss) hitPredatorsWithHazard(h);
   if(h.type==='hand'&&h.boss&&!hitAny){
     h.exposed=true; h.countered=false;
     pop(LANG==='ru'?'РУКА ЗАСТРЯЛА — РЫВОК!':'HAND STUCK — DASH!',h.x,h.y-h.r,'#ffd769',20,1.2);
@@ -2087,9 +2113,36 @@ function liveTarget(pr){
 }
 function moveToward(o,tx,ty,sp,dt){
   const d=dist(o.x,o.y,tx,ty); if(d<1) return;
-  const onOil=G.zones.some(z=>z.type==='oil'&&dist2(o.x,o.y,z.x,z.y)<(z.r+16)*(z.r+16));
+  let vx=(tx-o.x)/d,vy=(ty-o.y)/d;
+  // Cats and geckos steer around persistent hazards instead of walking through them.
+  if((o.type==='cat'||o.type==='gecko')&&o.state!=='retreat'){
+    let ax=0,ay=0;
+    const avoidTypes=['poison','steam','shards','oil','web','puddle','jam'];
+    for(const z of G.zones){
+      if(!avoidTypes.includes(z.type)) continue;
+      const dx=o.x-z.x,dy=o.y-z.y,zd=Math.hypot(dx,dy)||1;
+      const safe=z.r+48;
+      if(zd<safe){
+        const w=(safe-zd)/safe;
+        ax+=dx/zd*w*2.4; ay+=dy/zd*w*2.4;
+      }
+    }
+    for(const trap of G.hazards){
+      if(trap.type!=='trap'||trap.phase!=='armed') continue;
+      const dx=o.x-trap.x,dy=o.y-trap.y,zd=Math.hypot(dx,dy)||1;
+      const safe=trap.r+52;
+      if(zd<safe){
+        const w=(safe-zd)/safe;
+        ax+=dx/zd*w*2.8; ay+=dy/zd*w*2.8;
+      }
+    }
+    vx+=ax; vy+=ay;
+    const vl=Math.hypot(vx,vy)||1; vx/=vl; vy/=vl;
+  }
+  const onOil=o.state!=='retreat'&&G.zones.some(z=>z.type==='oil'&&dist2(o.x,o.y,z.x,z.y)<(z.r+16)*(z.r+16));
   const moveSpeed=sp*(onOil ? 0.58 : 1);
-  o.x+=(tx-o.x)/d*moveSpeed*dt; o.y+=(ty-o.y)/d*moveSpeed*dt; o.ang=angLerp(o.ang,Math.atan2(ty-o.y,tx-o.x),1-Math.exp(-dt*10));
+  o.x+=vx*moveSpeed*dt; o.y+=vy*moveSpeed*dt;
+  o.ang=angLerp(o.ang,Math.atan2(vy,vx),1-Math.exp(-dt*10));
 }
 function spawnPredator(type){
   const side=RI(0,3);
@@ -2119,7 +2172,11 @@ function updatePredators(dt){
     pr.state2='';
     if(pr.type==='cat'){
       const D=PRED_DEF.cat;
-      if(pr.state==='enter'){ moveToward(pr,PLAY.x+PLAY.w/2,PLAY.y+PLAY.h/2,180,dt);
+      if(pr.state==='retreat'){
+        moveToward(pr,pr.tx,pr.ty,430,dt);
+        if(!inPlay(pr.x,pr.y,-36)||pr.t>2.2){ G.preds.splice(i,1); continue; }
+      }
+      else if(pr.state==='enter'){ moveToward(pr,PLAY.x+PLAY.w/2,PLAY.y+PLAY.h/2,180,dt);
         if(inPlay(pr.x,pr.y,90)){ pr.state='roam'; pr.t=0; } }
       else if(pr.state==='roam'){
         if(!pr.tx||dist(pr.x,pr.y,pr.tx,pr.ty)<36||pr.t>7){ const pt=randPoint(150,0); pr.tx=pt.x; pr.ty=pt.y; pr.t=0; }
@@ -2143,6 +2200,13 @@ function updatePredators(dt){
         if(k>=1){ pr.state='land'; pr.t=0; catImpact(pr); }
       } else if(pr.state==='land'){ if(pr.t>.32){ pr.state='rest'; pr.t=0; } }
       else if(pr.state==='rest'){ moveToward(pr,pr.x,pr.y,0,dt); if(pr.t>1.9){ pr.state='roam'; pr.t=0; } }
+      // A visible halo marks the cat's contact danger radius.
+      if(pr.state!=='enter'&&pr.state!=='retreat'&&pr.stun<=0){
+        for(const p of G.players){
+          if(!p.alive||isConcealed(p)) continue;
+          if(dist(p.x,p.y,pr.x,pr.y)<54){ damage(p,1,pr); break; }
+        }
+      }
     }
     else if(pr.type==='gecko'){
       const D=PRED_DEF.gecko;
@@ -3059,6 +3123,17 @@ function drawPredators(g){
 }
 function drawCat(g,pr){
   const st=pr.state;
+  if(st!=='enter'&&st!=='retreat'){
+    const pulse=.5+.5*Math.sin(G.t*5);
+    g.save();
+    g.globalAlpha=.20+.12*pulse;
+    g.fillStyle='rgba(255,106,88,.18)';
+    g.strokeStyle='rgba(255,106,88,.72)';
+    g.lineWidth=2.5;
+    g.setLineDash([6,7]);
+    g.beginPath(); g.arc(pr.x,pr.y,54,0,TAU); g.fill(); g.stroke();
+    g.restore();
+  }
   // телеграф прыжка
   if(st==='stalk'&&TEL()){
     const p=clamp(pr.t/.88,0,1);
