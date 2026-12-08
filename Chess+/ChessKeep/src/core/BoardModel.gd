@@ -51,6 +51,8 @@ var pieces: Dictionary = {}
 var piece_definitions: Dictionary = {}
 var terrain_definitions: Dictionary = {}
 var standard_setup: Dictionary = {}
+var capture_rule: String = ""
+var databases_loaded: bool = false
 
 
 func _init(
@@ -61,7 +63,7 @@ func _init(
 ) -> void:
 	board_width = maxi(1, initial_width)
 	board_height = maxi(1, initial_height)
-	load_databases(pieces_db_path, terrain_db_path)
+	databases_loaded = load_databases(pieces_db_path, terrain_db_path)
 	_build_empty_board()
 
 
@@ -70,6 +72,12 @@ func load_databases(
 	pieces_db_path: String = "res://data/pieces_db.json",
 	terrain_db_path: String = "res://data/terrain_db.json"
 ) -> bool:
+	databases_loaded = false
+	piece_definitions.clear()
+	terrain_definitions.clear()
+	standard_setup.clear()
+	capture_rule = ""
+
 	var pieces_root: Dictionary = _read_json_dictionary(pieces_db_path)
 	var terrain_root: Dictionary = _read_json_dictionary(terrain_db_path)
 	if pieces_root.is_empty() or terrain_root.is_empty():
@@ -79,6 +87,11 @@ func load_databases(
 	var loaded_terrains: Variant = terrain_root.get("terrains", {})
 	if not loaded_pieces is Dictionary or not loaded_terrains is Dictionary:
 		push_error("BoardModel: JSON registries must contain dictionary roots 'pieces' and 'terrains'.")
+		return false
+
+	capture_rule = str(pieces_root.get("capture_rule", ""))
+	if capture_rule != "move_to_target_cell":
+		push_error("BoardModel: capture_rule must be 'move_to_target_cell'.")
 		return false
 
 	if not loaded_terrains.has("NORMAL"):
@@ -109,10 +122,47 @@ func load_databases(
 			if not definition.has(field_name):
 				push_error("BoardModel: piece '%s' is missing field '%s'." % [definition_id, field_name])
 				return false
+		if str(definition.get("fen_symbol", "")).is_empty():
+			push_error("BoardModel: piece '%s' has an empty fen_symbol." % definition_id)
+			return false
+		if typeof(definition.get("can_jump")) != TYPE_BOOL or typeof(definition.get("is_royal")) != TYPE_BOOL:
+			push_error("BoardModel: can_jump/is_royal must be boolean for '%s'." % definition_id)
+			return false
+		for vector_field in ["slide_vectors", "step_vectors"]:
+			var vectors: Variant = definition.get(vector_field)
+			if not vectors is Array:
+				push_error("BoardModel: '%s' must be an array for '%s'." % [vector_field, definition_id])
+				return false
+			for vector_data in vectors:
+				if not vector_data is Array or vector_data.size() != 2:
+					push_error("BoardModel: invalid vector in '%s.%s'." % [definition_id, vector_field])
+					return false
+
+	for terrain_id in loaded_terrains:
+		var terrain_definition: Variant = loaded_terrains[terrain_id]
+		if not terrain_definition is Dictionary:
+			push_error("BoardModel: terrain definition '%s' must be a dictionary." % terrain_id)
+			return false
+		if typeof(terrain_definition.get("passable")) != TYPE_BOOL:
+			push_error("BoardModel: terrain '%s' passable must be boolean." % terrain_id)
+			return false
+		var move_cost: Variant = terrain_definition.get("move_cost", 0)
+		if typeof(move_cost) != TYPE_INT and typeof(move_cost) != TYPE_FLOAT:
+			push_error("BoardModel: terrain '%s' move_cost must be numeric." % terrain_id)
+			return false
+		if float(move_cost) < 1.0:
+			push_error("BoardModel: terrain '%s' move_cost must be >= 1." % terrain_id)
+			return false
+
+	var standard_setup_data: Variant = pieces_root.get("standard_setup", {})
+	if not standard_setup_data is Dictionary:
+		push_error("BoardModel: standard_setup must be a dictionary.")
+		return false
 
 	piece_definitions = loaded_pieces.duplicate(true)
 	terrain_definitions = loaded_terrains.duplicate(true)
-	standard_setup = pieces_root.get("standard_setup", {}).duplicate(true)
+	standard_setup = standard_setup_data.duplicate(true)
+	databases_loaded = true
 	return true
 
 
@@ -305,6 +355,9 @@ func has_pieces_for_color(piece_color: String) -> bool:
 ## Adds the standard 16-piece army for one side. This standard layout is
 ## intentionally limited to an 8x8 chess board; BoardModel itself is dynamic.
 func initialize_side(piece_color: String) -> bool:
+	if not databases_loaded:
+		push_error("BoardModel: cannot initialize pieces before valid JSON registries are loaded.")
+		return false
 	if board_width != 8 or board_height != 8:
 		push_error("BoardModel: standard chess armies require an 8x8 board.")
 		return false
@@ -342,6 +395,9 @@ func initialize_side(piece_color: String) -> bool:
 
 
 func initialize_standard_position() -> bool:
+	if not databases_loaded:
+		push_error("BoardModel: cannot initialize a position before valid JSON registries are loaded.")
+		return false
 	reset_pieces()
 	return initialize_side("w") and initialize_side("b")
 

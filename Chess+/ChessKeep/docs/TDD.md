@@ -77,7 +77,7 @@ const GOLDEN_PLATEAUS: Dictionary = {
 
 ### 4.0. Data-Driven фундамент (`pieces_db.json`, `terrain_db.json`, `BoardModel.gd`)
 
-- **Единый источник данных:** определения фигур находятся в `res://data/pieces_db.json`, определения ландшафта — в `res://data/terrain_db.json`. GDScript не должен дублировать векторы классических фигур.
+- **Единый источник данных:** определения фигур находятся в `res://data/pieces_db.json`, определения ландшафта — в `res://data/terrain_db.json`. GDScript не должен дублировать векторы классических фигур. Верхнеуровневый `capture_rule` обязан быть `move_to_target_cell` согласно аксиоме GDD.
 - **Реестр фигур:** корневой ключ `pieces`, записи идентифицируются стабильными ключами (`pawn`, `knight`, `bishop`, `rook`, `queen`, `king`). Обязательные поля: `fen_symbol`, `slide_vectors`, `step_vectors`, `can_jump`, `is_royal`. Дополнительные поля описывают ориентацию по цвету, двойной шаг пешки, векторы взятия и размер фигуры. Взятие всегда заканчивается перемещением атакующей фигуры на клетку цели.
 - **Реестр ландшафта:** корневой ключ `terrains`; каждая запись содержит `id`, `passable`, `move_cost`. Базовая клетка `NORMAL`: `passable = true`, `move_cost = 1`. Новые типы террейна добавляются данными, а не условными ветками для каждого типа в движке.
 - **`BoardModel`:** владеет размерами `W × H`, матрицей `BoardCell[H][W]`, реестрами JSON, коллекцией `PieceInstance` и двусторонней связью клетка↔фигура. `BoardCell` содержит координату, `terrain_id`, `zone_tags`, `piece_id`. `PieceInstance` содержит `id`, `definition_id`, `color`, `position`, `size: Vector2i`, `has_moved: bool`, `modifiers: Array[String]`.

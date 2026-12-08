@@ -28,6 +28,8 @@ func _run_all_tests() -> void:
 
 func _test_json_registries_and_board_model() -> void:
 	var board = BoardModelScript.new(8, 8)
+	_expect(board.databases_loaded, "Both JSON registries pass structural validation.")
+	_expect(board.capture_rule == "move_to_target_cell", "Capture contract requires moving onto the target cell.")
 	_expect(board.piece_definitions.size() == 6, "pieces_db.json loads all 6 classic pieces.")
 	_expect(board.terrain_definitions.has("NORMAL"), "terrain_db.json loads NORMAL terrain.")
 	_expect(bool(board.terrain_definitions.get("NORMAL", {}).get("passable", false)), "NORMAL terrain is passable.")
@@ -49,7 +51,7 @@ func _test_piece_initialization_and_ids() -> void:
 
 	var ids: Dictionary = {}
 	for piece_variant in board.pieces.values():
-		var piece: BoardModel.PieceInstance = piece_variant as BoardModel.PieceInstance
+		var piece = piece_variant
 		ids[piece.id] = true
 
 	_expect(ids.size() == 32, "All 32 piece IDs are unique.")
