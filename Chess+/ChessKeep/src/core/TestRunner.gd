@@ -1,11 +1,12 @@
 extends SceneTree
 
-## Stage 4 regression suite for Phase 1 setup movement, history and UCI.
+## Stage 5 regression suite for Phase 1 setup, history, UCI and UI configuration.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
 const BoardModelScript = preload("res://src/core/BoardModel.gd")
 const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
+const MatchConfigScript = preload("res://src/core/MatchConfig.gd")
 
 var _passed: int = 0
 var _failed: int = 0
@@ -14,7 +15,7 @@ var _failed: int = 0
 func _initialize() -> void:
 	_run_all_tests()
 	print("")
-	print("Chess Keep Stage 4: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep Stage 5: %d passed, %d failed." % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -35,6 +36,7 @@ func _run_all_tests() -> void:
 	_test_move_pool_and_undo()
 	_test_castling_undo_restores_rights_and_modifiers()
 	_test_uci_export_and_stepwise_load()
+	_test_match_config_defaults_and_limits()
 
 
 func _test_data_registries_and_standard_position() -> void:
@@ -372,6 +374,19 @@ func _test_uci_export_and_stepwise_load() -> void:
 	_expect(not replay_engine.load_from_uci(invalid_sequence), "An illegal UCI move rejects the whole sequence.")
 	_expect(replay_engine.board_model.get_piece("w_pawn_e2").origin_pos == Vector2i(4, 1), "Failed UCI loading rolls back to the initial position.")
 	_expect(replay_engine.remaining_moves == 8, "Failed UCI loading restores the initial move pool.")
+
+
+func _test_match_config_defaults_and_limits() -> void:
+	var config = MatchConfigScript.new()
+	_expect(config.board_width == 8 and config.board_height == 8, "MatchConfig defaults to an 8x8 board.")
+	_expect(config.white_moves_limit == 4 and config.black_moves_limit == 4, "Both sides default to the four-move Outpost pool.")
+	_expect(not config.is_defender_visible, "MatchConfig defaults to blind setup visibility.")
+	_expect(config.win_condition_type == "CHECKMATE", "MatchConfig defaults to the CHECKMATE win condition.")
+	_expect(config.set_moves_limit_for("w", 16), "MatchConfig accepts a legal white move limit.")
+	_expect(config.get_moves_limit_for("w") == 16, "MatchConfig returns the configured white move limit.")
+	_expect(config.get_moves_limit_for("b") == 4, "Changing the white pool does not modify the black pool.")
+	_expect(not config.set_moves_limit_for("b", 55), "MatchConfig rejects a move limit above the 54-move sandbox maximum.")
+	_expect(not config.set_moves_limit_for("x", 8), "MatchConfig rejects an unknown player color.")
 
 
 func _expect(condition: bool, description: String) -> void:
