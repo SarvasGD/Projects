@@ -46,6 +46,13 @@ func get_legal_moves(piece_id: String) -> Array[Vector2i]:
 	if piece == null or piece.color != color:
 		return []
 
+	# A piece outside its owner's setup zone must not generate moves back into it.
+	# Check the complete footprint, not only its anchor coordinate.
+	if not _fits_setup_zone(piece, piece.origin_pos):
+		return []
+	if not _fits_passable_terrain(piece, piece.origin_pos):
+		return []
+
 	var definition: Dictionary = board_model.get_piece_definition(piece.type_id)
 	if definition.is_empty():
 		return []
