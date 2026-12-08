@@ -1,7 +1,7 @@
 # Google Search AI Chat Organizer
 
 **Версия в main:** 0.4.3  
-**Кандидат в PR #19:** 0.6.0 — importer + первая reconciliation sync итерация. **63/63 DOM-тестов + Playwright Chromium прошли** на head 8986a68e в push и PR CI. Независимый AI-review ещё ожидается.
+**Кандидат в PR #19:** 0.6.0 — importer + первая reconciliation sync итерация. **66/66 DOM-тестов + Playwright Chromium прошли** на head fe94b6d7 в push и PR CI. Независимый AI-review ещё ожидается.
 
 Расширение Manifest V3 для Яндекс Браузера, Vivaldi, Opera и Chromium. Заменяет штатную область истории Google AI Mode деревом папок и локальным поиском.
 
@@ -183,7 +183,7 @@ Chrome Storage API: `storage.local` имеет стандартную квоту
 
 ## v0.6.0 — reconciliation sync checkpoint
 
-Current candidate is v0.6.0. Push CI and PR CI both passed: 63/63 DOM tests and Playwright Chromium.
+Current candidate is v0.6.0. Push CI and PR CI both passed: 66/66 DOM tests and Playwright Chromium.
 
 Implemented: stable-ID add/rename/order reconciliation, active-thread transcript/count refresh after DOM mutations and tab return, cross-tab storage change propagation within one browser profile, restore data epoch to replace stale tabs, and soft-hide for Google-side deletions after two distinct complete observations (minimum 2.2 seconds). Partial/empty/ambiguous scans cancel pending deletion. The same stable ID returning reactivates the prior entry.
 
@@ -191,5 +191,11 @@ Soft-hide retains local text and folder bindings in a hidden recovery state. The
 
 Limits: no background scraping of closed conversations, no private APIs/cookies/hidden endpoints; cross-tab sync is profile-local, Yandex and Vivaldi remain separate profiles. Independent AI review is pending.
 
-Push CI: https://github.com/SarvasGD/Projects/actions/runs/48174122459
-PR CI: https://github.com/SarvasGD/Projects/actions/runs/48174134804
+Push CI: https://github.com/SarvasGD/Projects/actions/runs/48176802333
+PR CI: https://github.com/SarvasGD/Projects/actions/runs/48176812639
+
+## Защита current chat ID при SPA-переходах — hardening v0.6.0
+
+Клик по native history row создаёт только временную подсказку stable ID. Пока Google не сменил содержимое транскрипта, старый контент не индексируется под ID новой строки. Если SPA-маршрут сменился без нового стабильного ID, pending-подсказка сбрасывается. Если старый URL/DOM ID конфликтует со свежим кликом, захват ждёт изменения текста и не переносит несовпадающий threadId/URL в новую запись.
+
+Регрессии: обычный клик не меняет current chat до прихода нового transcript; unrelated SPA route change сбрасывает старый pending ID; старый URL ID не заменяет stable ID выбранной строки.

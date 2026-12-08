@@ -68,3 +68,10 @@ For every finding, provide severity (P0/P1/P2/P3), file and function/line, trigg
 - A Google-side absence becomes pending only after a complete non-empty scan with no ambiguous rows. It is confirmed only after a second distinct complete observation and at least 2.2 seconds. Partial, empty or ambiguous scans cancel pending deletion.
 - Confirmed absence is currently a soft-hide; local text/folder bindings are retained as a hidden recovery copy, and same stable-ID return reactivates it. Permanent retention/purge behavior is still unapproved in the acceptance document; do not describe it as a settled product requirement.
 - Review for missed MutationObserver invalidation, scan snapshot reuse, stale async storage events, multiple tabs racing importer, and deletion false positives/negatives.
+## Current-chat identity hardening (v0.6.0)
+
+- A native history-row click is a pending identity hint, not proof the newly selected transcript is already rendered.
+- Capture must wait for changed conversation content/fingerprint before storing text under a clicked stable key.
+- If an unrelated SPA route change occurs without a stable identity, discard the pending key.
+- If URL/DOM still reports a stale ID that conflicts with a fresh row click, do not store the stale threadId or URL in the new record. Only persist URL/threadId values that agree with the resolved stable key or existing record identity.
+- Review timing races between native click, URL update, DOM replacement, scheduled capture and MutationObserver. Regressions must show the old transcript is not indexed under the next chat.

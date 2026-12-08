@@ -71,3 +71,10 @@ The active extension root is this directory: its root `manifest.json` loads only
 - Google Delete must never physically erase local text/folder binding on one missing row. Use pending state only after a complete non-empty zero-unknown scan; require a second distinct complete observation and >=2.2 sec. Partial/empty/ambiguous scans cancel pending. Soft-hide and reactivation on same ID are current interim semantics.
 - Local text retention after Google Delete remains pending user approval in acceptance criteria. No permanent retention or purge UI is approved yet; treat soft-hide as reversible non-destructive fallback.
 - Review exact scan observation IDs, timer scheduling, MutationObserver snapshot invalidation, multi-tab concurrent edits and hidden-archive backup/migration behavior.
+## Current-chat identity hardening (v0.6.0)
+
+- A native row click only establishes pending selection; it must not relabel an already rendered previous transcript.
+- Require changed conversation content/fingerprint before capture under the clicked stable ID.
+- Clear pending identity after an unrelated SPA route change without a stable ID.
+- If current URL/content DOM still exposes an old ID conflicting with the clicked row, do not copy old threadId/URL into the new record. Persist only URL/threadId metadata matching the resolved stable key.
+- Review races between click event, route update, transcript mutation and delayed capture; ensure old content can never be stored under the next chat.
