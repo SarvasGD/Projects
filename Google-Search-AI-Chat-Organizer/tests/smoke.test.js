@@ -623,7 +623,7 @@ test("fresh native-row click overrides a stale route ID only after the new trans
   ].join("");
   const after=await T.captureCurrentPage();
   assert.equal(after.key,"id:thread-0");
-  assert.equal(T.state.chats["id:thread-0"].threadId,"","stale URL ID must not be copied onto the clicked row's stable ID");
+  assert.equal(T.state.chats["id:thread-0"].threadId,"thread-0","stable row ID remains authoritative; stale URL ID must not replace it");
   assert.notEqual(T.toStableThreadKey(T.state.chats["id:thread-0"].url),"id:old-route-id");
   assert.equal(T.state.chats["id:old-route-id"].text,"Previously stored body for the old route ID.");
   assert.equal(T.state.chats["id:thread-0"].userMessageCount,1);

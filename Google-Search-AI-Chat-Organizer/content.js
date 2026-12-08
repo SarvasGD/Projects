@@ -2543,7 +2543,7 @@
       textTruncated:nextTruncated,
       updatedAt:textChanged||countChanged||truncationChanged?Date.now():previous.updatedAt,
       threadId:threadId||previous.threadId,
-      url:safeUrl||previous.url,
+      url:safeUrl,
       userMessageCount:nextCount,
       countSource:Number.isInteger(stats.count)?stats.source:previous.countSource,
       classification:nextClassification
