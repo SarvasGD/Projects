@@ -1,15 +1,16 @@
 (() => {
   "use strict";
 
-  const VERSION = "0.4.3";
+  const VERSION = "0.6.0";
   const FOLDERS_KEY = "google_ai_folders";
   const CHATS_KEY = "google_ai_chats";
   const UI_KEY = "google_ai_ui";
+  const IMPORT_KEY = "google_ai_import_job";
+  const DATA_EPOCH_KEY = "google_ai_data_epoch";
   const BACKUP_FORMAT = "google-search-ai-chat-organizer-backup";
-  const BACKUP_FORMAT_VERSION = 1;
+  const BACKUP_FORMAT_VERSION = 2;
   const MAX_DEPTH = 4;
-  const MAX_INDEX_TEXT = 10000;
-  const MAX_INDEXED_CHATS = 100;
+  const MAX_INDEX_TEXT = 100000;
   const HOST_Z_INDEX = 2147483000;
   const FOLDER_COLORS = ["#4285F4", "#34A853", "#FBBC04", "#EA4335", "#A142F4", "#00ACC1", "#F4511E", "#8D6E63"];
   const RECENT_LABEL = /^(recent|recent chats|recent searches|недавние|недавнее|récents|recientes|zuletzt|最近|最近の会話|최근|son aramalar)(?: *[0-9]+)?$/i;
@@ -50,6 +51,14 @@
   let scanTimer = null;
   let captureTimer = null;
   let storageQueue = Promise.resolve();
+  let importJob = null;
+  let importTimer = null;
+  let importGeneration = 0;
+  let dataEpoch = "";
+  let reconciliationObservationSerial = 0;
+  let missingConfirmationTimer = null;
+  let externalStorageRefreshTimer = null;
+  let storageChangeListener = null;
 
   function storageGet(keys) {
     return new Promise((resolve, reject) => {
@@ -268,16 +277,21 @@
 
   function cleanChatItem(item, key, rawKey) {
     const src = item && typeof item === "object" ? item : {};
+    const legacyPending=!!src.missing&&!src.googleMissingAt&&Number(src.missingSince)>0;
     return {
       title: typeof src.title === "string" && src.title.trim() ? src.title : titleForUrl(key),
       text: typeof src.text === "string" ? src.text.slice(0, MAX_INDEX_TEXT) : "",
+      textTruncated: !!src.textTruncated || (typeof src.text === "string" && src.text.length >= MAX_INDEX_TEXT),
       updatedAt: Number(src.updatedAt) || 0,
       url: typeof src.url === "string" && src.url ? src.url : (/^https:/.test(rawKey) ? rawKey : ""),
       threadId: typeof src.threadId === "string" ? src.threadId : "",
       order: Number.isFinite(src.order) ? src.order : null,
-      missing: !!src.missing,
-      missingScanCount: Number.isInteger(src.missingScanCount) && src.missingScanCount >= 0 ? src.missingScanCount : 0,
+      missing: !!src.googleMissingAt || (!!src.missing && !legacyPending),
+      missingPending: !!src.missingPending || legacyPending,
+      missingScanCount: Number.isInteger(src.missingScanCount) && src.missingScanCount >= 0 ? src.missingScanCount : (legacyPending?1:0),
       missingSince: Number(src.missingSince) || 0,
+      missingLastObservationId: typeof src.missingLastObservationId==="string"?src.missingLastObservationId:(legacyPending?"legacy":""),
+      googleMissingAt: Number(src.googleMissingAt) || 0,
       userMessageCount: Number.isInteger(src.userMessageCount) && src.userMessageCount >= 0 ? src.userMessageCount : null,
       countSource: typeof src.countSource === "string" ? src.countSource : "unknown",
       classification: src.classification === "single-turn" || src.classification === "multi-turn" ? src.classification : "unknown"
@@ -287,16 +301,121 @@
   function mergeChatItems(a, b) {
     const first = (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a;
     const other = first === a ? b : a;
+    const useFirstText=typeof first.text==="string"&&first.text.length>0;
     return Object.assign({}, other, first, {
-      text: first.text || other.text,
+      text: useFirstText ? first.text : (other.text||""),
+      textTruncated: useFirstText ? !!first.textTruncated : !!other.textTruncated,
       url: first.url || other.url,
       threadId: first.threadId || other.threadId,
       order: first.order !== null ? first.order : other.order
     });
   }
 
+  function mergeChatMaps(local, remote) {
+    const merged=Object.assign({},local&&typeof local==="object"?local:{});
+    Object.keys(remote&&typeof remote==="object"?remote:{}).forEach(rawKey=>{
+      const key=normalizeKey(rawKey);
+      if (!key || !isStableChatKey(key)) return;
+      const incoming=cleanChatItem(remote[rawKey],key,rawKey);
+      merged[key]=merged[key]?mergeChatItems(merged[key],incoming):incoming;
+    });
+    return merged;
+  }
+
+  function scheduleMissingConfirmationScan() {
+    const pending=Object.values(state.chats).filter(item=>item&&item.missingPending&&!item.missing);
+    if (!pending.length) {
+      if (missingConfirmationTimer) window.clearTimeout(missingConfirmationTimer);
+      missingConfirmationTimer=null;
+      return;
+    }
+    if (missingConfirmationTimer) return;
+    const earliest=Math.min(...pending.map(item=>Number(item.missingSince)||Date.now()));
+    const delay=Math.max(180,2200-(Date.now()-earliest)+80);
+    missingConfirmationTimer=window.setTimeout(()=>{
+      missingConfirmationTimer=null;
+      if (Object.values(state.chats).some(item=>item&&item.missingPending&&!item.missing)) scheduleScan();
+    },delay);
+  }
+
+  function handleExternalStorageChanges(changes, areaName) {
+    if (areaName && areaName!=="local") return;
+    if (!changes || typeof changes!=="object") return;
+
+    const epochChange=changes[DATA_EPOCH_KEY];
+    if (epochChange && epochChange.newValue!==dataEpoch) {
+      dataEpoch=typeof epochChange.newValue==="string"?epochChange.newValue:"";
+      if (externalStorageRefreshTimer) window.clearTimeout(externalStorageRefreshTimer);
+      externalStorageRefreshTimer=window.setTimeout(async()=>{
+        externalStorageRefreshTimer=null;
+        try {
+          await loadState();
+          importGeneration+=1;
+          if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
+          openFolders.clear();
+          currentKey=resolveCurrentKey();
+          render();
+          if (lastScan) {positionHost();updateDetectionDiagnostic(lastScan);}
+        } catch (error) {
+          console.warn("[GSACO] Could not refresh data after a restore in another tab:",error);
+        }
+      },0);
+      return;
+    }
+
+    let changed=false,needsWrite=false;
+    if (changes[CHATS_KEY]) {
+      const remote=changes[CHATS_KEY].newValue&&typeof changes[CHATS_KEY].newValue==="object"
+        ?changes[CHATS_KEY].newValue:{};
+      const merged=mergeChatMaps(state.chats,remote);
+      const mergedJson=JSON.stringify(merged);
+      if (mergedJson!==JSON.stringify(state.chats)) {state.chats=merged;changed=true;}
+      if (mergedJson!==JSON.stringify(remote)) needsWrite=true;
+    }
+    if (changes[FOLDERS_KEY]) {
+      const incoming=normalizeFolderList(changes[FOLDERS_KEY].newValue,1,null);
+      if (JSON.stringify(incoming)!==JSON.stringify(state.folders)) {
+        state.folders=incoming;
+        changed=true;
+      }
+    }
+    if (changes[UI_KEY] && changes[UI_KEY].newValue && typeof changes[UI_KEY].newValue==="object") {
+      const prefs=changes[UI_KEY].newValue;
+      const filter=["all","single","multi","unknown"].includes(prefs.messageFilter)?prefs.messageFilter:"all";
+      const nextOpen=prefs.open!==false,nextDiag=!!prefs.diagHidden;
+      if (uiPrefs.messageFilter!==filter||uiPrefs.open!==nextOpen||uiPrefs.diagHidden!==nextDiag) {
+        uiPrefs.messageFilter=filter;uiPrefs.open=nextOpen;uiPrefs.diagHidden=nextDiag;changed=true;
+      }
+    }
+    if (changes[IMPORT_KEY]) {
+      const incoming=normalizeImportJob(changes[IMPORT_KEY].newValue);
+      if (JSON.stringify(incoming)!==JSON.stringify(importJob)) {
+        importGeneration+=1;
+        if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
+        importJob=incoming;
+        changed=true;
+      }
+    }
+    if (changed) {
+      render();
+      renderImportControls();
+      if (needsWrite) window.setTimeout(()=>persist(),0);
+    }
+  }
+
+  function setupStorageSync() {
+    const event=chrome.storage&&chrome.storage.onChanged;
+    if (!event || typeof event.addListener!=="function") return;
+    if (storageChangeListener && typeof event.removeListener==="function") event.removeListener(storageChangeListener);
+    storageChangeListener=handleExternalStorageChanges;
+    event.addListener(storageChangeListener);
+  }
+
+
   async function loadState() {
-    const stored = await storageGet([FOLDERS_KEY, CHATS_KEY, UI_KEY]);
+    const stored = await storageGet([FOLDERS_KEY, CHATS_KEY, UI_KEY, IMPORT_KEY, DATA_EPOCH_KEY]);
+    dataEpoch = typeof stored[DATA_EPOCH_KEY]==="string" ? stored[DATA_EPOCH_KEY] : "";
+    importJob = normalizeImportJob(stored[IMPORT_KEY]);
     if (stored[UI_KEY] && typeof stored[UI_KEY] === "object") {
       uiPrefs.open = stored[UI_KEY].open !== false;
       // Re-open diagnostics once after a major extension update; thereafter the user choice persists.
@@ -375,13 +494,27 @@
     if (ui && ui.status) ui.status.textContent = message;
   }
 
+  function markImportStorageFailure(error) {
+    console.warn("[GSACO] Could not save local/import data:",error);
+    setStatus("Не удалось сохранить данные или прогресс импорта. Импорт приостановлен.");
+    if (importJob) {
+      importJob.status="paused";
+      importJob.pauseReason="storage-error";
+      importGeneration+=1;
+    }
+    if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
+    renderImportControls();
+  }
+
   function persist() {
     const value = {};
     value[FOLDERS_KEY] = state.folders;
     value[CHATS_KEY] = state.chats;
-    storageQueue = storageQueue.then(() => storageSet(value)).catch((error) => {
-      console.warn("[GSACO] Could not save local data:", error);
-      setStatus("Не удалось сохранить данные. Проверьте свободное место в хранилище.");
+    value[IMPORT_KEY] = importJob;
+    const write=storageQueue.then(()=>storageSet(value));
+    storageQueue=write.then(()=>true).catch(error=>{
+      markImportStorageFailure(error);
+      return false;
     });
     return storageQueue;
   }
@@ -488,6 +621,490 @@
     return !!value && typeof value === "object" && !Array.isArray(value);
   }
 
+  function normalizeImportJob(value) {
+    if (!value || typeof value!=="object" || Array.isArray(value) || value.schemaVersion!==1) return null;
+    const queue=Array.isArray(value.queue)?value.queue.filter(key=>typeof key==="string"&&isStableChatKey(key)).slice(0,20000):[];
+    const processed=Array.isArray(value.processed)?value.processed.filter(item=>
+      item&&typeof item==="object"&&typeof item.key==="string"&&isStableChatKey(item.key)
+    ).slice(0,20000):[];
+    const failed=Array.isArray(value.failed)?value.failed.filter(item=>
+      item&&typeof item==="object"&&typeof item.key==="string"&&isStableChatKey(item.key)
+    ).slice(0,20000):[];
+    const positions={};
+    if (value.positions&&typeof value.positions==="object") {
+      Object.keys(value.positions).slice(0,20000).forEach(key=>{
+        const position=Number(value.positions[key]);
+        if (isStableChatKey(key)&&Number.isInteger(position)&&position>0) positions[key]=position;
+      });
+    }
+    const cursor=Math.max(0,Math.min(queue.length,Number.isInteger(value.cursor)?value.cursor:0));
+    const status=["running","paused","completed"].includes(value.status)?value.status:"paused";
+    return {
+      schemaVersion:1,status,queue,cursor,processed,failed,positions,
+      total:Number.isInteger(value.total)?Math.max(0,value.total):queue.length,
+      skipped:Number.isInteger(value.skipped)?Math.max(0,value.skipped):0,
+      currentKey:typeof value.currentKey==="string"&&isStableChatKey(value.currentKey)?value.currentKey:"",
+      locateAttempts:Number.isInteger(value.locateAttempts)?Math.max(0,Math.min(10,value.locateAttempts)):0,
+      historyScrollTop:Number.isFinite(Number(value.historyScrollTop))?Math.max(0,Number(value.historyScrollTop)):0,
+      phase:["idle","locating","opening","stabilizing"].includes(value.phase)?value.phase:"idle",
+      attempts:Number.isInteger(value.attempts)?Math.max(0,Math.min(5,value.attempts)):0,
+      captureRetries:Number.isInteger(value.captureRetries)?Math.max(0,Math.min(6,value.captureRetries)):0,
+      baselineUrl:typeof value.baselineUrl==="string"?value.baselineUrl:"",
+      baselineFingerprint:typeof value.baselineFingerprint==="string"?value.baselineFingerprint:"",
+      lastFingerprint:typeof value.lastFingerprint==="string"?value.lastFingerprint:"",
+      stablePasses:Number.isInteger(value.stablePasses)?Math.max(0,Math.min(5,value.stablePasses)):0,
+      busyPasses:Number.isInteger(value.busyPasses)?Math.max(0,Math.min(25,value.busyPasses)):0,
+      lastError:typeof value.lastError==="string"?value.lastError.slice(0,500):"",
+      pauseReason:typeof value.pauseReason==="string"?value.pauseReason:"",
+      createdAt:Number(value.createdAt)||Date.now(),
+      updatedAt:Number(value.updatedAt)||Date.now(),
+      finishedAt:Number(value.finishedAt)||0,
+      retryRun:Number.isInteger(value.retryRun)?Math.max(0,value.retryRun):0
+    };
+  }
+
+  function persistImportJob() {
+    let snapshot=null;
+    try { snapshot=importJob?JSON.parse(JSON.stringify(importJob)):null; }
+    catch (error) {
+      markImportStorageFailure(error);
+      return Promise.resolve(false);
+    }
+    const write=storageQueue.then(()=>storageSet({[IMPORT_KEY]:snapshot}));
+    storageQueue=write.then(()=>true).catch(error=>{
+      markImportStorageFailure(error);
+      return false;
+    });
+    renderImportControls();
+    return storageQueue;
+  }
+
+  function updateImportJob(patch) {
+    if (!importJob) return Promise.resolve();
+    Object.assign(importJob,patch,{updatedAt:Date.now()});
+    return persistImportJob();
+  }
+
+  function getPageFingerprint() {
+    const root=currentConversationRoot();
+    const text=String(root&&((root.innerText!==undefined)?root.innerText:root.textContent)||"").replace(/\s+/g," ").trim();
+    let hash=2166136261;
+    for (let i=0;i<text.length;i++) { hash^=text.charCodeAt(i); hash=Math.imul(hash,16777619); }
+    return text.length+":"+((hash>>>0).toString(36));
+  }
+
+  function hasUnsentDraft() {
+    const root=currentConversationRoot();
+    if (!root || !root.querySelectorAll) return false;
+    return Array.from(root.querySelectorAll("textarea,input:not([type='hidden']):not([type='button']),[contenteditable='true'],[role='textbox']"))
+      .some(node=>{
+        if (node.disabled || node.readOnly || node.getAttribute("aria-disabled")==="true") return false;
+        const style=window.getComputedStyle?window.getComputedStyle(node):null;
+        if (style && (style.display==="none" || style.visibility==="hidden")) return false;
+        const rect=node.getBoundingClientRect?node.getBoundingClientRect():null;
+        if (rect && (rect.width<=0 || rect.height<=0)) return false;
+        const value=typeof node.value==="string"?node.value:(node.innerText||node.textContent||"");
+        return String(value||"").trim().length>0;
+      });
+  }
+
+  function hasConversationEvidence() {
+    const root=currentConversationRoot();
+    const raw=String(root&&((root.innerText!==undefined)?root.innerText:root.textContent)||"").trim();
+    const stats=countUserTurns(root);
+    return raw.length>=40 || Number.isInteger(stats.count);
+  }
+
+  function isImportTargetLoaded(key) {
+    if (!key || !isStableChatKey(key)) return false;
+    const id=key.replace(/\|\d+$/,"").startsWith("id:")?key.replace(/\|\d+$/,"").slice(3):"";
+    if (!id) return false;
+    const fingerprint=getPageFingerprint();
+    const hasNewContent=!importJob || !importJob.baselineFingerprint ||
+      fingerprint!==importJob.baselineFingerprint;
+    if (extractThreadIdFromUrl(location.href)===id) return hasConversationEvidence() && hasNewContent;
+    const details=currentThreadDetails();
+    if (details.id===id) return hasConversationEvidence() && hasNewContent;
+    return !!(importJob && importJob.currentKey===key && pendingCurrentKey===key && fingerprint &&
+      hasNewContent && hasConversationEvidence());
+  }
+
+  function getImportProgress() {
+    if (!importJob) return {status:"idle",done:0,total:0,failed:0,skipped:0};
+    const done=Math.min(importJob.total,importJob.skipped+importJob.cursor);
+    return {
+      status:importJob.status,done,total:importJob.total,
+      failed:importJob.failed.length,skipped:importJob.skipped,
+      currentKey:importJob.currentKey,pauseReason:importJob.pauseReason,
+      processed:importJob.processed.length
+    };
+  }
+
+  function renderImportControls() {
+    if (!ui || !ui.importButton) return;
+    const progress=getImportProgress();
+    const running=progress.status==="running";
+    const paused=progress.status==="paused";
+    ui.importButton.disabled=running;
+    ui.importButton.textContent=running?"Импорт выполняется":paused?"Продолжить":"Импорт истории";
+    ui.importButton.title=running?"Импорт идёт последовательно по одному диалогу":paused?"Продолжить с сохранённой позиции":"Считать доступные Google AI Mode-диалоги";
+    ui.pauseButton.hidden=!running;
+    ui.retryButton.hidden=!progress.failed || running;
+    if (!importJob) {
+      ui.importStatus.textContent="Импорт ещё не запускался.";
+      return;
+    }
+    const label=running?"Импорт выполняется":paused?"Импорт приостановлен":progress.failed?"Импорт завершён с ошибками":"Импорт завершён";
+    const detail=progress.done+"/"+progress.total+" · ошибок: "+progress.failed+
+      (progress.skipped?" · уже обработано: "+progress.skipped:"")+
+      (progress.currentKey&&running?" · текущий: "+(state.chats[progress.currentKey]?.title||progress.currentKey):"");
+    const reason=progress.pauseReason==="unsent-draft"?" · обнаружен незавершённый ввод — ничего не переключено":
+      progress.pauseReason==="history-incomplete"?" · список Google ещё не загружен полностью":
+      progress.pauseReason==="storage-error"?" · ошибка сохранения прогресса":
+      progress.pauseReason==="manual"?" · остановлено пользователем":
+      progress.pauseReason==="restored-backup"?" · восстановлено из резервной копии":"";
+    ui.importStatus.textContent=label+" · "+detail+reason;
+  }
+
+  function isImportRunActive(generation) {
+    return generation===importGeneration && !!importJob && importJob.status==="running";
+  }
+
+  function scheduleHistoryImportStep(delay=0,generation=importGeneration) {
+    if (generation!==importGeneration) return;
+    if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
+    if (!isImportRunActive(generation)) return;
+    importTimer=window.setTimeout(()=>{
+      if (generation!==importGeneration) return;
+      importTimer=null;
+      stepHistoryImport(generation).catch(error=>{
+        if (!isImportRunActive(generation)) return;
+        console.error("[GSACO] Import step failed:",error);
+        pauseHistoryImport("runtime-error");
+        showPageToast("Импорт приостановлен из-за внутренней ошибки. Прогресс сохранён; можно продолжить.");
+      });
+    },Math.max(0,delay));
+  }
+
+  function scrollToImportRow(key) {
+    if (!lastScan || !lastScan.scroller || !lastScan.scroller.isConnected || !importJob) return false;
+    const scroller=lastScan.scroller;
+    const targetPosition=Number(importJob.positions&&importJob.positions[key]);
+    if (!Number.isInteger(targetPosition)||targetPosition<=0) return false;
+    const scrollerRect=scroller.getBoundingClientRect();
+    const metrics=(lastScan.rows||[]).filter(row=>row.el&&row.el.isConnected&&Number.isInteger(row.position)&&row.position>0)
+      .map(row=>{
+        const rect=row.el.getBoundingClientRect();
+        return {position:row.position,top:(Number(scroller.scrollTop)||0)+rect.top-scrollerRect.top,height:rect.height||row.rowHeight||0};
+      }).filter(item=>item.height>0);
+    if (!metrics.length) return false;
+    metrics.sort((a,b)=>a.position-b.position);
+    const slopes=[];
+    for (let i=1;i<metrics.length;i++) {
+      const dp=metrics[i].position-metrics[i-1].position;
+      const dy=metrics[i].top-metrics[i-1].top;
+      if (dp>0&&dy>0) slopes.push(dy/dp);
+    }
+    const fallback=metrics.map(item=>item.height).filter(value=>value>=20&&value<=90);
+    const sorted=slopes.filter(value=>value>=20&&value<=90).sort((a,b)=>a-b);
+    const rowStep=sorted.length?sorted[Math.floor(sorted.length/2)]:
+      (fallback.length?fallback.sort((a,b)=>a-b)[Math.floor(fallback.length/2)]:40);
+    const anchor=metrics[Math.floor(metrics.length/2)];
+    const clientHeight=Math.max(1,Number(scroller.clientHeight)||640);
+    const maxTop=Math.max(0,(Number(scroller.scrollHeight)||0)-clientHeight);
+    const targetTop=Math.max(0,Math.min(maxTop,
+      anchor.top+(targetPosition-anchor.position)*rowStep-clientHeight*0.35
+    ));
+    const currentTop=Number(scroller.scrollTop)||0;
+    if (Math.abs(targetTop-currentTop)<4) return false;
+    scroller.style.scrollBehavior="auto";
+    scroller.scrollTop=targetTop;
+    importJob.locateAttempts=(importJob.locateAttempts||0)+1;
+    importJob.phase="locating";
+    return true;
+  }
+
+  function restoreImportScrollPosition() {
+    if (!importJob || !lastScan || !lastScan.scroller || !lastScan.scroller.isConnected) return;
+    const scroller=lastScan.scroller;
+    const maxTop=Math.max(0,(Number(scroller.scrollHeight)||0)-(Number(scroller.clientHeight)||1));
+    scroller.style.scrollBehavior="auto";
+    scroller.scrollTop=Math.min(importJob.historyScrollTop||0,maxTop);
+    scheduleScan();
+  }
+
+  async function startHistoryImport() {
+    if (importJob && importJob.status==="paused") return resumeHistoryImport();
+    if (importJob && importJob.status==="running") return {started:false,reason:"already-running"};
+    if (!lastScan || !lastScan.complete || lastScan.unclassifiedCount>0 || !lastScan.rows.length) {
+      showPageToast("Импорт пока недоступен: дождитесь полной загрузки истории Google без неизвестных строк.");
+      return {started:false,reason:"history-incomplete"};
+    }
+    if (hasUnsentDraft()) {
+      showPageToast("Сначала отправьте или сохраните черновик. Импорт не будет переключать чат с незавершённым вводом.");
+      return {started:false,reason:"unsent-draft"};
+    }
+    const rows=lastScan.rows.filter(row=>row.key&&isStableChatKey(row.key));
+    const queue=[]; let skipped=0;
+    rows.forEach(row=>{
+      const item=state.chats[row.key]||{};
+      const hasText=typeof item.text==="string"&&item.text.length>=40&&!item.textTruncated;
+      const hasCount=Number.isInteger(item.userMessageCount);
+      if (hasText&&hasCount) skipped++;
+      else queue.push(row.key);
+    });
+    const positions={};
+    rows.forEach((row,index)=>{positions[row.key]=row.position||index+1;});
+    importGeneration+=1;
+    const generation=importGeneration;
+    importJob={
+      schemaVersion:1,status:queue.length?"running":"completed",queue,cursor:0,processed:[],failed:[],
+      total:rows.length,skipped,currentKey:"",positions,locateAttempts:0,busyPasses:0,
+      historyScrollTop:Number(lastScan.scroller&&lastScan.scroller.scrollTop)||0,
+      phase:"idle",attempts:0,captureRetries:0,
+      baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,lastError:"",
+      pauseReason:"",createdAt:Date.now(),updatedAt:Date.now(),finishedAt:queue.length?0:Date.now(),retryRun:0
+    };
+    const saved=await persistImportJob();
+    if (!saved) return {started:false,reason:"storage-error"};
+    if (queue.length) scheduleHistoryImportStep(350,generation);
+    else showPageToast("Все "+rows.length+" доступных диалогов уже имеют текстовый индекс и счётчик.");
+    return {started:queue.length>0,total:rows.length,queued:queue.length,skipped};
+  }
+
+  async function pauseHistoryImport(reason="manual") {
+    if (!importJob || importJob.status!=="running") return {paused:false};
+    importGeneration+=1;
+    if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
+    const saved=await updateImportJob({status:"paused",pauseReason:reason||"manual"});
+    restoreImportScrollPosition();
+    renderImportControls();
+    showPageToast(reason==="unsent-draft"?"Импорт приостановлен: обнаружен незавершённый ввод.":
+      reason==="storage-error"?"Импорт приостановлен: не удалось сохранить прогресс.":
+      "Импорт приостановлен. Прогресс сохранён.");
+    return {paused:true,saved};
+  }
+
+  async function resumeHistoryImport() {
+    if (!importJob || importJob.status!=="paused") return {resumed:false};
+    if (hasUnsentDraft()) {
+      showPageToast("Обнаружен незавершённый ввод. Импорт не возобновлён, чтобы не потерять черновик.");
+      return {resumed:false,reason:"unsent-draft"};
+    }
+    importGeneration+=1;
+    const generation=importGeneration;
+    const saved=await updateImportJob({status:"running",pauseReason:""});
+    if (!saved || !isImportRunActive(generation)) return {resumed:false,reason:"storage-error"};
+    scheduleHistoryImportStep(250,generation);
+    return {resumed:true};
+  }
+
+  async function retryFailedHistoryImport() {
+    if (!importJob || !importJob.failed.length) return {retried:0};
+    const keys=Array.from(new Set(importJob.failed.map(item=>item.key))).filter(isStableChatKey);
+    const positions=Object.fromEntries(keys.map(key=>[key,importJob.positions&&importJob.positions[key]||null]));
+    importGeneration+=1;
+    const generation=importGeneration;
+    importJob={
+      schemaVersion:1,status:keys.length?"running":"completed",queue:keys,cursor:0,processed:[],failed:[],
+      total:keys.length,skipped:0,currentKey:"",positions,locateAttempts:0,busyPasses:0,
+      historyScrollTop:Number(lastScan&&lastScan.scroller&&lastScan.scroller.scrollTop)||0,
+      phase:"idle",attempts:0,captureRetries:0,
+      baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,lastError:"",
+      pauseReason:"",createdAt:importJob.createdAt,updatedAt:Date.now(),finishedAt:keys.length?0:Date.now(),retryRun:(importJob.retryRun||0)+1
+    };
+    const saved=await persistImportJob();
+    if (!saved) return {retried:0,reason:"storage-error"};
+    if (keys.length) scheduleHistoryImportStep(250,generation);
+    return {retried:keys.length};
+  }
+
+  async function failCurrentImportItem(message,generation=importGeneration) {
+    if (!isImportRunActive(generation)) return;
+    const key=importJob.queue[importJob.cursor];
+    if (key) importJob.failed.push({key,attempts:importJob.attempts,error:String(message||"Не удалось открыть диалог").slice(0,300),failedAt:Date.now()});
+    importJob.cursor+=1;
+    importJob.currentKey="";
+    importJob.phase="idle";
+    importJob.attempts=0;
+    importJob.captureRetries=0;
+    importJob.locateAttempts=0;
+    importJob.busyPasses=0;
+    importJob.baselineUrl="";
+    importJob.baselineFingerprint="";
+    importJob.lastFingerprint="";
+    importJob.stablePasses=0;
+    importJob.lastError=String(message||"").slice(0,300);
+    const saved=await persistImportJob();
+    if (!saved || generation!==importGeneration) return;
+    if (importJob.cursor>=importJob.queue.length) restoreImportScrollPosition();
+    scheduleHistoryImportStep(350,generation);
+  }
+
+  async function completeCurrentImportItem(generation=importGeneration) {
+    if (!isImportRunActive(generation)) return;
+    const key=importJob.queue[importJob.cursor];
+    const item=key?state.chats[key]:null;
+    const textTruncated=!!(item&&item.textTruncated);
+    const hasText=!!(item&&typeof item.text==="string"&&item.text.length>=40&&!textTruncated);
+    const hasCount=!!(item&&Number.isInteger(item.userMessageCount));
+    if (!hasText || !hasCount) {
+      if (!textTruncated && importJob.captureRetries<3) {
+        importJob.captureRetries+=1;
+        importJob.phase="stabilizing";
+        importJob.lastError="Ожидание полного текста и/или счётчика";
+        const saved=await persistImportJob();
+        if (!saved || !isImportRunActive(generation)) return;
+        scheduleHistoryImportStep(1600,generation);
+        return;
+      }
+      importJob.processed.push({key,status:"partial",textLength:item&&item.text?item.text.length:0,
+        textTruncated,userMessageCount:hasCount?item.userMessageCount:null,completedAt:Date.now()});
+      importJob.failed.push({
+        key,attempts:importJob.attempts,
+        error:textTruncated?"Текст сессии превышает лимит 100000 символов и сохранён как обрезанный":
+          !hasText&&!hasCount?"Не удалось получить текст и счётчик":
+          !hasText?"Текст сессии не извлечён":"Не распознаны реплики пользователя",
+        failedAt:Date.now(),partial:true
+      });
+    } else {
+      importJob.processed.push({key,status:"complete",textLength:item.text.length,userMessageCount:item.userMessageCount,completedAt:Date.now()});
+    }
+    importJob.cursor+=1;
+    importJob.currentKey="";
+    importJob.phase="idle";
+    importJob.attempts=0;
+    importJob.captureRetries=0;
+    importJob.locateAttempts=0;
+    importJob.busyPasses=0;
+    importJob.baselineUrl="";
+    importJob.baselineFingerprint="";
+    importJob.lastFingerprint="";
+    importJob.stablePasses=0;
+    importJob.lastError="";
+    if (importJob.cursor>=importJob.queue.length) {
+      importJob.status="completed";
+      importJob.finishedAt=Date.now();
+    }
+    const saved=await persistImportJob();
+    if (!saved || generation!==importGeneration) return;
+    render();
+    if (importJob.status==="running") scheduleHistoryImportStep(450,generation);
+    else {
+      restoreImportScrollPosition();
+      showPageToast("Импорт завершён: "+importJob.processed.length+" обработано, "+importJob.failed.length+" ошибок.");
+    }
+  }
+
+  function importPageIsBusy(root) {
+    return Array.from((root||document).querySelectorAll('[aria-busy="true"],[role="progressbar"],[data-loading="true"]')).some(node=>{
+      const rect=node.getBoundingClientRect(),style=window.getComputedStyle(node);
+      return rect.width>0&&rect.height>0&&style.display!=="none"&&style.visibility!=="hidden";
+    });
+  }
+
+  async function stepHistoryImport(generation=importGeneration) {
+    if (!isImportRunActive(generation)) return;
+    if (activePriming || !lastScan) {
+      scheduleHistoryImportStep(1100,generation);
+      return;
+    }
+    if (hasUnsentDraft()) {
+      await pauseHistoryImport("unsent-draft");
+      return;
+    }
+    if (importJob.cursor>=importJob.queue.length) {
+      importJob.status="completed";
+      importJob.finishedAt=Date.now();
+      importJob.currentKey="";
+      const saved=await persistImportJob();
+      if (!saved || generation!==importGeneration) return;
+      restoreImportScrollPosition();
+      render();
+      showPageToast("Импорт завершён: "+importJob.processed.length+" обработано, "+importJob.failed.length+" ошибок.");
+      return;
+    }
+
+    const key=importJob.queue[importJob.cursor];
+    importJob.currentKey=key;
+    const freshScan=scanHistory();
+    if (freshScan) { lastScan=freshScan; region=freshScan.region; }
+    if (!isImportTargetLoaded(key)) {
+      if (importJob.phase!=="opening") {
+        importJob.phase="opening";
+        importJob.attempts=0;
+        importJob.baselineUrl=location.href;
+        importJob.baselineFingerprint=getPageFingerprint();
+        importJob.lastFingerprint="";
+        importJob.stablePasses=0;
+        importJob.busyPasses=0;
+      }
+      if (importJob.attempts>=3) {
+        await failCurrentImportItem("Не удалось подтвердить открытие нужной Google AI Mode-сессии.",generation);
+        return;
+      }
+      const row=findNativeRow(key);
+      if (!row) {
+        if (importJob.locateAttempts<8 && scrollToImportRow(key)) {
+          const saved=await persistImportJob();
+          if (!saved || !isImportRunActive(generation)) return;
+          scheduleHistoryImportStep(650,generation);
+          return;
+        }
+        importJob.attempts+=1;
+        const saved=await persistImportJob();
+        if (!saved || !isImportRunActive(generation)) return;
+        if (importJob.attempts>=3) await failCurrentImportItem("Строку диалога не удалось повторно найти в виртуализированной истории Google.",generation);
+        else scheduleHistoryImportStep(1400,generation);
+        return;
+      }
+      importJob.locateAttempts=0;
+      importJob.attempts+=1;
+      const saved=await persistImportJob();
+      if (!saved || !isImportRunActive(generation)) return;
+      // The import fallback may rely on a native-row click when Google omits
+      // the thread ID from the conversation DOM. Clear stale evidence first.
+      pendingCurrentKey=null;
+      pendingCurrentHref="";
+      if (!isImportRunActive(generation)) return;
+      clickNative(row);
+      scheduleHistoryImportStep(1800,generation);
+      return;
+    }
+
+    const root=currentConversationRoot();
+    if (importPageIsBusy(root)) {
+      importJob.busyPasses=(importJob.busyPasses||0)+1;
+      if (importJob.busyPasses>=25) {
+        await failCurrentImportItem("Google не завершил загрузку диалога за отведённое время.",generation);
+        return;
+      }
+      const saved=await persistImportJob();
+      if (!saved || !isImportRunActive(generation)) return;
+      scheduleHistoryImportStep(1400,generation);
+      return;
+    }
+    importJob.busyPasses=0;
+    const fingerprint=getPageFingerprint();
+    if (fingerprint===importJob.lastFingerprint && fingerprint!==importJob.baselineFingerprint) {
+      importJob.stablePasses+=1;
+    } else {
+      importJob.lastFingerprint=fingerprint;
+      importJob.stablePasses=0;
+    }
+    importJob.phase="stabilizing";
+    if (importJob.stablePasses<1) {
+      const saved=await persistImportJob();
+      if (!saved || !isImportRunActive(generation)) return;
+      scheduleHistoryImportStep(1300,generation);
+      return;
+    }
+    if (!isImportRunActive(generation)) return;
+    const capture=await captureCurrentPage();
+    if (!isImportRunActive(generation) || (capture && capture.reason==="storage-error")) return;
+    await completeCurrentImportItem(generation);
+  }
+
   function buildDataBackup() {
     return {
       format:BACKUP_FORMAT,
@@ -497,7 +1114,8 @@
       data:{
         [FOLDERS_KEY]:state.folders,
         [CHATS_KEY]:state.chats,
-        [UI_KEY]:{open:true,diagHidden:false,diagVersion:VERSION,messageFilter:uiPrefs.messageFilter}
+        [UI_KEY]:{open:true,diagHidden:false,diagVersion:VERSION,messageFilter:uiPrefs.messageFilter},
+        [IMPORT_KEY]:importJob
       }
     };
   }
@@ -515,7 +1133,7 @@
     if (!isPlainRecord(backup) || backup.format!==BACKUP_FORMAT) {
       throw new Error("Это не резервная копия Google Search AI Chat Organizer.");
     }
-    if (backup.formatVersion!==BACKUP_FORMAT_VERSION) {
+    if (![1,BACKUP_FORMAT_VERSION].includes(backup.formatVersion)) {
       throw new Error("Неподдерживаемая версия резервной копии: "+String(backup.formatVersion)+".");
     }
     if (!isPlainRecord(backup.data) || !Array.isArray(backup.data[FOLDERS_KEY]) ||
@@ -525,8 +1143,18 @@
     return {
       folders:backup.data[FOLDERS_KEY],
       chats:backup.data[CHATS_KEY],
-      ui:isPlainRecord(backup.data[UI_KEY])?backup.data[UI_KEY]:{}
+      ui:isPlainRecord(backup.data[UI_KEY])?backup.data[UI_KEY]:{},
+      importJob:backup.formatVersion>=2?normalizeImportJob(backup.data[IMPORT_KEY]):null
     };
+  }
+
+  function pauseRestoredImportJob(job) {
+    if (!job) return null;
+    return Object.assign({},job,{
+      status:"paused",pauseReason:"restored-backup",currentKey:"",phase:"idle",
+      attempts:0,captureRetries:0,locateAttempts:0,busyPasses:0,
+      baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0
+    });
   }
 
   async function restoreDataBackup(input,requireConfirmation=true) {
@@ -543,13 +1171,16 @@
     const filter=["all","single","multi","unknown"].includes(incoming.ui.messageFilter)?incoming.ui.messageFilter:"all";
     const nextUi={open:true,diagHidden:false,diagVersion:VERSION,messageFilter:filter};
     await storageQueue;
-    await storageSet({[FOLDERS_KEY]:incoming.folders,[CHATS_KEY]:incoming.chats,[UI_KEY]:nextUi});
+    incoming.importJob=pauseRestoredImportJob(incoming.importJob);
+    dataEpoch=Date.now().toString(36)+"-"+makeId();
+    await storageSet({[FOLDERS_KEY]:incoming.folders,[CHATS_KEY]:incoming.chats,[UI_KEY]:nextUi,[IMPORT_KEY]:incoming.importJob,[DATA_EPOCH_KEY]:dataEpoch});
     state.folders=[];
     state.chats={};
     uiPrefs.open=true;
     uiPrefs.diagHidden=false;
     uiPrefs.messageFilter=filter;
     await loadState();
+    if (importJob) { importJob=pauseRestoredImportJob(importJob); await persistImportJob(); }
     openFolders.clear();
     currentKey=null;
     pendingCurrentKey=null;
@@ -636,30 +1267,6 @@
       (document.body||document.documentElement).appendChild(input);
       input.click();
     });
-  }
-
-  function closeDataTransferMenu() {
-    const menu=ui&&ui.panel&&ui.panel.querySelector(".data-menu");
-    if (menu) menu.remove();
-  }
-
-  function toggleDataTransferMenu() {
-    if (!ui || !ui.panel) return;
-    if (ui.panel.querySelector(".data-menu")) { closeDataTransferMenu(); return; }
-    const menu=createElement("div","data-menu");
-    menu.append(
-      createElement("strong","","Данные органайзера"),
-      createElement("p","data-menu-note","Перенос между браузерами и резервная копия папок, индекса и настроек."),
-      createButton("Сохранить копию JSON","Выбрать диск, папку и имя файла",()=>{
-        closeDataTransferMenu();
-        saveDataBackup().catch(error=>showPageToast("Не удалось сохранить копию: "+error.message));
-      },"data-menu-button"),
-      createButton("Восстановить из JSON","Выбрать файл копии и заменить данные этого браузера",()=>{
-        closeDataTransferMenu();
-        chooseDataBackupFile().catch(error=>showPageToast("Не удалось восстановить копию: "+error.message));
-      },"data-menu-button")
-    );
-    ui.panel.appendChild(menu);
   }
 
 
@@ -872,8 +1479,12 @@
     const googleCount = lastScan && lastScan.complete ? lastScan.rows.length : null;
     const googleLabel = googleCount === null ? "Google: список загружается" : "Google: " + googleCount;
     const loadingLabel = primingProgress ? " · подгрузка " + primingProgress.rows.size + (primingProgress.expectedCount ? "/" + primingProgress.expectedCount : "") : "";
+    const archived=Object.values(state.chats).filter(item=>item&&item.missing).length;
+    const pendingDeletion=Object.values(state.chats).filter(item=>item&&item.missingPending&&!item.missing).length;
     setStatus(googleLabel + " · в базе: " + all.length + " · 1 реплика: " + oneTurn + " · 2+: " + multiTurn +
-      " · не рассчитано: " + unknown + " · без ID скрыто: " + unverified + " · текст: " + indexed + loadingLabel);
+      " · не рассчитано: " + unknown + " · без ID скрыто: " + unverified + " · текст: " + indexed +
+      (pendingDeletion?" · проверка удаления: "+pendingDeletion:"") +
+      (archived?" · скрыто после Google Delete: "+archived+" (локальный архив сохранён)":"") + loadingLabel);
   }
 
   function createInterface() {
@@ -890,11 +1501,11 @@
       "* { box-sizing:border-box; } [hidden] { display:none !important; }",
       ".wrap { height:100%; color-scheme:light; --gsaco-text:#202124; --gsaco-bg:#fff; --gsaco-border:#dadce0; --gsaco-muted:#5f6368; --gsaco-input:#fff; --gsaco-hover:#f1f3f4; --gsaco-link:#1a73e8; }",
       ".wrap.dark { color-scheme:dark; --gsaco-text:#e8eaed; --gsaco-bg:#202124; --gsaco-border:#5f6368; --gsaco-muted:#bdc1c6; --gsaco-input:#292a2d; --gsaco-hover:#303134; --gsaco-link:#8ab4f8; }",
-      ".panel { position:relative; display:flex; flex-direction:column; height:100%; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:12px; padding:10px; font:13px/1.4 Arial,sans-serif; min-width:0; }",
+      ".panel { display:flex; flex-direction:column; height:100%; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:12px; padding:10px; font:13px/1.4 Arial,sans-serif; min-width:0; }",
       ".bar { display:block; width:100%; height:34px; color:var(--gsaco-text); background:var(--gsaco-bg); border:1px solid var(--gsaco-border); border-radius:10px; font:12px Arial,sans-serif; cursor:pointer; }",
       ".header-action { border:1px solid var(--gsaco-border); border-radius:7px; padding:5px 7px; background:var(--gsaco-input); color:var(--gsaco-muted); font-size:10px; }",
       ".toast { display:none; flex:0 0 auto; margin-top:6px; padding:7px 8px; border:1px solid var(--gsaco-border); border-radius:7px; background:var(--gsaco-hover); color:var(--gsaco-text); font-size:10px; } .toast.visible { display:block; }",
-      ".data-menu { position:absolute; z-index:30; top:42px; right:40px; width:205px; padding:9px; display:flex; flex-direction:column; gap:7px; border:1px solid var(--gsaco-border); border-radius:9px; background:var(--gsaco-bg); color:var(--gsaco-text); box-shadow:0 4px 18px #0005; } .data-menu strong { font-size:11px; } .data-menu-note { margin:0; color:var(--gsaco-muted); font-size:10px; line-height:1.35; } .data-menu-button { border:1px solid var(--gsaco-border); border-radius:7px; background:var(--gsaco-input); color:var(--gsaco-text); padding:7px; font-size:11px; text-align:left; } .data-menu-button:hover { background:var(--gsaco-hover); }",
+      ".data-actions { flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:0 0 7px; } .data-action { display:flex; align-items:center; justify-content:center; min-width:0; height:30px; padding:0 5px; border:1px solid var(--gsaco-border); border-radius:8px; background:var(--gsaco-input); color:var(--gsaco-text); font-size:10px; white-space:nowrap; } .data-action:hover { background:var(--gsaco-hover); } .import-actions { flex:0 0 auto; display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:5px; margin:0 0 4px; } .import-action { min-width:0; height:29px; padding:0 6px; border:1px solid var(--gsaco-border); border-radius:7px; background:var(--gsaco-input); color:var(--gsaco-text); font-size:10px; white-space:nowrap; } .import-action.primary-import { border-color:#1a73e8; color:#1a73e8; font-weight:600; } .import-action:disabled { opacity:.55; cursor:default; } .import-status { flex:0 0 auto; margin:0 0 7px; min-height:13px; color:var(--gsaco-muted); font-size:9px; line-height:1.35; }",
       ".header { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }",
       ".brand { min-width:0; } .brand strong { display:block; font-size:13px; font-weight:700; } .brand small { display:block; color:var(--gsaco-muted); font-size:10px; }",
       ".header-actions { display:flex; align-items:center; gap:4px; }",
@@ -928,11 +1539,34 @@
     const headerActions = createElement("div", "header-actions");
     headerActions.append(
       createButton("+ Папка", "Создать папку верхнего уровня", () => addFolder(), "primary"),
-      createButton("⇄", "Резервная копия и перенос данных между браузерами", () => toggleDataTransferMenu(), "header-action"),
       createButton("i", "Диагностика: показать или скрыть панель и снимок DOM", () => toggleDiagnostics(), "header-action"),
       createButton("⌃", "Свернуть органайзер и показать родной список Google", () => setOpen(false))
     );
     header.append(brand, headerActions);
+
+    const dataActions=createElement("div","data-actions");
+    dataActions.append(
+      createButton("↓ Сохранить","Сохранить резервную копию JSON в выбранное место",()=>{
+        saveDataBackup().catch(error=>showPageToast("Не удалось сохранить копию: "+error.message));
+      },"data-action"),
+      createButton("↑ Восстановить","Восстановить данные из выбранного JSON-файла",()=>{
+        chooseDataBackupFile().catch(error=>showPageToast("Не удалось восстановить копию: "+error.message));
+      },"data-action")
+    );
+
+    const importActions=createElement("div","import-actions");
+    const importButton=createButton("Импорт истории","Последовательно открыть доступные диалоги и сохранить текст/счётчики",()=>{
+      if (importJob && importJob.status==="paused") resumeHistoryImport();
+      else startHistoryImport();
+    },"import-action primary-import");
+    const pauseButton=createButton("Пауза","Приостановить импорт с сохранением прогресса",()=>pauseHistoryImport("manual"),"import-action");
+    const retryButton=createButton("Retry","Повторить диалоги, которые не удалось прочитать",()=>retryFailedHistoryImport(),"import-action");
+    pauseButton.hidden=true;
+    retryButton.hidden=true;
+    importActions.append(importButton,pauseButton,retryButton);
+    const importStatus=createElement("div","import-status");
+    importStatus.setAttribute("role","status");
+    importStatus.setAttribute("aria-live","polite");
 
     const searchWrap = createElement("label", "search-wrap");
     searchWrap.appendChild(createElement("span", "search-icon", "⌕"));
@@ -970,12 +1604,13 @@
     const toast = createElement("div", "toast");
     toast.setAttribute("role","status");
     toast.setAttribute("aria-live","polite");
-    panel.append(header, searchWrap, filterWrap, tree, status, toast);
+    panel.append(header, dataActions, importActions, importStatus, searchWrap, filterWrap, tree, status, toast);
     const bar = createButton("⌄ Папки AI-чатов — открыть органайзер", "Развернуть органайзер вместо списка Google", () => setOpen(true), "bar");
     bar.hidden = true;
     wrap.append(panel, bar);
     shadow.appendChild(wrap);
-    ui = { wrap:wrap, panel, bar, tree, status, toast, search, filter };
+    ui = { wrap:wrap, panel, bar, tree, status, toast, search, filter, importButton, pauseButton, retryButton, importStatus };
+    renderImportControls();
     render();
   }
 
@@ -1138,10 +1773,17 @@
     } catch (_error) {}
     const idDetails = attributeIdDetails(el);
     const id = idDetails.value;
+    const positionNode=el.matches("[role='listitem']")?el:el.closest("[role='listitem']");
+    const positionValue=Number(positionNode&&positionNode.getAttribute("aria-posinset"));
+    const setSizeValue=Number(positionNode&&positionNode.getAttribute("aria-setsize"));
+    const rowRect=el.getBoundingClientRect();
     const threadId = id || (urlKey ? urlKey.slice(3) : "");
     const base = id ? "id:" + id : urlKey;
     return { el, title, href, urlKey, threadId, base, hasUrl:!!href, hasId:!!id, identityStatus,
       identitySource:id ? idDetails.name : (urlKey ? "href:mtid" : (identityStatus === "query-only" ? "q-only" : "unknown")),
+      position:Number.isInteger(positionValue)&&positionValue>0?positionValue:null,
+      setSize:Number.isInteger(setSizeValue)&&setSizeValue>0?setSizeValue:null,
+      rowHeight:Number.isFinite(rowRect.height)&&rowRect.height>0?rowRect.height:null,
       key:base };
   }
 
@@ -1172,88 +1814,111 @@
   }
 
   function applyScan(scan) {
-    const now = Date.now();
-    const entries = state.chats;
-    const scanKeys = new Set(scan.rows.map((row) => row.key));
-    let changed = false;
+    const now=Date.now();
+    const entries=state.chats;
+    const rows=Array.isArray(scan.rows)?scan.rows:[];
+    const scanKeys=new Set(rows.map(row=>row.key));
+    const observationId=scan.observationId||("scan-"+(++reconciliationObservationSerial));
+    let changed=false;
 
-    scan.rows.forEach((row, index) => {
+    rows.forEach((row,index)=>{
       if (!isStableChatKey(row.key)) return;
-      let item = entries[row.key];
+      let item=entries[row.key];
       if (!item) {
-        const candidates = Object.keys(entries).filter((key) => key !== row.key && isStableChatKey(key));
-        const matchingThread = candidates.filter((key) =>
-          (entries[key].threadId && entries[key].threadId === row.threadId) ||
-          toStableThreadKey(entries[key].url || key) === row.key
+        const candidates=Object.keys(entries).filter(key=>key!==row.key&&isStableChatKey(key));
+        const matchingThread=candidates.filter(key=>
+          (entries[key].threadId&&entries[key].threadId===row.threadId)||
+          toStableThreadKey(entries[key].url||key)===row.key
         );
-        const oldKey = matchingThread.length === 1 ? matchingThread[0] : null;
+        const oldKey=matchingThread.length===1?matchingThread[0]:null;
         if (oldKey) {
-          item = entries[oldKey];
+          item=entries[oldKey];
           delete entries[oldKey];
-          entries[row.key] = item;
-          renameKeyInFolders(state.folders, oldKey, row.key);
+          entries[row.key]=item;
+          renameKeyInFolders(state.folders,oldKey,row.key);
         } else {
-          item = {
-            title: row.title, text: "", updatedAt: now, url: row.href,
-            threadId: row.threadId || "", order: index, missing: false, missingScanCount: 0,
-            userMessageCount: null, countSource: "unknown", classification: "unknown"
+          item={
+            title:row.title,text:"",textTruncated:false,updatedAt:now,url:row.href,
+            threadId:row.threadId||"",order:index,missing:false,missingPending:false,
+            missingScanCount:0,missingSince:0,missingLastObservationId:"",googleMissingAt:0,
+            userMessageCount:null,countSource:"unknown",classification:"unknown"
           };
-          entries[row.key] = item;
+          entries[row.key]=item;
         }
-        changed = true;
+        changed=true;
       }
 
-      if (item.title !== row.title || item.order !== index || item.missing || item.missingScanCount || item.missingSince ||
-          (row.href && item.url !== row.href) || (row.threadId && item.threadId !== row.threadId)) changed = true;
-      item.title = row.title;
-      item.order = index;
-      item.missing = false;
-      item.missingScanCount = 0;
-      item.missingSince = 0;
-      if (row.href) item.url = row.href;
-      if (row.threadId) item.threadId = row.threadId;
+      const rowChanged=item.title!==row.title||item.order!==index||
+        (row.href&&item.url!==row.href)||(row.threadId&&item.threadId!==row.threadId);
+      const wasMissing=item.missing||item.missingPending;
+      if (rowChanged||wasMissing) {
+        item.updatedAt=now;
+        changed=true;
+      }
+      item.title=row.title;
+      item.order=index;
+      item.missing=false;
+      item.missingPending=false;
+      item.missingScanCount=0;
+      item.missingSince=0;
+      item.missingLastObservationId="";
+      item.googleMissingAt=0;
+      if (row.href) item.url=row.href;
+      if (row.threadId) item.threadId=row.threadId;
     });
 
-    // A deleted Google conversation is removed from local cache and folder bindings
-    // only after two consecutive complete scans that contain no unclassified rows.
-    if (scan.complete && scan.rows.length > 0 && scan.unclassifiedCount === 0) {
-      Object.keys(entries).forEach((key) => {
-        if (!isStableChatKey(key) || scanKeys.has(key)) return;
-        const item = entries[key];
-        const firstMissingAt = Number(item.missingSince) || 0;
-        if (!firstMissingAt) {
-          item.missing = true;
-          item.missingScanCount = 1;
-          item.missingSince = now;
-          changed = true;
-        } else if (now - firstMissingAt >= 2200) {
-          removeChatFromFolders(state.folders, key);
-          delete entries[key];
-          changed = true;
+    const canConfirmAbsence=!!(scan.complete&&rows.length>0&&scan.unclassifiedCount===0);
+    if (canConfirmAbsence) {
+      Object.keys(entries).forEach(key=>{
+        if (!isStableChatKey(key)||scanKeys.has(key)) return;
+        const item=entries[key];
+        if (item.missing) return;
+        if (!item.missingPending) {
+          item.missingPending=true;
+          item.missingScanCount=1;
+          item.missingSince=now;
+          item.missingLastObservationId=observationId;
+          item.updatedAt=now;
+          changed=true;
+          return;
+        }
+        if (item.missingLastObservationId===observationId) return;
+        item.missingLastObservationId=observationId;
+        item.missingScanCount=Math.max(1,Number(item.missingScanCount)||1)+1;
+        if (item.missingScanCount>=2&&now-(Number(item.missingSince)||now)>=2200) {
+          // Google controls visibility. Keep local text and folder bindings as a hidden recovery archive.
+          item.missing=true;
+          item.missingPending=false;
+          item.googleMissingAt=now;
+          item.updatedAt=now;
+          changed=true;
         }
       });
     } else {
-      // A partial/unknown/empty scan breaks the deletion-confirmation sequence.
-      Object.keys(entries).forEach((key) => {
-        const item = entries[key];
-        if (!isStableChatKey(key) || !item.missing) return;
-        if (item.missingScanCount || item.missingSince) {
-          item.missingScanCount = 0;
-          item.missingSince = 0;
-          changed = true;
-        }
+      // Partial, empty or ambiguous scans cancel only pending deletion; confirmed archive entries
+      // stay hidden until the exact stable ID returns in a complete Google snapshot.
+      Object.keys(entries).forEach(key=>{
+        const item=entries[key];
+        if (!isStableChatKey(key)||!item.missingPending) return;
+        item.missingPending=false;
+        item.missingScanCount=0;
+        item.missingSince=0;
+        item.missingLastObservationId="";
+        item.updatedAt=now;
+        changed=true;
       });
     }
+    scheduleMissingConfirmationScan();
     return changed;
   }
 
   function findNativeRow(key) {
     if (!isStableChatKey(key)) return null;
-    const live = lastScan && lastScan.rows.find((row) => row.key === key && row.el.isConnected);
+    const live = lastScan && lastScan.rows.find((row) => row.key === key && row.el && row.el.isConnected);
     if (live) return live.el;
     const fresh = scanHistory();
     if (!fresh) return null;
-    const match = fresh.rows.find((row) => row.key === key);
+    const match = fresh.rows.find((row) => row.key === key && row.el && row.el.isConnected);
     return match ? match.el : null;
   }
 
@@ -1775,13 +2440,18 @@
     return urlKey||null;
   }
 
-  function extractPageText() {
+  function extractPageTextDetails() {
     const source=currentConversationRoot();
-    if (!source) return "";
+    if (!source) return {text:"",truncated:false};
     const clone=source.cloneNode(true);
     clone.querySelectorAll("#google-search-ai-chat-organizer,script,style,noscript,nav,header,footer,[role='navigation']").forEach(node=>node.remove());
     const raw=String(clone.innerText||clone.textContent||"").replace(/\u00a0/g," ");
-    return raw.split("\n").map(line=>line.replace(/[ \t]+/g," ").trim()).filter(Boolean).join("\n").slice(0,MAX_INDEX_TEXT);
+    const normalized=raw.split("\n").map(line=>line.replace(/[ \t]+/g," ").trim()).filter(Boolean).join("\n");
+    return {text:normalized.slice(0,MAX_INDEX_TEXT),truncated:normalized.length>MAX_INDEX_TEXT};
+  }
+
+  function extractPageText() {
+    return extractPageTextDetails().text;
   }
 
   function scheduleCapture() {
@@ -1789,40 +2459,51 @@
     captureTimer = window.setTimeout(captureCurrentPage, 1200);
   }
 
-  function captureCurrentPage() {
-    if (!isCurrentAiPage()) { lastCaptureDebug="skipped:not-ai-page"; updateDetectionDiagnostic(lastScan); return; }
-    if (isTemporaryThread()) { lastCaptureDebug="skipped:temporary-thread"; updateDetectionDiagnostic(lastScan); return; }
+  async function captureCurrentPage() {
+    if (!isCurrentAiPage()) { lastCaptureDebug="skipped:not-ai-page"; updateDetectionDiagnostic(lastScan); return {ok:false,reason:"not-ai-page"}; }
+    if (isTemporaryThread()) { lastCaptureDebug="skipped:temporary-thread"; updateDetectionDiagnostic(lastScan); return {ok:false,reason:"temporary-thread"}; }
     const key=resolveCurrentKey();
+    if (importJob && importJob.status==="running" && importJob.currentKey &&
+        !isImportTargetLoaded(importJob.currentKey)) {
+      lastCaptureDebug="import-waiting-for-target:"+importJob.currentKey;
+      updateDetectionDiagnostic(lastScan);
+      return {ok:false,reason:"import-waiting-for-target"};
+    }
     if (!key||!isStableChatKey(key)) {
       lastCaptureDebug="skipped:no-stable-current-key";
       updateDetectionDiagnostic(lastScan);
-      return;
+      return {ok:false,reason:"no-stable-current-key"};
     }
     const root=currentConversationRoot();
-    const text=extractPageText();
+    const extracted=extractPageTextDetails();
+    const text=extracted.text;
     const stats=countUserTurns(root);
     const threadId=currentThreadId();
     const previous=state.chats[key]||{
-      title:pageTitle()||titleForUrl(key),text:"",updatedAt:0,url:"",
+      title:pageTitle()||titleForUrl(key),text:"",textTruncated:false,updatedAt:0,url:"",
       threadId:"",order:null,missing:false,userMessageCount:null,
       countSource:"unknown",classification:"unknown"
     };
     const nextCount=Number.isInteger(stats.count)?stats.count:previous.userMessageCount;
     const nextClassification=nextCount===null?"unknown":(nextCount>=2?"multi-turn":"single-turn");
     const textChanged=text.length>=40&&text!==previous.text;
+    const nextTruncated=text.length>=40?extracted.truncated:!!previous.textTruncated;
+    const truncationChanged=nextTruncated!==!!previous.textTruncated;
     const countChanged=nextCount!==previous.userMessageCount||
       (Number.isInteger(stats.count)&&stats.source!==previous.countSource);
     lastCaptureDebug="key="+key+" · root="+(root?root.tagName.toLowerCase():"none")+
       " · markers="+stats.count+"/"+stats.source+" · textLength="+text.length+
+      (nextTruncated?" · truncated":"")+
       " · previous="+previous.userMessageCount+"/"+previous.countSource;
-    if (!textChanged&&!countChanged&&(!threadId||previous.threadId===threadId)) {
+    if (!textChanged&&!countChanged&&!truncationChanged&&(!threadId||previous.threadId===threadId)) {
       lastCaptureDebug+=" · unchanged";
       updateDetectionDiagnostic(lastScan);
-      return;
+      return {ok:true,unchanged:true,key};
     }
     state.chats[key]=Object.assign({},previous,{
       text:textChanged?text:previous.text,
-      updatedAt:textChanged||countChanged?Date.now():previous.updatedAt,
+      textTruncated:nextTruncated,
+      updatedAt:textChanged||countChanged||truncationChanged?Date.now():previous.updatedAt,
       threadId:threadId||previous.threadId,
       url:previous.url||location.href,
       userMessageCount:nextCount,
@@ -1830,13 +2511,16 @@
       classification:nextClassification
     });
     lastCaptureDebug+=" · saved="+nextCount+"/"+state.chats[key].countSource;
-    const keys=Object.keys(state.chats).filter(isStableChatKey)
-      .sort((a,b)=>(state.chats[b].updatedAt||0)-(state.chats[a].updatedAt||0));
-    keys.slice(MAX_INDEXED_CHATS).forEach(oldKey=>{if(oldKey!==key)state.chats[oldKey].text="";});
-    persist();
     currentKey=key;
     render();
+    const saved=await persist();
+    if (!saved) {
+      lastCaptureDebug+=" · storage-error";
+      updateDetectionDiagnostic(lastScan);
+      return {ok:false,reason:"storage-error",key};
+    }
     updateDetectionDiagnostic(lastScan);
+    return {ok:true,saved:true,key,textLength:text.length,textTruncated:nextTruncated};
   }
 
   function scanForChats() {
@@ -1848,6 +2532,7 @@
       if (missCount >= 3) teardown();
     } else {
       missCount = 0;
+      scan.observationId="reconcile-"+(++reconciliationObservationSerial);
       lastScan = scan;
       region = scan.region;
       ensureInterface();
@@ -1892,7 +2577,9 @@
   async function init() {
     try { await loadState(); }
     catch (error) { console.warn("[GSACO] Could not load local data:", error); state.folders = []; state.chats = {}; }
+    setupStorageSync();
     scanForChats();
+    if (importJob && importJob.status==="running") scheduleHistoryImportStep(1800);
     if (document.documentElement) {
       observer = new MutationObserver((mutations) => {
         if (mutations.every(isOwnMutation)) return;
@@ -1910,6 +2597,8 @@
     window.addEventListener("popstate", scheduleScan);
     window.addEventListener("hashchange", scheduleScan);
     window.addEventListener("pageshow", scheduleScan);
+    window.addEventListener("focus",()=>{scheduleScan();if(document.visibilityState==="visible")scheduleCapture();});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){scheduleScan();scheduleCapture();}});
     window.addEventListener("resize", positionHost);
     window.setInterval(positionHost, 400);      // sidebar collapse/expand animations
     window.setInterval(scheduleScan, 2500);     // class-only changes are not observed
@@ -1926,7 +2615,26 @@
       currentThreadId: currentThreadId, currentThreadDetails: currentThreadDetails, resolveCurrentKey: resolveCurrentKey, isTemporaryThread: isTemporaryThread, getLastCaptureDebug: () => lastCaptureDebug,
       exportChat: exportChat, toggleDiagnostics: toggleDiagnostics, getLauncher: () => launcher, getPageToast: () => pageToast, getCurrentKey: () => currentKey,
       buildDataBackup: buildDataBackup, parseDataBackup: parseDataBackup, restoreDataBackup: restoreDataBackup,
-      saveDataBackup: saveDataBackup, toggleDataTransferMenu: toggleDataTransferMenu
+      saveDataBackup: saveDataBackup, chooseDataBackupFile: chooseDataBackupFile,
+      startHistoryImport:startHistoryImport,pauseHistoryImport:pauseHistoryImport,
+      resumeHistoryImport:resumeHistoryImport,retryFailedHistoryImport:retryFailedHistoryImport,
+      getImportProgress:getImportProgress,getImportJob:()=>importJob,
+      setImportScanForTest:(scan)=>{lastScan=scan;region=scan&&scan.region||region;},
+      setImportJobForTest:(job)=>{importGeneration+=1;importJob=normalizeImportJob(job);renderImportControls();},
+      getPageFingerprint:getPageFingerprint,hasUnsentDraft:hasUnsentDraft,
+      stepHistoryImport:stepHistoryImport,completeCurrentImportItem:completeCurrentImportItem,
+      isImportTargetLoaded:isImportTargetLoaded,scrollToImportRow:scrollToImportRow,normalizeImportJob:normalizeImportJob,
+      pauseRestoredImportJob:pauseRestoredImportJob,
+      handleExternalStorageChanges:handleExternalStorageChanges,
+      setImportPrimingForTest:()=>{activePriming=null;},
+      flushStorageForTest:()=>storageQueue,
+      findNativeRow:findNativeRow,
+      startHistoryImport:startHistoryImport,pauseHistoryImport:pauseHistoryImport,
+      resumeHistoryImport:resumeHistoryImport,retryFailedHistoryImport:retryFailedHistoryImport,
+      getImportProgress:getImportProgress,getImportJob:()=>importJob,
+      setImportScanForTest:(scan)=>{lastScan=scan;region=scan&&scan.region||region;},
+      hasUnsentDraft:hasUnsentDraft,stepHistoryImport:stepHistoryImport,
+      isImportTargetLoaded:isImportTargetLoaded,scrollToImportRow:scrollToImportRow,normalizeImportJob:normalizeImportJob
     });
   } else {
     init();
