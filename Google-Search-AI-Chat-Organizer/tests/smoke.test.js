@@ -562,6 +562,62 @@ test("restoring data in another tab uses the data epoch to replace rather than m
   assert.equal(T.state.chats["id:thread-0"],undefined,"restore epoch replaces stale chats instead of merging them back");
   assert.equal(T.state.folders[0].id,"imported");
 });
+test("pending current-chat key waits for changed transcript before capture when Google route has no stable ID",async()=>{
+  const {w,T}=await boot({titles:["Clicked history row"]});
+  const main=w.document.querySelector("main");
+  const baseline=main.textContent;
+  w.document.querySelector("nav button[data-thread-id='thread-0']").click();
+
+  const before=await T.captureCurrentPage();
+  assert.equal(before.reason,"no-stable-current-key","old transcript must not be captured under the newly clicked key");
+  assert.equal(T.state.chats["id:thread-0"].text,"");
+
+  main.innerHTML=[
+    '<div data-message-author-role="user">A new conversation question after the native row click.</div>',
+    '<div data-message-author-role="assistant">A distinct answer belonging to the opened conversation.</div>'
+  ].join("");
+  assert.notEqual(main.textContent,baseline);
+  const after=await T.captureCurrentPage();
+  assert.equal(after.key,"id:thread-0");
+  assert.equal(T.state.chats["id:thread-0"].userMessageCount,1);
+  assert.match(T.state.chats["id:thread-0"].text,/new conversation question/i);
+});
+test("pending current-chat key is discarded after an unrelated SPA route change without stable identity",async()=>{
+  const {w,T}=await boot({titles:["Previously clicked row"]});
+  const main=w.document.querySelector("main");
+  main.textContent="Previous chat transcript with enough body text to be a valid conversation transcript.";
+  w.document.querySelector("nav button[data-thread-id='thread-0']").click();
+
+  w.history.pushState({},"","/search?udm=50&q=unrelated-new-chat");
+  main.innerHTML=[
+    '<div data-message-author-role="user">A different question from a different conversation.</div>',
+    '<div data-message-author-role="assistant">A different answer from that conversation.</div>'
+  ].join("");
+  const capture=await T.captureCurrentPage();
+  assert.equal(capture.reason,"no-stable-current-key");
+  assert.equal(T.state.chats["id:thread-0"].text,"","new transcript must never be attached to a stale pending ID");
+  assert.match(T.getLastCaptureDebug(),/no-stable-current-key/);
+});
+test("fresh native-row click overrides a stale route ID only after the new transcript changes",async()=>{
+  const {w,T}=await boot({titles:["Next conversation"],url:"https://www.google.com/search?udm=50&mtid=old-route-id"});
+  const main=w.document.querySelector("main");
+  main.textContent="The previous conversation transcript is still present before the click.";
+  w.document.querySelector("nav button[data-thread-id='thread-0']").click();
+
+  const before=await T.captureCurrentPage();
+  assert.equal(before.reason,"no-stable-current-key","do not keep indexing the old URL transcript");
+  assert.equal(T.state.chats["id:old-route-id"],undefined);
+
+  main.innerHTML=[
+    '<div data-message-author-role="user">New user prompt from the clicked history row.</div>',
+    '<div data-message-author-role="assistant">New assistant response for the clicked history row.</div>'
+  ].join("");
+  const after=await T.captureCurrentPage();
+  assert.equal(after.key,"id:thread-0");
+  assert.equal(T.state.chats["id:thread-0"].threadId,"","stale URL ID must not be copied onto the clicked row's stable ID");
+  assert.notEqual(T.toStableThreadKey(T.state.chats["id:thread-0"].url),"id:old-route-id");
+  assert.equal(T.state.chats["id:thread-0"].userMessageCount,1);
+});
 test("history importer starts only from a complete stable-ID scan and persists its queue",async()=>{
   const {T,saved}=await boot({titles:["One","Two"]});
   const scan=T.scanHistory();

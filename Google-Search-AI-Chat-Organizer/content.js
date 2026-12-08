@@ -35,6 +35,7 @@
   let pageToastTimer = null;
   let pendingCurrentKey = null;
   let pendingCurrentHref = "";
+  let pendingCurrentFingerprint = "";
   let lastCaptureDebug = "not-yet-run";
   let host = null;
   let shadow = null;
@@ -1066,6 +1067,7 @@
       // the thread ID from the conversation DOM. Clear stale evidence first.
       pendingCurrentKey=null;
       pendingCurrentHref="";
+      pendingCurrentFingerprint="";
       if (!isImportRunActive(generation)) return;
       clickNative(row);
       scheduleHistoryImportStep(1800,generation);
@@ -1185,6 +1187,7 @@
     currentKey=null;
     pendingCurrentKey=null;
     pendingCurrentHref="";
+    pendingCurrentFingerprint="";
     await persist();
     if (ui) { ui.filter.value=uiPrefs.messageFilter; render(); }
     if (lastScan) { positionHost(); updateDetectionDiagnostic(lastScan); }
@@ -1944,6 +1947,7 @@
     if (!item.key||!isStableChatKey(item.key)) return;
     pendingCurrentKey=item.key;
     pendingCurrentHref=(identityNode.closest("a[href]")||row.closest("a[href]")||{}).href||location.href;
+    pendingCurrentFingerprint=getPageFingerprint();
     currentKey=item.key;
     lastCaptureDebug="native-history-click:"+item.key;
     render();
@@ -1954,7 +1958,9 @@
     const item=state.chats[key]||{};
     const row=findNativeRow(key);
     pendingCurrentKey=key;
-    pendingCurrentHref=location.href;
+    const anchor=row&&(row.matches("a[href]")?row:row.querySelector("a[href]"));
+    pendingCurrentHref=(anchor&&anchor.href)||location.href;
+    pendingCurrentFingerprint=getPageFingerprint();
     currentKey=key;
     render();
     if (row) { clickNative(row); return; }
@@ -2422,20 +2428,48 @@
 
   function resolveCurrentKey() {
     if (isTemporaryThread()) return null;
+
+    // A native-row click is a temporary identity hint, not proof that the new
+    // transcript has loaded. If the route still reports a different old ID,
+    // wait for the content to change before using the clicked row's ID.
+    if (pendingCurrentKey && pendingCurrentHref===location.href) {
+      const currentDetails=currentThreadDetails();
+      if (currentDetails.id && "id:"+currentDetails.id!==pendingCurrentKey) {
+        const fingerprint=getPageFingerprint();
+        if (!pendingCurrentFingerprint || fingerprint===pendingCurrentFingerprint || !hasConversationEvidence()) return null;
+        return pendingCurrentKey;
+      }
+    }
+
     const threadId=currentThreadId();
     if (threadId) {
       const byThread=Object.keys(state.chats).find(key=>isStableChatKey(key)&&state.chats[key].threadId===threadId);
       pendingCurrentKey=byThread||"id:"+threadId;
+      pendingCurrentHref=location.href;
+      pendingCurrentFingerprint="";
       return pendingCurrentKey;
     }
     if (lastScan) {
       const activeRows=lastScan.rows.filter(item=>isCurrentRow(item.el));
       if (activeRows.length===1) {
         pendingCurrentKey=activeRows[0].key;
+        pendingCurrentHref=location.href;
+        pendingCurrentFingerprint="";
         return pendingCurrentKey;
       }
     }
-    if (pendingCurrentKey) return pendingCurrentKey;
+    if (pendingCurrentKey) {
+      if (pendingCurrentHref && pendingCurrentHref!==location.href) {
+        // A SPA route change without a new stable identity invalidates the old click hint.
+        pendingCurrentKey=null;
+        pendingCurrentHref="";
+        pendingCurrentFingerprint="";
+        return null;
+      }
+      const fingerprint=getPageFingerprint();
+      if (!pendingCurrentFingerprint || fingerprint===pendingCurrentFingerprint || !hasConversationEvidence()) return null;
+      return pendingCurrentKey;
+    }
     const urlKey=toStableThreadKey(location.href);
     return urlKey||null;
   }
@@ -2478,12 +2512,16 @@
     const extracted=extractPageTextDetails();
     const text=extracted.text;
     const stats=countUserTurns(root);
-    const threadId=currentThreadId();
+    const detectedThreadId=currentThreadId();
     const previous=state.chats[key]||{
       title:pageTitle()||titleForUrl(key),text:"",textTruncated:false,updatedAt:0,url:"",
       threadId:"",order:null,missing:false,userMessageCount:null,
       countSource:"unknown",classification:"unknown"
     };
+    const threadId=detectedThreadId && ("id:"+detectedThreadId===key || previous.threadId===detectedThreadId) ? detectedThreadId : "";
+    const currentUrlKey=toStableThreadKey(location.href);
+    const previousUrlKey=toStableThreadKey(previous.url);
+    const safeUrl=currentUrlKey===key?location.href:(previousUrlKey===key?previous.url:"");
     const nextCount=Number.isInteger(stats.count)?stats.count:previous.userMessageCount;
     const nextClassification=nextCount===null?"unknown":(nextCount>=2?"multi-turn":"single-turn");
     const textChanged=text.length>=40&&text!==previous.text;
@@ -2505,7 +2543,7 @@
       textTruncated:nextTruncated,
       updatedAt:textChanged||countChanged||truncationChanged?Date.now():previous.updatedAt,
       threadId:threadId||previous.threadId,
-      url:previous.url||location.href,
+      url:safeUrl||previous.url,
       userMessageCount:nextCount,
       countSource:Number.isInteger(stats.count)?stats.source:previous.countSource,
       classification:nextClassification
