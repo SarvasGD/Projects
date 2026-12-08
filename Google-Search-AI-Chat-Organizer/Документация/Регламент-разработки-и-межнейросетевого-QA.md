@@ -149,7 +149,7 @@ P0/P1 должны быть исправлены до закрытия вехи.
 - Успешный API-вызов сам по себе не доказывает, что ревьюер назначен. Проверить, что Copilot появился в Reviewers/ожидаемых reviewer и что реально появился review submission.
 - Если Copilot недоступен, использовать другой отдельный ИИ (например Qwen/Claude) через подготовленный QA-пакет. Не заменять независимый review собственным повторным анализом.
 
-В PR #19 была предпринята попытка запросить reviewer copilot через GitHub API, но GitHub не зарегистрировал его в requested reviewers; review submission отсутствует. PR #19 сейчас содержит v0.5.1 importer hardening: CI green, independent AI review pending. Не считать веху прошедшей независимый QA до реального review submission.
+В PR #19 сейчас находится v0.6.0: importer hardening, первая reconciliation sync итерация и current-chat identity hardening. Финальный PR head `3e4fe4d7b935c9aa3bfe1e049c5827d174cbed85`; code/test head `fe94b6d78478357c8c40370f5899c3e55644ccc7`. На обоих workflow финального head проверено 66/66 DOM tests + Playwright Chromium: push `48177336683`, PR `48177352376`. Реальный Copilot reviewer пока не назначен, review submission отсутствует; прежний API-request не зарегистрировал reviewer. Поэтому independent AI review pending, merge запрещён до фактического review второго ИИ и исправления P0/P1. Для следующего шага запросить Copilot из PR Reviewers UI или использовать Claude Code `/pr`; пользовательский live smoke до этого не запрашивать.
 
 
 
