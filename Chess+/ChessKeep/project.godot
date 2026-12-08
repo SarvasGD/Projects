@@ -7,6 +7,9 @@ config/description="Chess-based tactical strategy with hidden setup phase."
 config/features=PackedStringArray("4.0", "GL Compatibility")
 run/main_scene="res://src/ui/MainMenu.tscn"
 
+[autoload]
+EventBus="*res://src/core/EventBus.gd"
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720

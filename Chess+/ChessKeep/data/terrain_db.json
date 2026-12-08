@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "terrains": {
+    "NORMAL": {
+      "id": "NORMAL",
+      "passable": true,
+      "move_cost": 1,
+      "blocks_line_of_sight": false,
+      "tags": [
+        "DEFAULT"
+      ]
+    }
+  }
+}

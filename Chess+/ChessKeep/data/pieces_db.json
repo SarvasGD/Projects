@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "capture_rule": "move_to_target_cell",
+  "standard_setup": {
+    "back_rank_order": [
+      "rook",
+      "knight",
+      "bishop",
+      "queen",
+      "king",
+      "bishop",
+      "knight",
+      "rook"
+    ],
+    "pawn_definition": "pawn"
+  },
+  "pieces": {
+    "pawn": {
+      "id": "pawn",
+      "fen_symbol": "p",
+      "slide_vectors": [],
+      "step_vectors": [
+        [
+          0,
+          1
+        ]
+      ],
+      "capture_vectors": [
+        [
+          -1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "can_jump": false,
+      "is_royal": false,
+      "directional_by_color": true,
+      "double_step": {
+        "enabled": true,
+        "starting_rows_by_color": {
+          "w": 1,
+          "b": 6
+        },
+        "vector_multiplier": 2
+      },
+      "size": [
+        1,
+        1
+      ]
+    },
+    "knight": {
+      "id": "knight",
+      "fen_symbol": "n",
+      "slide_vectors": [],
+      "step_vectors": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          1,
+          -2
+        ],
+        [
+          -1,
+          -2
+        ],
+        [
+          -2,
+          -1
+        ],
+        [
+          -2,
+          1
+        ],
+        [
+          -1,
+          2
+        ]
+      ],
+      "can_jump": true,
+      "is_royal": false,
+      "directional_by_color": false,
+      "size": [
+        1,
+        1
+      ]
+    },
+    "bishop": {
+      "id": "bishop",
+      "fen_symbol": "b",
+      "slide_vectors": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          -1,
+          1
+        ]
+      ],
+      "step_vectors": [],
+      "can_jump": false,
+      "is_royal": false,
+      "directional_by_color": false,
+      "size": [
+        1,
+        1
+      ]
+    },
+    "rook": {
+      "id": "rook",
+      "fen_symbol": "r",
+      "slide_vectors": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          -1,
+          0
+        ]
+      ],
+      "step_vectors": [],
+      "can_jump": false,
+      "is_royal": false,
+      "directional_by_color": false,
+      "size": [
+        1,
+        1
+      ]
+    },
+    "queen": {
+      "id": "queen",
+      "fen_symbol": "q",
+      "slide_vectors": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          -1,
+          1
+        ]
+      ],
+      "step_vectors": [],
+      "can_jump": false,
+      "is_royal": false,
+      "directional_by_color": false,
+      "size": [
+        1,
+        1
+      ]
+    },
+    "king": {
+      "id": "king",
+      "fen_symbol": "k",
+      "slide_vectors": [],
+      "step_vectors": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          -1
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          -1,
+          1
+        ]
+      ],
+      "can_jump": false,
+      "is_royal": true,
+      "directional_by_color": false,
+      "size": [
+        1,
+        1
+      ]
+    }
+  }
+}

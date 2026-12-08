@@ -1,81 +1,85 @@
 extends RefCounted
 class_name Constants
 
-## Core board and army dimensions from the GDD.
+## Default dimensions; BoardModel can construct other W x H boards.
+const DEFAULT_BOARD_WIDTH: int = 8
+const DEFAULT_BOARD_HEIGHT: int = 8
 const BOARD_SIZE: int = 8
-const HALF_BOARD_SIZE: int = 4
-const PAWNS_PER_SIDE: int = 8
-const ACTIVE_PIECES_PER_SIDE: int = 8
-const PIECES_PER_SIDE: int = 16
+const HALF_BOARD_ROWS: int = 4
 
-## Competitive setup limits. Players progress from 4 to 36 moves.
-const MIN_MOVES_LIMIT: int = 4
-const MAX_MOVES_LIMIT: int = 36
+## Default 8x8 row ranges retained for compatibility.
+## Runtime movement limits are resolved through BoardModel zone tags.
+const WHITE_ALLOWED_ROWS: Array[int] = [0, 1, 2, 3]
+const BLACK_ALLOWED_ROWS: Array[int] = [4, 5, 6, 7]
+const WHITE_SETUP_ZONE: String = "WHITE_SETUP_ZONE"
+const BLACK_SETUP_ZONE: String = "BLACK_SETUP_ZONE"
 
-## Sandbox-only ceiling; competitive play must not exceed MAX_MOVES_LIMIT.
-const SANDBOX_MAX_MOVES: int = 54
+const MIN_HANDICAP_MOVES: int = 4
+const MAX_COMPETITIVE_MOVES: int = 36
+const MAX_SANDBOX_MOVES: int = 54
 
-## Time allowed to resolve a mutual-check paradox.
+## Compatibility aliases for existing gameplay code.
+const MIN_MOVES_LIMIT: int = MIN_HANDICAP_MOVES
+const MAX_MOVES_LIMIT: int = MAX_COMPETITIVE_MOVES
+const SANDBOX_MAX_MOVES: int = MAX_SANDBOX_MOVES
+
 const PARADOX_BLITZ_SECONDS: float = 15.0
+const SYNC_BASE_TIMER_SECONDS: float = 15.0
+const SYNC_BONUS_PER_8_MOVES: float = 10.0
 
-## Golden Plateau thresholds and their exact mathematical composition.
-## active_piece_moves = 8 * freedom_index; total_moves = base_pawn_moves + active_piece_moves.
-const GOLDEN_PLATEAUS: Array[Dictionary] = [
+## Canonical lookup used by UI and progression code.
+const GOLDEN_PLATEAUS: Dictionary = {
+	4: "Застава",
+	8: "Редут",
+	16: "Бастион",
+	24: "Форт",
+	28: "Крепость",
+	36: "Цитадель"
+}
+
+## Source math from GDD / GAME_BALANCE. Keep the table in sync with the
+## canonical move thresholds above; runtime validation must not alter it.
+const GOLDEN_PLATEAU_DETAILS: Array[Dictionary] = [
 	{
-		"id": "OUTPOST",
+		"moves": 4,
 		"name": "Застава",
-		"name_en": "Outpost",
 		"base_pawn_moves": 2,
 		"freedom_index": 0.25,
-		"active_piece_moves": 2,
-		"total_moves": 4
+		"active_piece_moves": 2
 	},
 	{
-		"id": "REDOUBT",
+		"moves": 8,
 		"name": "Редут",
-		"name_en": "Redoubt",
 		"base_pawn_moves": 4,
 		"freedom_index": 0.5,
-		"active_piece_moves": 4,
-		"total_moves": 8
+		"active_piece_moves": 4
 	},
 	{
-		"id": "BASTION",
+		"moves": 16,
 		"name": "Бастион",
-		"name_en": "Bastion",
 		"base_pawn_moves": 8,
 		"freedom_index": 1.0,
-		"active_piece_moves": 8,
-		"total_moves": 16
+		"active_piece_moves": 8
 	},
 	{
-		"id": "FORT",
+		"moves": 24,
 		"name": "Форт",
-		"name_en": "Fort",
 		"base_pawn_moves": 8,
 		"freedom_index": 2.0,
-		"active_piece_moves": 16,
-		"total_moves": 24
+		"active_piece_moves": 16
 	},
 	{
-		"id": "FORTRESS",
+		"moves": 28,
 		"name": "Крепость",
-		"name_en": "Fortress",
 		"base_pawn_moves": 12,
 		"freedom_index": 2.0,
-		"active_piece_moves": 16,
-		"total_moves": 28
+		"active_piece_moves": 16
 	},
 	{
-		"id": "CITADEL",
+		"moves": 36,
 		"name": "Цитадель",
-		"name_en": "Citadel",
 		"base_pawn_moves": 12,
 		"freedom_index": 3.0,
-		"active_piece_moves": 24,
-		"total_moves": 36
+		"active_piece_moves": 24
 	}
 ]
-
-## Ordered thresholds used to identify the named Golden Plateaus.
-const GOLDEN_PLATEAU_MOVE_LIMITS: Array[int] = [4, 8, 16, 24, 28, 36]

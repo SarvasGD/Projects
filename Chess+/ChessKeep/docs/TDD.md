@@ -35,15 +35,31 @@ ASCII
 
 2. Математические константы (`Constants.gd`)
 
-gdscript
+Размеры доски по умолчанию задаются через `DEFAULT_BOARD_WIDTH = 8` и `DEFAULT_BOARD_HEIGHT = 8`; `BoardModel` принимает динамические размеры `W × H`. Стандартные строки зон 0..3 / 4..7 используются только как значения 8×8 по умолчанию; runtime-проверка зоны должна идти через теги клеток.
 
+```gdscript
+extends RefCounted
+class_name Constants
+
+const DEFAULT_BOARD_WIDTH: int = 8
+const DEFAULT_BOARD_HEIGHT: int = 8
+const WHITE_SETUP_ZONE: String = "WHITE_SETUP_ZONE"
+const BLACK_SETUP_ZONE: String = "BLACK_SETUP_ZONE"
+const MIN_HANDICAP_MOVES: int = 4
+const MAX_COMPETITIVE_MOVES: int = 36
+const MAX_SANDBOX_MOVES: int = 54
+const PARADOX_BLITZ_SECONDS: float = 15.0
+const SYNC_BASE_TIMER_SECONDS: float = 15.0
+const SYNC_BONUS_PER_8_MOVES: float = 10.0
+const GOLDEN_PLATEAUS: Dictionary = {
+    4: "Застава",
+    8: "Редут",
+    16: "Бастион",
+    24: "Форт",
+    28: "Крепость",
+    36: "Цитадель"
+}
 ```
-class_name Constantsextends RefCountedconst BOARD_SIZE: int = 8const HALF_BOARD_ROWS: int = 4# Разрешенные индексы рядов (0..7, где 0 = 1-я горизонталь, 7 = 8-я горизонталь)const WHITE_ALLOWED_ROWS: Array[int] = [0, 1, 2, 3]const BLACK_ALLOWED_ROWS: Array[int] = [4, 5, 6, 7]const MIN_HANDICAP_MOVES: int = 4const MAX_COMPETITIVE_MOVES: int = 36const MAX_SANDBOX_MOVES: int = 54 # Математический предел насыщения графа 4x8const PARADOX_BLITZ_SECONDS: float = 15.0 # Таймер для Белых при взаимном шахеconst SYNC_BASE_TIMER_SECONDS: float = 15.0const SYNC_BONUS_PER_8_MOVES: float = 10.0const GOLDEN_PLATEAUS: Dictionary = {	4: "Застава",	8: "Редут",	16: "Бастион",	24: "Форт",	28: "Крепость",	36: "Цитадель"}
-```
-
-Используйте код с осторожностью.
-
----
 
 3. Конечный автомат состояний (`GameStateMachine.gd`)
 
@@ -59,15 +75,22 @@ class_name Constantsextends RefCountedconst BOARD_SIZE: int = 8const HALF_BOARD_
 
 4. Спецификация ключевых модулей
 
-4.1. Модуль `SetupEngine.gd` (Фаза 1)
+### 4.0. Data-Driven фундамент (`pieces_db.json`, `terrain_db.json`, `BoardModel.gd`)
 
-- **Хранение состояния:** Массив из 16 структур фигур активного игрока (`id`, `type` (`P, N, B, R, Q, K`), `color` (`w, b`), `pos: Vector2i`, `has_moved: bool`).
-- **Генерация ходов:**
-  - Рассчитывает геометрические векторы хода фигуры.
-  - Фильтрует клетки за пределами `WHITE_ALLOWED_ROWS` или `BLACK_ALLOWED_ROWS`.
-  - Блокирует лучи (ладья, слон, ферзь) и двойной шаг пешки при встрече со своими фигурами.
-  - Проверяет условия рокировки (`!king.has_moved && !rook.has_moved` и пустые поля между ними). Рокировка расходует `1` темп.
-- **Стек истории (`move_history`):** Хранит снимки состояний или дельты ходов. Метод `undo_to_step(index: int)` откатывает позицию, флаги `has_moved` и возвращает потраченные темпы в `remaining_moves`.
+- **Единый источник данных:** определения фигур находятся в `res://data/pieces_db.json`, определения ландшафта — в `res://data/terrain_db.json`. GDScript не должен дублировать векторы классических фигур.
+- **Реестр фигур:** корневой ключ `pieces`, записи идентифицируются стабильными ключами (`pawn`, `knight`, `bishop`, `rook`, `queen`, `king`). Обязательные поля: `fen_symbol`, `slide_vectors`, `step_vectors`, `can_jump`, `is_royal`. Дополнительные поля описывают ориентацию по цвету, двойной шаг пешки, векторы взятия и размер фигуры. Взятие всегда заканчивается перемещением атакующей фигуры на клетку цели.
+- **Реестр ландшафта:** корневой ключ `terrains`; каждая запись содержит `id`, `passable`, `move_cost`. Базовая клетка `NORMAL`: `passable = true`, `move_cost = 1`. Новые типы террейна добавляются данными, а не условными ветками для каждого типа в движке.
+- **`BoardModel`:** владеет размерами `W × H`, матрицей `BoardCell[H][W]`, реестрами JSON, коллекцией `PieceInstance` и двусторонней связью клетка↔фигура. `BoardCell` содержит координату, `terrain_id`, `zone_tags`, `piece_id`. `PieceInstance` содержит `id`, `definition_id`, `color`, `position`, `size: Vector2i`, `has_moved: bool`, `modifiers: Array[String]`.
+- **Зоны:** клетки получают теги `WHITE_SETUP_ZONE` и `BLACK_SETUP_ZONE`; границы определяются размером поля и тегами, а не встроенными в `SetupEngine` диапазонами 0..3 / 4..7.
+- **Проверка данных:** ошибки чтения/парсинга, отсутствие обязательных полей, неизвестные ссылки на определения и непроходимый ландшафт должны завершаться безопасным отказом, а не молчаливым использованием неполного состояния.
+- **Глобальные события:** `EventBus.gd` подключается как Autoload. Чистые модели и валидаторы не зависят от Node/сцен и не вызывают EventBus напрямую; публикация UI-событий выполняется контроллерами.
+
+### 4.1. Модуль `SetupEngine.gd` (Фаза 1)
+
+- **Источник состояния:** ссылка на `BoardModel`; активные фигуры представлены экземплярами `PieceInstance`, а не отдельной дублирующей матрицей.
+- **Генерация ходов:** читает `slide_vectors`, `step_vectors`, `can_jump` и специальные параметры движения из `pieces_db.json`. Проверяет целевую клетку через `BoardModel`, теги зоны, занятость, проходимость террейна и размер фигуры.
+- **Псевдолегальность:** на этапе расстановки запрещено взятие; занятая клетка не является допустимой целью. Для фигур с `can_jump = false` луч останавливается на первом препятствии; прыгающие фигуры не проверяют промежуточные клетки.
+- **Рокировка, темпы и история:** остаются ответственностью SetupEngine последующих этапов; снимки/дельты обязаны включать состояние BoardModel, `has_moved`, `modifiers` и `remaining_moves`.
 
 4.2. Модуль `CollisionResolver.gd` (Стыковка и Парадоксы)
 
