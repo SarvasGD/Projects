@@ -1,46 +1,45 @@
 extends RefCounted
 class_name BoardModel
 
-## Grid data model. Board coordinates use x = file and y = zero-based rank.
-## The model owns terrain, zones, piece instances and cell occupancy. It has
-## no dependency on Nodes, scenes, rendering or the global EventBus.
+## Data model only: no Node, scene, renderer or EventBus dependency.
+## Grid coordinates use x = file and y = zero-based rank.
 
 class BoardCell extends RefCounted:
-	var position: Vector2i = Vector2i.ZERO
+	var coords: Vector2i = Vector2i.ZERO
 	var terrain_id: String = "NORMAL"
+	var occupant_piece_id: String = ""
 	var zone_tags: Array[String] = []
-	var piece_id: String = ""
 
 	func _init(
-		initial_position: Vector2i,
+		initial_coords: Vector2i,
 		initial_terrain_id: String = "NORMAL",
 		initial_zone_tags: Array[String] = []
 	) -> void:
-		position = initial_position
+		coords = initial_coords
 		terrain_id = initial_terrain_id
 		zone_tags = initial_zone_tags.duplicate()
 
 
 class PieceInstance extends RefCounted:
 	var id: String = ""
-	var definition_id: String = ""
+	var type_id: String = ""
 	var color: String = ""
-	var position: Vector2i = Vector2i.ZERO
+	var origin_pos: Vector2i = Vector2i.ZERO
 	var size: Vector2i = Vector2i.ONE
 	var has_moved: bool = false
 	var modifiers: Array[String] = []
 
 	func _init(
 		initial_id: String = "",
-		initial_definition_id: String = "",
+		initial_type_id: String = "",
 		initial_color: String = "",
-		initial_position: Vector2i = Vector2i.ZERO,
+		initial_origin_pos: Vector2i = Vector2i.ZERO,
 		initial_size: Vector2i = Vector2i.ONE
 	) -> void:
 		id = initial_id
-		definition_id = initial_definition_id
+		type_id = initial_type_id
 		color = initial_color
-		position = initial_position
+		origin_pos = initial_origin_pos
 		size = initial_size
 
 
@@ -51,7 +50,6 @@ var pieces: Dictionary = {}
 var piece_definitions: Dictionary = {}
 var terrain_definitions: Dictionary = {}
 var standard_setup: Dictionary = {}
-var capture_rule: String = ""
 var databases_loaded: bool = false
 
 
@@ -67,7 +65,7 @@ func _init(
 	_build_empty_board()
 
 
-## Loads both registries. Invalid or incomplete databases return false.
+## Loads and validates both JSON registries before allowing piece creation.
 func load_databases(
 	pieces_db_path: String = "res://data/pieces_db.json",
 	terrain_db_path: String = "res://data/terrain_db.json"
@@ -76,7 +74,6 @@ func load_databases(
 	piece_definitions.clear()
 	terrain_definitions.clear()
 	standard_setup.clear()
-	capture_rule = ""
 
 	var pieces_root: Dictionary = _read_json_dictionary(pieces_db_path)
 	var terrain_root: Dictionary = _read_json_dictionary(terrain_db_path)
@@ -89,14 +86,104 @@ func load_databases(
 		push_error("BoardModel: JSON registries must contain dictionary roots 'pieces' and 'terrains'.")
 		return false
 
-	capture_rule = str(pieces_root.get("capture_rule", ""))
-	if capture_rule != "move_to_target_cell":
-		push_error("BoardModel: capture_rule must be 'move_to_target_cell'.")
-		return false
+	var required_piece_ids: Array[String] = [
+		"pawn", "knight", "bishop", "rook", "queen", "king"
+	]
+	var required_piece_fields: Array[String] = [
+		"fen_symbol", "slide_vectors", "step_vectors", "can_jump", "is_royal"
+	]
+
+	for required_id in required_piece_ids:
+		if not loaded_pieces.has(required_id):
+			push_error("BoardModel: pieces_db.json is missing classic definition '%s'." % required_id)
+			return false
+
+	for definition_id in loaded_pieces:
+		var definition: Variant = loaded_pieces[definition_id]
+		if not definition is Dictionary:
+			push_error("BoardModel: piece definition '%s' must be a dictionary." % definition_id)
+			return false
+
+		if str(definition.get("id", definition_id)) != str(definition_id):
+			push_error("BoardModel: piece definition key and id differ for '%s'." % definition_id)
+			return false
+
+		for field_name in required_piece_fields:
+			if not definition.has(field_name):
+				push_error("BoardModel: piece '%s' is missing field '%s'." % [definition_id, field_name])
+				return false
+
+		var fen_symbol: String = str(definition.get("fen_symbol", ""))
+		if fen_symbol.length() != 1:
+			push_error("BoardModel: piece '%s' must define a one-character fen_symbol." % definition_id)
+			return false
+
+		if typeof(definition.get("can_jump")) != TYPE_BOOL:
+			push_error("BoardModel: piece '%s' can_jump must be boolean." % definition_id)
+			return false
+		if typeof(definition.get("is_royal")) != TYPE_BOOL:
+			push_error("BoardModel: piece '%s' is_royal must be boolean." % definition_id)
+			return false
+
+		for vector_field in ["slide_vectors", "step_vectors"]:
+			var vectors: Variant = definition.get(vector_field)
+			if not vectors is Array:
+				push_error("BoardModel: piece '%s' field '%s' must be an array." % [definition_id, vector_field])
+				return false
+			if not _validate_vectors(vectors, "%s.%s" % [definition_id, vector_field]):
+				return false
+
+		if definition.has("capture_vectors"):
+			var capture_vectors: Variant = definition["capture_vectors"]
+			if not capture_vectors is Array:
+				push_error("BoardModel: piece '%s' capture_vectors must be an array." % definition_id)
+				return false
+			if not _validate_vectors(capture_vectors, "%s.capture_vectors" % definition_id):
+				return false
+
+		if definition.has("directional_by_color") and typeof(definition["directional_by_color"]) != TYPE_BOOL:
+			push_error("BoardModel: piece '%s' directional_by_color must be boolean." % definition_id)
+			return false
+
+		if definition.has("size") and not _validate_size(definition["size"], "%s.size" % definition_id):
+			return false
+
+		if definition.has("double_step"):
+			var double_step: Variant = definition["double_step"]
+			if not double_step is Dictionary:
+				push_error("BoardModel: piece '%s' double_step must be a dictionary." % definition_id)
+				return false
+			if typeof(double_step.get("enabled", false)) != TYPE_BOOL:
+				push_error("BoardModel: piece '%s' double_step.enabled must be boolean." % definition_id)
+				return false
+			if bool(double_step.get("enabled", false)):
+				var start_rows: Variant = double_step.get("starting_rows_by_color", {})
+				if not start_rows is Dictionary or not start_rows.has("w") or not start_rows.has("b"):
+					push_error("BoardModel: piece '%s' double_step requires starting rows for both colors." % definition_id)
+					return false
 
 	if not loaded_terrains.has("NORMAL"):
 		push_error("BoardModel: terrain registry must define NORMAL.")
 		return false
+
+	for terrain_id in loaded_terrains:
+		var terrain_definition: Variant = loaded_terrains[terrain_id]
+		if not terrain_definition is Dictionary:
+			push_error("BoardModel: terrain definition '%s' must be a dictionary." % terrain_id)
+			return false
+		if str(terrain_definition.get("id", terrain_id)) != str(terrain_id):
+			push_error("BoardModel: terrain definition key and id differ for '%s'." % terrain_id)
+			return false
+		if typeof(terrain_definition.get("passable")) != TYPE_BOOL:
+			push_error("BoardModel: terrain '%s' passable must be boolean." % terrain_id)
+			return false
+		var move_cost: Variant = terrain_definition.get("move_cost", 0)
+		if typeof(move_cost) != TYPE_INT and typeof(move_cost) != TYPE_FLOAT:
+			push_error("BoardModel: terrain '%s' move_cost must be numeric." % terrain_id)
+			return false
+		if float(move_cost) <= 0.0:
+			push_error("BoardModel: terrain '%s' move_cost must be greater than zero." % terrain_id)
+			return false
 
 	var normal_terrain: Dictionary = loaded_terrains["NORMAL"]
 	if not bool(normal_terrain.get("passable", false)):
@@ -106,63 +193,55 @@ func load_databases(
 		push_error("BoardModel: NORMAL terrain move_cost must equal 1.")
 		return false
 
-	var required_piece_fields: Array[String] = [
-		"fen_symbol",
-		"slide_vectors",
-		"step_vectors",
-		"can_jump",
-		"is_royal"
-	]
-	for definition_id in loaded_pieces:
-		var definition: Variant = loaded_pieces[definition_id]
-		if not definition is Dictionary:
-			push_error("BoardModel: piece definition '%s' must be a dictionary." % definition_id)
-			return false
-		for field_name in required_piece_fields:
-			if not definition.has(field_name):
-				push_error("BoardModel: piece '%s' is missing field '%s'." % [definition_id, field_name])
-				return false
-		if str(definition.get("fen_symbol", "")).is_empty():
-			push_error("BoardModel: piece '%s' has an empty fen_symbol." % definition_id)
-			return false
-		if typeof(definition.get("can_jump")) != TYPE_BOOL or typeof(definition.get("is_royal")) != TYPE_BOOL:
-			push_error("BoardModel: can_jump/is_royal must be boolean for '%s'." % definition_id)
-			return false
-		for vector_field in ["slide_vectors", "step_vectors"]:
-			var vectors: Variant = definition.get(vector_field)
-			if not vectors is Array:
-				push_error("BoardModel: '%s' must be an array for '%s'." % [vector_field, definition_id])
-				return false
-			for vector_data in vectors:
-				if not vector_data is Array or vector_data.size() != 2:
-					push_error("BoardModel: invalid vector in '%s.%s'." % [definition_id, vector_field])
-					return false
-
-	for terrain_id in loaded_terrains:
-		var terrain_definition: Variant = loaded_terrains[terrain_id]
-		if not terrain_definition is Dictionary:
-			push_error("BoardModel: terrain definition '%s' must be a dictionary." % terrain_id)
-			return false
-		if typeof(terrain_definition.get("passable")) != TYPE_BOOL:
-			push_error("BoardModel: terrain '%s' passable must be boolean." % terrain_id)
-			return false
-		var move_cost: Variant = terrain_definition.get("move_cost", 0)
-		if typeof(move_cost) != TYPE_INT and typeof(move_cost) != TYPE_FLOAT:
-			push_error("BoardModel: terrain '%s' move_cost must be numeric." % terrain_id)
-			return false
-		if float(move_cost) < 1.0:
-			push_error("BoardModel: terrain '%s' move_cost must be >= 1." % terrain_id)
-			return false
-
 	var standard_setup_data: Variant = pieces_root.get("standard_setup", {})
 	if not standard_setup_data is Dictionary:
 		push_error("BoardModel: standard_setup must be a dictionary.")
+		return false
+
+	var back_rank_order: Variant = standard_setup_data.get("back_rank_order", [])
+	if not back_rank_order is Array or back_rank_order.size() != 8:
+		push_error("BoardModel: standard_setup.back_rank_order must contain 8 definitions.")
+		return false
+	for definition_id in back_rank_order:
+		if not loaded_pieces.has(str(definition_id)):
+			push_error("BoardModel: standard setup references unknown piece '%s'." % definition_id)
+			return false
+
+	var pawn_definition: String = str(standard_setup_data.get("pawn_definition", ""))
+	if not loaded_pieces.has(pawn_definition):
+		push_error("BoardModel: standard setup references an unknown pawn definition.")
 		return false
 
 	piece_definitions = loaded_pieces.duplicate(true)
 	terrain_definitions = loaded_terrains.duplicate(true)
 	standard_setup = standard_setup_data.duplicate(true)
 	databases_loaded = true
+	return true
+
+
+func _validate_vectors(vectors: Array, context: String) -> bool:
+	for vector_data in vectors:
+		if not vector_data is Array or vector_data.size() != 2:
+			push_error("BoardModel: invalid vector in '%s'." % context)
+			return false
+		for component in vector_data:
+			if typeof(component) != TYPE_INT and typeof(component) != TYPE_FLOAT:
+				push_error("BoardModel: vector components in '%s' must be numeric." % context)
+				return false
+		if float(vector_data[0]) == 0.0 and float(vector_data[1]) == 0.0:
+			push_error("BoardModel: zero vector is not valid in '%s'." % context)
+			return false
+	return true
+
+
+func _validate_size(size_data: Variant, context: String) -> bool:
+	if not size_data is Array or size_data.size() != 2:
+		push_error("BoardModel: '%s' must be a two-value array." % context)
+		return false
+	for component in size_data:
+		if typeof(component) != TYPE_INT or int(component) < 1:
+			push_error("BoardModel: '%s' values must be positive integers." % context)
+			return false
 	return true
 
 
@@ -186,71 +265,88 @@ func _read_json_dictionary(path: String) -> Dictionary:
 
 func _build_empty_board() -> void:
 	cells.clear()
-	var white_split: int = int(board_height / 2)
+	var white_zone_height: int = int(board_height / 2)
 
 	for y in range(board_height):
 		var row: Array = []
 		for x in range(board_width):
 			var zone_tag: String = (
 				Constants.WHITE_SETUP_ZONE
-				if y < white_split
+				if y < white_zone_height
 				else Constants.BLACK_SETUP_ZONE
 			)
-			var tags: Array[String] = [zone_tag]
-			row.append(BoardCell.new(Vector2i(x, y), "NORMAL", tags))
+			var zone_tags: Array[String] = [zone_tag]
+			row.append(BoardCell.new(Vector2i(x, y), "NORMAL", zone_tags))
 		cells.append(row)
 
 
 func reset_pieces() -> void:
 	for y in range(board_height):
 		for x in range(board_width):
-			var cell: BoardCell = cells[y][x]
-			cell.piece_id = ""
+			var cell: BoardCell = cells[y][x] as BoardCell
+			cell.occupant_piece_id = ""
 	pieces.clear()
 
 
-func is_inside(position: Vector2i) -> bool:
+func is_inside(coords: Vector2i) -> bool:
 	return (
-		position.x >= 0
-		and position.x < board_width
-		and position.y >= 0
-		and position.y < board_height
+		coords.x >= 0
+		and coords.x < board_width
+		and coords.y >= 0
+		and coords.y < board_height
 	)
 
 
-func get_cell(position: Vector2i) -> BoardCell:
-	if not is_inside(position):
+func get_cell(coords: Vector2i) -> BoardCell:
+	if not is_inside(coords):
 		return null
-	return cells[position.y][position.x] as BoardCell
+	return cells[coords.y][coords.x] as BoardCell
 
 
-func has_zone_tag(position: Vector2i, zone_tag: String) -> bool:
-	var cell: BoardCell = get_cell(position)
+func has_zone_tag(coords: Vector2i, zone_tag: String) -> bool:
+	var cell: BoardCell = get_cell(coords)
 	return cell != null and cell.zone_tags.has(zone_tag)
 
 
-func is_cell_passable(position: Vector2i) -> bool:
-	var cell: BoardCell = get_cell(position)
+func set_zone_tags(coords: Vector2i, zone_tags: Array[String]) -> bool:
+	var cell: BoardCell = get_cell(coords)
+	if cell == null:
+		return false
+	cell.zone_tags = zone_tags.duplicate()
+	return true
+
+
+func add_zone_tag(coords: Vector2i, zone_tag: String) -> bool:
+	var cell: BoardCell = get_cell(coords)
+	if cell == null:
+		return false
+	if not cell.zone_tags.has(zone_tag):
+		cell.zone_tags.append(zone_tag)
+	return true
+
+
+func is_cell_passable(coords: Vector2i) -> bool:
+	var cell: BoardCell = get_cell(coords)
 	if cell == null:
 		return false
 	var terrain: Dictionary = terrain_definitions.get(cell.terrain_id, {})
 	return bool(terrain.get("passable", false))
 
 
-func get_terrain_move_cost(position: Vector2i) -> int:
-	var cell: BoardCell = get_cell(position)
+func get_terrain_move_cost(coords: Vector2i) -> float:
+	var cell: BoardCell = get_cell(coords)
 	if cell == null:
-		return 0
+		return 0.0
 	var terrain: Dictionary = terrain_definitions.get(cell.terrain_id, {})
-	return int(terrain.get("move_cost", 0))
+	return float(terrain.get("move_cost", 0.0))
 
 
-func set_terrain(position: Vector2i, terrain_id: String) -> bool:
-	var cell: BoardCell = get_cell(position)
+func set_terrain(coords: Vector2i, terrain_id: String) -> bool:
+	var cell: BoardCell = get_cell(coords)
 	if cell == null or not terrain_definitions.has(terrain_id):
 		return false
 	var terrain: Dictionary = terrain_definitions[terrain_id]
-	if not bool(terrain.get("passable", false)) and not cell.piece_id.is_empty():
+	if not bool(terrain.get("passable", false)) and not cell.occupant_piece_id.is_empty():
 		return false
 	cell.terrain_id = terrain_id
 	return true
@@ -260,15 +356,15 @@ func get_piece(piece_id: String) -> PieceInstance:
 	return pieces.get(piece_id) as PieceInstance
 
 
-func get_piece_at(position: Vector2i) -> PieceInstance:
-	var cell: BoardCell = get_cell(position)
-	if cell == null or cell.piece_id.is_empty():
+func get_piece_at(coords: Vector2i) -> PieceInstance:
+	var cell: BoardCell = get_cell(coords)
+	if cell == null or cell.occupant_piece_id.is_empty():
 		return null
-	return get_piece(cell.piece_id)
+	return get_piece(cell.occupant_piece_id)
 
 
-func get_piece_definition(definition_id: String) -> Dictionary:
-	return piece_definitions.get(definition_id, {}).duplicate(true)
+func get_piece_definition(type_id: String) -> Dictionary:
+	return piece_definitions.get(type_id, {}).duplicate(true)
 
 
 func get_pieces_for_color(piece_color: String) -> Array[PieceInstance]:
@@ -281,17 +377,17 @@ func get_pieces_for_color(piece_color: String) -> Array[PieceInstance]:
 
 
 func add_piece(piece: PieceInstance) -> bool:
-	if piece == null or piece.id.is_empty():
+	if not databases_loaded or piece == null or piece.id.is_empty():
 		return false
-	if pieces.has(piece.id) or not piece_definitions.has(piece.definition_id):
+	if pieces.has(piece.id) or not piece_definitions.has(piece.type_id):
 		return false
 	if piece.color != "w" and piece.color != "b":
 		return false
-	if not _can_place_piece(piece, piece.position, ""):
+	if not _can_place_piece(piece, piece.origin_pos, ""):
 		return false
 
 	pieces[piece.id] = piece
-	_write_piece_occupancy(piece, piece.position)
+	_write_piece_occupancy(piece, piece.origin_pos)
 	return true
 
 
@@ -299,32 +395,32 @@ func remove_piece(piece_id: String) -> bool:
 	var piece: PieceInstance = get_piece(piece_id)
 	if piece == null:
 		return false
-	_clear_piece_occupancy(piece, piece.position)
+	_clear_piece_occupancy(piece, piece.origin_pos)
 	pieces.erase(piece_id)
 	return true
 
 
-func move_piece(piece_id: String, target_position: Vector2i) -> bool:
+func move_piece(piece_id: String, target_origin: Vector2i) -> bool:
 	var piece: PieceInstance = get_piece(piece_id)
 	if piece == null:
 		return false
-	if not _can_place_piece(piece, target_position, piece.id):
+	if not _can_place_piece(piece, target_origin, piece.id):
 		return false
 
-	_clear_piece_occupancy(piece, piece.position)
-	piece.position = target_position
+	_clear_piece_occupancy(piece, piece.origin_pos)
+	piece.origin_pos = target_origin
 	piece.has_moved = true
-	_write_piece_occupancy(piece, piece.position)
+	_write_piece_occupancy(piece, piece.origin_pos)
 	return true
 
 
-func _can_place_piece(piece: PieceInstance, anchor: Vector2i, ignored_piece_id: String) -> bool:
+func _can_place_piece(piece: PieceInstance, target_origin: Vector2i, ignored_piece_id: String) -> bool:
 	if piece.size.x < 1 or piece.size.y < 1:
 		return false
 
 	for offset_y in range(piece.size.y):
 		for offset_x in range(piece.size.x):
-			var target: Vector2i = anchor + Vector2i(offset_x, offset_y)
+			var target: Vector2i = target_origin + Vector2i(offset_x, offset_y)
 			if not is_inside(target) or not is_cell_passable(target):
 				return false
 			var occupant: PieceInstance = get_piece_at(target)
@@ -333,27 +429,26 @@ func _can_place_piece(piece: PieceInstance, anchor: Vector2i, ignored_piece_id: 
 	return true
 
 
-func _write_piece_occupancy(piece: PieceInstance, anchor: Vector2i) -> void:
+func _write_piece_occupancy(piece: PieceInstance, origin: Vector2i) -> void:
 	for offset_y in range(piece.size.y):
 		for offset_x in range(piece.size.x):
-			var cell: BoardCell = get_cell(anchor + Vector2i(offset_x, offset_y))
-			cell.piece_id = piece.id
+			var cell: BoardCell = get_cell(origin + Vector2i(offset_x, offset_y))
+			cell.occupant_piece_id = piece.id
 
 
-func _clear_piece_occupancy(piece: PieceInstance, anchor: Vector2i) -> void:
+func _clear_piece_occupancy(piece: PieceInstance, origin: Vector2i) -> void:
 	for offset_y in range(piece.size.y):
 		for offset_x in range(piece.size.x):
-			var cell: BoardCell = get_cell(anchor + Vector2i(offset_x, offset_y))
-			if cell != null and cell.piece_id == piece.id:
-				cell.piece_id = ""
+			var cell: BoardCell = get_cell(origin + Vector2i(offset_x, offset_y))
+			if cell != null and cell.occupant_piece_id == piece.id:
+				cell.occupant_piece_id = ""
 
 
 func has_pieces_for_color(piece_color: String) -> bool:
 	return not get_pieces_for_color(piece_color).is_empty()
 
 
-## Adds the standard 16-piece army for one side. This standard layout is
-## intentionally limited to an 8x8 chess board; BoardModel itself is dynamic.
+## Standard armies are specific to the classic 8x8 board; the data model is W x H.
 func initialize_side(piece_color: String) -> bool:
 	if not databases_loaded:
 		push_error("BoardModel: cannot initialize pieces before valid JSON registries are loaded.")
@@ -367,28 +462,24 @@ func initialize_side(piece_color: String) -> bool:
 	for existing_piece in get_pieces_for_color(piece_color):
 		remove_piece(existing_piece.id)
 
-	var back_rank_order: Variant = standard_setup.get("back_rank_order", [])
-	var pawn_definition: String = str(standard_setup.get("pawn_definition", "pawn"))
-	if not back_rank_order is Array or back_rank_order.size() != 8:
-		push_error("BoardModel: standard_setup.back_rank_order must contain 8 definitions.")
-		return false
-
+	var back_rank_order: Array = standard_setup["back_rank_order"]
+	var pawn_definition: String = str(standard_setup["pawn_definition"])
 	var back_rank: int = 0 if piece_color == "w" else 7
 	var pawn_rank: int = 1 if piece_color == "w" else 6
 
 	for file_index in range(8):
-		var definition_id: String = str(back_rank_order[file_index])
-		var position: Vector2i = Vector2i(file_index, back_rank)
-		var piece: PieceInstance = _make_piece(piece_color, definition_id, position)
+		var type_id: String = str(back_rank_order[file_index])
+		var origin: Vector2i = Vector2i(file_index, back_rank)
+		var piece: PieceInstance = _make_piece(piece_color, type_id, origin)
 		if not add_piece(piece):
-			push_error("BoardModel: failed to place %s at %s." % [piece.id, position])
+			push_error("BoardModel: failed to place %s at %s." % [piece.id, origin])
 			return false
 
 	for file_index in range(8):
-		var position: Vector2i = Vector2i(file_index, pawn_rank)
-		var piece: PieceInstance = _make_piece(piece_color, pawn_definition, position)
+		var origin: Vector2i = Vector2i(file_index, pawn_rank)
+		var piece: PieceInstance = _make_piece(piece_color, pawn_definition, origin)
 		if not add_piece(piece):
-			push_error("BoardModel: failed to place %s at %s." % [piece.id, position])
+			push_error("BoardModel: failed to place %s at %s." % [piece.id, origin])
 			return false
 
 	return true
@@ -402,18 +493,18 @@ func initialize_standard_position() -> bool:
 	return initialize_side("w") and initialize_side("b")
 
 
-func _make_piece(piece_color: String, definition_id: String, position: Vector2i) -> PieceInstance:
-	var square: String = "%s%d" % [String.chr(97 + position.x), position.y + 1]
-	var piece_id: String = "%s_%s_%s" % [piece_color, definition_id, square]
-	var definition: Dictionary = piece_definitions.get(definition_id, {})
-	var size_data: Variant = definition.get("size", [1, 1])
+func _make_piece(piece_color: String, type_id: String, origin: Vector2i) -> PieceInstance:
+	var square: String = "%s%d" % [String.chr(97 + origin.x), origin.y + 1]
+	var piece_id: String = "%s_%s_%s" % [piece_color, type_id, square]
+	var definition: Dictionary = piece_definitions.get(type_id, {})
+	var size_data: Array = definition.get("size", [1, 1])
 	var piece_size: Vector2i = Vector2i.ONE
-	if size_data is Array and size_data.size() >= 2:
+	if size_data.size() == 2:
 		piece_size = Vector2i(int(size_data[0]), int(size_data[1]))
-	return PieceInstance.new(piece_id, definition_id, piece_color, position, piece_size)
+	return PieceInstance.new(piece_id, type_id, piece_color, origin, piece_size)
 
 
-## Matrix rows are returned from rank 8 down to rank 1 for console inspection.
+## Returns rows from rank H down to rank 1, using FEN character casing.
 func get_position_matrix() -> Array[String]:
 	var result: Array[String] = []
 	for y in range(board_height - 1, -1, -1):
@@ -423,7 +514,7 @@ func get_position_matrix() -> Array[String]:
 			if piece == null:
 				row_text += "."
 			else:
-				var definition: Dictionary = piece_definitions.get(piece.definition_id, {})
+				var definition: Dictionary = piece_definitions.get(piece.type_id, {})
 				var symbol: String = str(definition.get("fen_symbol", "?"))
 				row_text += symbol.to_upper() if piece.color == "w" else symbol.to_lower()
 		result.append(row_text)
