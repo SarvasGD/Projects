@@ -5,7 +5,7 @@ const BoardModelScript = preload("res://src/core/BoardModel.gd")
 const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
-@onready var board_view = $ContentScroll/MarginContainer/MainLayout/BoardView
+@onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
 @onready var color_option: OptionButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ColorOption
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/MovesRow/MovesSpinBox
 @onready var scout_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ScoutCheck
