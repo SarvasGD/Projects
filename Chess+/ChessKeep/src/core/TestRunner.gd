@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Stage 3 regression suite for Data-Driven setup movement.
+## Stage 4 regression suite for Phase 1 setup movement, history and UCI.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
@@ -14,7 +14,7 @@ var _failed: int = 0
 func _initialize() -> void:
 	_run_all_tests()
 	print("")
-	print("Chess Keep Stage 3: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep Stage 4: %d passed, %d failed." % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -31,6 +31,10 @@ func _run_all_tests() -> void:
 	_test_terrain_blocks_sliding_rays()
 	_test_knight_can_jump()
 	_test_bishop_queen_and_king_geometry()
+	_test_short_and_long_castling()
+	_test_move_pool_and_undo()
+	_test_castling_undo_restores_rights_and_modifiers()
+	_test_uci_export_and_stepwise_load()
 
 
 func _test_data_registries_and_standard_position() -> void:
@@ -270,6 +274,104 @@ func _test_bishop_queen_and_king_geometry() -> void:
 	_expect(king_moves.has(Vector2i(3, 1)), "King can step to d2.")
 	_expect(king_moves.has(Vector2i(4, 1)), "King can step to e2.")
 	_expect(king_moves.has(Vector2i(5, 1)), "King can step to f2.")
+
+
+func _test_short_and_long_castling() -> void:
+	var blocked_engine = SetupEngineScript.new("w", null, 8)
+	var blocked_moves: Array[Vector2i] = blocked_engine.get_legal_moves("w_king_e1")
+	_expect(not blocked_moves.has(Vector2i(6, 0)), "Short castling is blocked while f1 and g1 are occupied.")
+	_expect(not blocked_moves.has(Vector2i(2, 0)), "Long castling is blocked while b1, c1 and d1 are occupied.")
+
+	var short_engine = SetupEngineScript.new("w", null, 8)
+	short_engine.board_model.remove_piece("w_bishop_f1")
+	short_engine.board_model.remove_piece("w_knight_g1")
+	var short_moves: Array[Vector2i] = short_engine.get_legal_moves("w_king_e1")
+	_expect(short_moves.has(Vector2i(6, 0)), "Short castling is generated when the king, rook and path are eligible.")
+	_expect(short_engine.try_move("w_king_e1", Vector2i(6, 0)), "Short castling commits as a single setup move.")
+	_expect(short_engine.board_model.get_piece("w_king_e1").origin_pos == Vector2i(6, 0), "Short castling places the king on g1.")
+	_expect(short_engine.board_model.get_piece("w_rook_h1").origin_pos == Vector2i(5, 0), "Short castling places the h1 rook on f1.")
+	_expect(short_engine.remaining_moves == 7, "Short castling consumes exactly one tempo.")
+
+	var long_engine = SetupEngineScript.new("w", null, 8)
+	long_engine.board_model.remove_piece("w_knight_b1")
+	long_engine.board_model.remove_piece("w_bishop_c1")
+	long_engine.board_model.remove_piece("w_queen_d1")
+	var long_moves: Array[Vector2i] = long_engine.get_legal_moves("w_king_e1")
+	_expect(long_moves.has(Vector2i(2, 0)), "Long castling is generated when all squares between king and rook are clear.")
+	_expect(long_engine.try_move("w_king_e1", Vector2i(2, 0)), "Long castling commits as a single setup move.")
+	_expect(long_engine.board_model.get_piece("w_king_e1").origin_pos == Vector2i(2, 0), "Long castling places the king on c1.")
+	_expect(long_engine.board_model.get_piece("w_rook_a1").origin_pos == Vector2i(3, 0), "Long castling places the a1 rook on d1.")
+
+
+func _test_move_pool_and_undo() -> void:
+	var range_engine = SetupEngineScript.new("w", null, 4)
+	_expect(range_engine.configure_moves_limit(54), "Setup move pool accepts the 54-move sandbox maximum.")
+	_expect(range_engine.moves_limit == 54 and range_engine.remaining_moves == 54, "Configuring the maximum updates both move-pool counters.")
+	_expect(not range_engine.configure_moves_limit(3), "Setup move pool rejects limits below four.")
+
+	var engine = SetupEngineScript.new("w", null, 4)
+	_expect(engine.moves_limit == 4 and engine.remaining_moves == 4, "SetupEngine initializes the configured move pool.")
+	_expect(engine.try_move("w_pawn_a2", Vector2i(0, 2)), "First setup move is committed.")
+	_expect(engine.try_move("w_pawn_b2", Vector2i(1, 2)), "Second setup move is committed.")
+	_expect(engine.try_move("w_knight_b1", Vector2i(0, 2)) == false, "A move onto an occupied square is rejected.")
+	_expect(engine.try_move("w_knight_b1", Vector2i(2, 2)), "Third setup move is committed.")
+	_expect(engine.try_move("w_knight_g1", Vector2i(5, 2)), "Fourth setup move is committed.")
+	_expect(engine.remaining_moves == 0, "The move pool reaches zero after four committed moves.")
+	_expect(engine.get_legal_moves("w_rook_a1").is_empty(), "No legal moves are offered after the pool is exhausted.")
+	_expect(not engine.try_move("w_pawn_c2", Vector2i(2, 2)), "Moves are blocked when remaining_moves is zero.")
+
+	_expect(engine.undo_to_step(2), "History can restore the position after the second move.")
+	_expect(engine.remaining_moves == 2, "Undo restores the exact remaining move count.")
+	_expect(engine.board_model.get_piece("w_pawn_a2").origin_pos == Vector2i(0, 2), "Undo keeps the first move.")
+	_expect(engine.board_model.get_piece("w_pawn_b2").origin_pos == Vector2i(1, 2), "Undo keeps the second move.")
+	_expect(engine.board_model.get_piece("w_knight_b1").origin_pos == Vector2i(1, 0), "Undo returns later pieces to their earlier squares.")
+	_expect(engine.export_moves_uci().size() == 2, "Undo truncates the exported move sequence to the selected step.")
+
+
+func _test_castling_undo_restores_rights_and_modifiers() -> void:
+	var board = BoardModelScript.new(8, 8)
+	_expect(board.initialize_side("w"), "Castling undo fixture initializes the white army.")
+	var king = board.get_piece("w_king_e1")
+	var rook = board.get_piece("w_rook_h1")
+	king.modifiers.append("king_test_modifier")
+	rook.modifiers.append("rook_test_modifier")
+	board.remove_piece("w_bishop_f1")
+	board.remove_piece("w_knight_g1")
+
+	var engine = SetupEngineScript.new("w", board, 8)
+	_expect(engine.try_move("w_king_e1", Vector2i(6, 0)), "Castling undo fixture performs short castling.")
+	_expect(engine.board_model.get_piece("w_king_e1").has_moved, "Castling marks the king as moved.")
+	_expect(engine.board_model.get_piece("w_rook_h1").has_moved, "Castling marks the rook as moved.")
+	_expect(engine.undo_to_step(0), "Castling can be rolled back to the initial step.")
+
+	var restored_king = engine.board_model.get_piece("w_king_e1")
+	var restored_rook = engine.board_model.get_piece("w_rook_h1")
+	_expect(restored_king.origin_pos == Vector2i(4, 0), "Undo restores the king's original square.")
+	_expect(restored_rook.origin_pos == Vector2i(7, 0), "Undo restores the rook's original square.")
+	_expect(not restored_king.has_moved and not restored_rook.has_moved, "Undo restores both castling rights.")
+	_expect(restored_king.modifiers.has("king_test_modifier"), "Undo preserves the king's modifiers.")
+	_expect(restored_rook.modifiers.has("rook_test_modifier"), "Undo preserves the rook's modifiers.")
+	_expect(engine.remaining_moves == engine.moves_limit, "Undo restores the complete move pool.")
+
+
+func _test_uci_export_and_stepwise_load() -> void:
+	var source_engine = SetupEngineScript.new("w", null, 8)
+	_expect(source_engine.try_move("w_pawn_e2", Vector2i(4, 3)), "UCI source commits e2e4.")
+	_expect(source_engine.try_move("w_knight_b1", Vector2i(2, 2)), "UCI source commits b1c3.")
+	var exported: Array[String] = source_engine.export_moves_uci()
+	_expect(exported == ["e2e4", "b1c3"], "UCI export returns the committed move sequence in order.")
+
+	var replay_engine = SetupEngineScript.new("w", null, 8)
+	_expect(replay_engine.load_from_uci(exported), "UCI loading replays each move through legal-move validation.")
+	_expect(replay_engine.board_model.get_piece("w_pawn_e2").origin_pos == Vector2i(4, 3), "UCI replay restores the pawn's final square.")
+	_expect(replay_engine.board_model.get_piece("w_knight_b1").origin_pos == Vector2i(2, 2), "UCI replay restores the knight's final square.")
+	_expect(replay_engine.remaining_moves == 6, "UCI replay consumes one tempo per move.")
+	_expect(replay_engine.export_moves_uci() == exported, "UCI replay rebuilds the exact exported move history.")
+
+	var invalid_sequence: Array[String] = ["e2e5"]
+	_expect(not replay_engine.load_from_uci(invalid_sequence), "An illegal UCI move rejects the whole sequence.")
+	_expect(replay_engine.board_model.get_piece("w_pawn_e2").origin_pos == Vector2i(4, 1), "Failed UCI loading rolls back to the initial position.")
+	_expect(replay_engine.remaining_moves == 8, "Failed UCI loading restores the initial move pool.")
 
 
 func _expect(condition: bool, description: String) -> void:
