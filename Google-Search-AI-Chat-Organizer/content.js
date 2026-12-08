@@ -2521,7 +2521,7 @@
     const threadId=detectedThreadId && ("id:"+detectedThreadId===key || previous.threadId===detectedThreadId) ? detectedThreadId : "";
     const currentUrlKey=toStableThreadKey(location.href);
     const previousUrlKey=toStableThreadKey(previous.url);
-    const safeUrl=currentUrlKey===key?location.href:(previousUrlKey===key?previous.url:"");
+    const safeUrl=currentUrlKey===key?location.href:(previousUrlKey===key?previous.url:(previousUrlKey?"":previous.url));
     const nextCount=Number.isInteger(stats.count)?stats.count:previous.userMessageCount;
     const nextClassification=nextCount===null?"unknown":(nextCount>=2?"multi-turn":"single-turn");
     const textChanged=text.length>=40&&text!==previous.text;

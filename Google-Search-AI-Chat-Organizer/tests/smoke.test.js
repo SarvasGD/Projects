@@ -351,10 +351,12 @@ test("current chat is not guessed from the first sidebar row",async()=>{
   const {T}=await boot({titles:["First","Second"]});
   assert.equal(T.resolveCurrentKey(),null);
 });
-test("clicking a native history row makes that exact chat current",async()=>{
+test("clicking a native history row makes that exact chat current only after its transcript changes",async()=>{
   const {w,T}=await boot({titles:["First","Second"]});
   const second=w.document.querySelector('[data-thread-id="thread-1"]');
   second.dispatchEvent(new w.MouseEvent("click",{bubbles:true,cancelable:true}));
+  assert.equal(T.resolveCurrentKey(),null,"click alone must not relabel the old transcript");
+  w.document.querySelector("main").textContent="The opened second conversation now has its own newly loaded transcript body.";
   assert.equal(T.resolveCurrentKey(),"id:thread-1");
 });
 
@@ -601,12 +603,19 @@ test("pending current-chat key is discarded after an unrelated SPA route change 
 test("fresh native-row click overrides a stale route ID only after the new transcript changes",async()=>{
   const {w,T}=await boot({titles:["Next conversation"],url:"https://www.google.com/search?udm=50&mtid=old-route-id"});
   const main=w.document.querySelector("main");
-  main.textContent="The previous conversation transcript is still present before the click.";
+  const oldRecord=T.state.chats["id:old-route-id"]||{
+    title:"Old route record",text:"Previously stored body for the old route ID.",threadId:"old-route-id",
+    url:"https://www.google.com/search?udm=50&mtid=old-route-id",userMessageCount:1,
+    countSource:"dom-role",classification:"single-turn",updatedAt:10
+  };
+  T.state.chats["id:old-route-id"]=oldRecord;
+  oldRecord.text="Previously stored body for the old route ID.";
+  main.textContent=oldRecord.text;
   w.document.querySelector("nav button[data-thread-id='thread-0']").click();
 
   const before=await T.captureCurrentPage();
   assert.equal(before.reason,"no-stable-current-key","do not keep indexing the old URL transcript");
-  assert.equal(T.state.chats["id:old-route-id"],undefined);
+  assert.equal(T.state.chats["id:old-route-id"].text,"Previously stored body for the old route ID.");
 
   main.innerHTML=[
     '<div data-message-author-role="user">New user prompt from the clicked history row.</div>',
@@ -616,6 +625,7 @@ test("fresh native-row click overrides a stale route ID only after the new trans
   assert.equal(after.key,"id:thread-0");
   assert.equal(T.state.chats["id:thread-0"].threadId,"","stale URL ID must not be copied onto the clicked row's stable ID");
   assert.notEqual(T.toStableThreadKey(T.state.chats["id:thread-0"].url),"id:old-route-id");
+  assert.equal(T.state.chats["id:old-route-id"].text,"Previously stored body for the old route ID.");
   assert.equal(T.state.chats["id:thread-0"].userMessageCount,1);
 });
 test("history importer starts only from a complete stable-ID scan and persists its queue",async()=>{
