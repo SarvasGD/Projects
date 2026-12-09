@@ -14,6 +14,15 @@
 | [Survivors-likes List — Sidescroller](https://survivorslikes.com/terms/sidescroller/) | Термин side-scroller и соседние жанровые категории | Сочетать side-scrolling с survivor-like, не сводить позиционирование к слову shooter | Каталог жанровых терминов, не академическая таксономия |
 | [Survivors-likes List — Survivors-like](https://survivorslikes.com/terms/survivors-like/) | Использование термина survivors-like и соседство bullet heaven / auto-shooter / wave survival | Survivor-like — понятный вторичный дескриптор, side-scrolling — форма пространства и камеры | Терминология сообщества; границы жанра не стандартизированы |
 
+## Дополнительные источники: здоровье и жанровая терминология
+
+| Источник | Наблюдение | Вывод для проекта | Ограничения |
+|---|---|---|---|
+| [Brotato — HP Regeneration](https://teemo.dev/game-design/brotato/wiki/stats/hp-regeneration/) | У игры есть числовая характеристика HP Regeneration; лечение зависит от значения параметра и интервала тиков | В survivor-like нет обязательной модели из трёх сердечек. Можно выбрать фиксированные сердца, если они подходят темпу нашей короткой миссии | Независимая wiki/декомпиляция данных; не официальный баланс-документ |
+| [Vampire Survivors — Player Stats](https://vampire-survivors.fandom.com/wiki/Player_stats) | Max Health представлен как числовой показатель; базовое значение в таблице — 100 HP | Три сердца — наше решение для читаемой цены ошибки, а не копирование стандартного правила жанра | Фанатская wiki; отдельные персонажи и усиления меняют здоровье |
+| [Survivors-likes List — Bullet Heaven](https://survivorslikes.com/terms/bullet-heaven/) | Auto-shooter, high enemy count, bullet density и режимы survival описываются как отдельные признаки сходства | В GDD следует описывать не одним словом «survivor», а набором точных дескрипторов | Сообщественное исследование и классификатор, не формальный индустриальный стандарт |
+| [Survivors-likes List — Sidescroller](https://survivorslikes.com/terms/sidescroller/) | Side-scroller выделяется как отдельный пространственный/камерный признак | Side-scrolling и survivor-like — совместимые оси описания; light platforming можно добавить как уточнение | Термины сообщества, не строго стандартизированная таксономия |
+
 ## Выводы, применённые в этой итерации
 
 ### 1. Прыжок и джетпак — разные системы
