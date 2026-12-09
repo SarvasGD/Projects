@@ -117,9 +117,9 @@ h1 span{display:block;color:var(--cyan);font-size:.7em;letter-spacing:5px;margin
  <section class="menu" id="starterPanel" hidden>
    <div class="eyebrow">Loadout initialization // select one primary weapon</div>
    <h2>CHOOSE YOUR FIRST WEAPON</h2>
-   <p class="subtitle">Start with one core weapon. Build up to three weapon systems and combine each with a matching support module to unlock an evolution from a boss cache.</p>
+   <p class="subtitle">Start with one core weapon. Build up to three weapon systems and combine each with a matching support module to unlock an evolution from an optional field cache.</p>
    <div id="starterCards"></div>
-   <div class="menu-foot">1 CORE + UP TO 2 SECONDARY WEAPONS · MATCH MODULES · BOSS CACHE EVOLUTIONS</div>
+   <div class="menu-foot">1 CORE + UP TO 2 SECONDARY WEAPONS · MATCH MODULES · FIELD CACHE EVOLUTIONS</div>
   </section>
   <section class="menu" id="upgradePanel" hidden>
   <div class="eyebrow">Neural interface // combat adaptation</div>
@@ -436,7 +436,7 @@ class Game{
  constructor(startWeapon='cutter'){
   this.state='menu';this.time=0;this.player=new Player(startWeapon);this.platforms=[];this.platformChunks=new Set();this.platformsReady=false;
   this.enemies=[];this.projectiles=[];this.particles=[];this.xpOrbs=[];this.crystals=[];this.chests=[];this.lasers=[];
-  this.camera={x:0,y:250};this.spawnClock=2.2;this.crystalClock=16;this.bossSpawned=false;this.nextPackId=0;this.nextPackSide=1;this.bossRef=null;this.shake=0;this.flash=0;this.magnetBurst=0;
+  this.camera={x:0,y:250};this.spawnClock=2.2;this.crystalClock=16;this.bossSpawned=false;this.cacheSpawned=false;this.nextPackId=0;this.nextPackSide=1;this.bossRef=null;this.shake=0;this.flash=0;this.magnetBurst=0;
   this.stats={kills:0,damage:0,damageTaken:0};this.bombVolleyId=0;this.hudClock=0;this.lastSecond=0;
   this.ensurePlatformsAround(this.player.x);
  }
@@ -446,6 +446,12 @@ class Game{
   if(this.state!=='running')return;
   if(this.player.xp>=this.player.nextXp){this.player.xp-=this.player.nextXp;this.player.level++;this.player.nextXp=Math.round(this.player.nextXp*1.32+7);this.openUpgrade();return}
   this.time+=dt;this.magnetBurst=Math.max(0,this.magnetBurst-dt);this.flash=Math.max(0,this.flash-dt);this.shake=Math.max(0,this.shake-dt*28);
+  if(!this.cacheSpawned&&this.time>=150){
+   this.cacheSpawned=true;
+   const cacheX=clamp(this.player.x+(this.player.x<WORLD_W-420?340:-340),70,WORLD_W-70);
+   this.chests.push({x:cacheX,y:FLOOR-35,dead:false});
+   showToast('OPTIONAL SUPPLY CACHE // NEARBY',2.5);audio.play('pickup')
+  }
   if(!this.bossSpawned&&this.time>=MISSION_BOSS_TIME){this.bossSpawned=true;this.spawnBoss(1);this.spawnClock=Infinity}
   else if(!this.bossSpawned){this.spawnClock-=dt;if(this.spawnClock<=0){if(this.enemies.length<24)this.spawnClock=this.spawnPack();else this.spawnClock=.75}}
   this.crystalClock-=dt;if(this.crystalClock<=0&&!this.bossSpawned){this.spawnCrystal();this.crystalClock=rand(28,36)}
