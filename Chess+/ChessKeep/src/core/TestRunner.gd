@@ -1476,33 +1476,33 @@ func _test_bot_director_builds_golden_and_intermediate_limits() -> void:
 
 func _test_bot_director_recon_counter_selection() -> void:
 	var director = BotDirectorScript.new()
-	var opponent_setup = SetupEngineScript.new("w", null, 16)
+	# The White bot is the attacker and the visible Black setup is the defender's fortress.
+	var opponent_setup = SetupEngineScript.new("b", null, 16)
 	var artillery_preset: Dictionary = {}
 	for preset in director.get_presets():
-		if str(preset.get("id", "")) == "w_16_porous_artillery":
+		if str(preset.get("id", "")) == "b_16_porous_artillery":
 			artillery_preset = preset
 			break
 	var artillery_moves: Array[String] = []
 	for move_text in artillery_preset.get("moves_sequence", []):
 		artillery_moves.append(str(move_text))
-	_expect(not artillery_moves.is_empty(), "Recon fixture finds the White artillery preset.")
-	_expect(opponent_setup.load_from_uci(artillery_moves), "Recon fixture builds a legal visible opponent setup.")
-	_expect(director.classify_setup(opponent_setup) == "porous_artillery", "Director classifies an actual artillery position.")
+	_expect(not artillery_moves.is_empty(), "Recon fixture finds the Black artillery preset.")
+	_expect(opponent_setup.load_from_uci(artillery_moves), "Recon fixture builds a legal visible Black defender setup.")
+	_expect(director.classify_setup(opponent_setup) == "porous_artillery", "Director classifies an actual Black artillery fortress.")
 
-	var recon_result: Dictionary = director.build_setup("b", 16, true, opponent_setup, 7716)
-	_expect(bool(recon_result.get("ok", false)), "Recon mode produces a complete bot setup.")
+	var recon_result: Dictionary = director.build_setup("w", 16, true, opponent_setup, 7716)
+	_expect(bool(recon_result.get("ok", false)), "Recon mode produces a complete White attacker setup.")
 	_expect(str(recon_result.get("selection_mode", "")) == "recon_counter", "Recon mode activates counter-archetype selection.")
-	_expect(str(recon_result.get("opponent_archetype", "")) == "porous_artillery", "Recon metadata records the classified opponent archetype.")
+	_expect(str(recon_result.get("opponent_archetype", "")) == "porous_artillery", "Recon metadata records the classified defender archetype.")
 	_expect(str(recon_result.get("family", "")) == "aggro", "Artillery is countered by the aggressive family.")
 
-	var blind_result: Dictionary = director.build_setup("b", 16, false, opponent_setup, 7716)
-	_expect(bool(blind_result.get("ok", false)), "Blind mode produces a bot setup even when a test opponent is supplied.")
+	var blind_result: Dictionary = director.build_setup("w", 16, false, opponent_setup, 7716)
+	_expect(bool(blind_result.get("ok", false)), "Blind mode produces a White setup even when a test opponent is supplied.")
 	_expect(str(blind_result.get("selection_mode", "")) == "blind_random", "Blind mode chooses a random preset without opponent analysis.")
 	_expect(str(blind_result.get("opponent_archetype", "")).is_empty(), "Blind mode does not record or expose the opponent archetype.")
 
-	var default_white_setup = SetupEngineScript.new("w")
-	_expect(director.classify_setup(default_white_setup) == "monolithic_fortress", "Unmoved compact setup defaults to the control archetype.")
-
+	var default_black_setup = SetupEngineScript.new("b")
+	_expect(director.classify_setup(default_black_setup) == "monolithic_fortress", "Unmoved Black setup defaults to the control archetype.")
 
 func _test_bot_director_white_paradox_resolution() -> void:
 	var white_setup = SetupEngineScript.new("w", null, 8)
