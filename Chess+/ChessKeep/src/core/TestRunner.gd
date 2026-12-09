@@ -1224,11 +1224,10 @@ func _run_ai_thread_smoke_test() -> void:
 	board.initialize_standard_position()
 	var engine = BattleEngineScript.new(board)
 	var ai = ChessAIScript.new()
-	get_root().add_child(ai)
 	ai.move_ready.connect(_on_ai_thread_test_move_ready)
 
 	var started_msec: int = Time.get_ticks_msec()
-	_expect(ai.request_move(engine, 2400), "ChessAI starts a non-blocking native search request at maximum Elo.")
+	_expect(ai.request_move(engine, 2400, self), "ChessAI starts a non-blocking native search request at maximum Elo.")
 	while not _ai_thread_completed and Time.get_ticks_msec() - started_msec < 5000:
 		await process_frame
 	_ai_test_elapsed_msec = Time.get_ticks_msec() - started_msec
@@ -1261,8 +1260,6 @@ func _run_ai_thread_smoke_test() -> void:
 
 	var exit_code: int = 0 if _failed == 0 else 1
 	ai.cancel_search()
-	# Let SceneTree run _exit_tree and release the attached script instance cleanly.
-	ai.queue_free()
 	ai = null
 	engine = null
 	board = null
