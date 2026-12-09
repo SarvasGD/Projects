@@ -1355,7 +1355,10 @@ func _run_ai_ui_smoke_test() -> void:
 
 func _test_bot_presets_validate_through_setup_engine() -> void:
 	var director = BotDirectorScript.new()
-	_expect(director.load_presets(), "BotDirector loads the versioned bot preset registry.")
+	var registry_loaded: bool = director.load_presets()
+	if not registry_loaded:
+		push_error("BotDirector registry diagnostic: %s" % director.last_error)
+	_expect(registry_loaded, "BotDirector loads the versioned bot preset registry.")
 	if director.presets.is_empty():
 		_expect(false, "Bot preset registry contains entries.")
 		return
