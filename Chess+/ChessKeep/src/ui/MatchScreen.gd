@@ -7,6 +7,7 @@ const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const ChessAIScript = preload("res://src/ai/ChessAI.gd")
+const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
@@ -22,6 +23,7 @@ const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 @onready var ai_enabled_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIEnabledCheck
 @onready var ai_rating_slider: HSlider = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIRatingSlider
 @onready var ai_rating_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIRatingLabel
+@onready var ai_recon_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIReconCheck
 @onready var move_list: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/HistoryScroll/MoveList
 @onready var reset_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ResetButton
 @onready var ready_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ReadyButton
@@ -41,6 +43,7 @@ var black_setup
 var merged_board
 var battle_engine
 var ai_controller
+var bot_director
 var ai_opponent_enabled: bool = false
 var ai_rating: int = 1200
 var promotion_dialog: Window
@@ -58,6 +61,7 @@ var handover_action: String = ""
 
 func _ready() -> void:
 	match_config = MatchConfigScript.new()
+	bot_director = BotDirectorScript.new()
 	game_state_machine = GameStateMachineScript.new()
 	collision_resolver = CollisionResolverScript.new()
 	game_state_machine.game_over.connect(_on_game_over)
@@ -85,6 +89,7 @@ func _ready() -> void:
 	ai_rating_slider.step = 100
 	ai_rating_slider.value = ai_rating
 	ai_rating_slider.value_changed.connect(_on_ai_rating_changed)
+	ai_recon_check.disabled = true
 	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
 	handover_button.pressed.connect(_on_handover_continue_pressed)
 	_create_battle_dialogs()
@@ -479,6 +484,9 @@ func _on_ready_pressed() -> void:
 		return
 
 	if active_color == "w":
+		if ai_opponent_enabled:
+			_build_ai_black_setup()
+			return
 		var handover_text: String = (
 			"Белая расстановка сохранена. Создайте расстановку Чёрных; в Фазе 2 ими будет управлять ИИ."
 			if ai_opponent_enabled
@@ -488,6 +496,65 @@ func _on_ready_pressed() -> void:
 		_show_handover(handover_text, handover_button_text, "BLACK_SETUP")
 	else:
 		_run_hotseat_collision_check()
+
+
+
+func _build_ai_black_setup() -> void:
+	var scout_mode: bool = ai_recon_check.button_pressed
+	# In blind mode we do not even pass the human setup to the director.
+	var visible_opponent_setup = white_setup if scout_mode else null
+	var bot_result: Dictionary = bot_director.build_setup(
+		"b",
+		match_config.get_moves_limit_for("b"),
+		scout_mode,
+		visible_opponent_setup
+	)
+	if not bool(bot_result.get("ok", false)):
+		status_label.text = "Не удалось построить позицию ИИ: %s" % str(bot_result.get("error", "неизвестная ошибка"))
+		return
+
+	black_setup = bot_result["setup"]
+	setup_engine = black_setup
+	board_model = black_setup.board_model
+	active_color = "b"
+	selected_piece_id = ""
+	selected_moves.clear()
+	match_config.is_defender_visible = scout_mode
+	var selection_text: String = (
+		"контр-пик в режиме Разведки"
+		if str(bot_result.get("selection_mode", "")) == "recon_counter"
+		else "случайный пресет"
+	)
+	status_label.text = "ИИ построил Чёрных: %s (%d ходов, %s)." % [
+		str(bot_result.get("archetype", "")),
+		match_config.get_moves_limit_for("b"),
+		selection_text
+	]
+	board_view.set_board_state(board_model, active_color, scout_mode, "", [])
+	_refresh_history()
+	_refresh_controls()
+	_refresh_view()
+
+	if not game_state_machine.complete_setup_phase("b"):
+		status_label.text = "Не удалось завершить фазу расстановки ИИ."
+		return
+	_run_hotseat_collision_check()
+
+
+func _activate_white_paradox_repair() -> void:
+	handover_overlay.visible = false
+	active_color = "w"
+	setup_engine = white_setup
+	board_model = white_setup.board_model
+	# Recon remains open only when the player explicitly enabled it.
+	match_config.is_defender_visible = ai_recon_check.button_pressed
+	selected_piece_id = ""
+	selected_moves.clear()
+	status_label.text = "Конфликт геометрии: снимите шах со своего короля!"
+	_refresh_view()
+	_refresh_history()
+	_refresh_controls()
+	_refresh_paradox_validation()
 
 
 func _run_hotseat_collision_check() -> void:
@@ -501,11 +568,14 @@ func _run_hotseat_collision_check() -> void:
 func _handle_completed_collision(result: String) -> void:
 	var current_state: int = game_state_machine.current_state
 	if current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
-		_show_handover(
-			"Конфликт геометрии: взаимный шах. Передайте устройство игроку за Белых для исправления позиции.",
-			"Вернуться к исправлению Белым",
-			"WHITE_REPAIR"
-		)
+		if ai_opponent_enabled:
+			_activate_white_paradox_repair()
+		else:
+			_show_handover(
+				"Конфликт геометрии: взаимный шах. Передайте устройство игроку за Белых для исправления позиции.",
+				"Вернуться к исправлению Белым",
+				"WHITE_REPAIR"
+			)
 		_refresh_controls()
 		return
 
@@ -578,18 +648,7 @@ func _on_handover_continue_pressed() -> void:
 	elif handover_action == "WHITE_REPAIR":
 		if game_state_machine.current_state != GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
 			return
-		handover_overlay.visible = false
-		active_color = "w"
-		setup_engine = white_setup
-		board_model = white_setup.board_model
-		match_config.is_defender_visible = false
-		selected_piece_id = ""
-		selected_moves.clear()
-		status_label.text = "Конфликт геометрии: снимите шах со своего короля!"
-		_refresh_view()
-		_refresh_history()
-		_refresh_controls()
-		_refresh_paradox_validation()
+		_activate_white_paradox_repair()
 	handover_action = ""
 
 
@@ -845,9 +904,11 @@ func _on_ai_move_ready(move: Dictionary, promotion_type: String, stats: Dictiona
 func _on_ai_enabled_toggled(enabled: bool) -> void:
 	ai_opponent_enabled = enabled and hotseat_mode
 	ai_rating_slider.editable = ai_opponent_enabled
+	ai_recon_check.disabled = not ai_opponent_enabled
 	if ai_opponent_enabled:
-		status_label.text = "ИИ будет играть за Чёрных в Фазе 2. Расстановка обеих сторон пока ручная."
+		status_label.text = "ИИ строит позицию Чёрных в Фазе 1 и играет за Чёрных в Фазе 2."
 	else:
+		ai_recon_check.button_pressed = false
 		status_label.text = "Локальная дуэль: обе стороны управляются игроками."
 	_refresh_view()
 
