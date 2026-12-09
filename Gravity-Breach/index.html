@@ -368,7 +368,7 @@ class Player{
   if(w.cutter>0){
    this.cooldowns.cutter-=dt*this.fireRate;
    if(this.cooldowns.cutter<=0&&target){
-    const level=w.cutter,damage=37*this.damageMod*(1+(level-1)*.04)*(1+p.passives.targeting*.02)*(p.evolved.cutter?1.12:1),pierce=p.projectilePierce,base=this.aimAngleTo(target,850);
+    const level=w.cutter,damage=36*this.damageMod*(1+(level-1)*.04)*(1+p.passives.targeting*.02)*(p.evolved.cutter?1.12:1),pierce=p.projectilePierce,base=this.aimAngleTo(target,850);
     const fire=(angle,mult=1)=>g.projectiles.push(new Projectile(this.x+Math.cos(angle)*16,this.y+Math.sin(angle)*16,Math.cos(angle)*850,Math.sin(angle)*850,damage*mult,'bolt',{pierce}));
     fire(base);
     this.cooldowns.cutter=Math.max(.64,.74-(level-1)*.015)/(1+p.passives.targeting*.015);audio.play('shot')
@@ -409,8 +409,8 @@ class Player{
  takeDamage(amount,g,sourceX=this.x){
   if(this.invuln>0||g.state!=='running')return;
   this.hp-=1;this.invuln=1.05;g.stats.damageTaken+=1;
-  const push=Math.sign(this.x-sourceX)||1;this.vx+=push*250;
-  if(this.grounded){this.vy=-150;this.grounded=false}
+  const push=Math.sign(this.x-sourceX)||1;this.vx+=push*300;
+  if(this.grounded){this.vy=-190;this.grounded=false}
   g.shake=Math.max(g.shake,11);g.flash=.15;g.damageText(this.x,this.y-34,1,'#ff7285');g.particleBurst(this.x,this.y,'#ff4d67',14,190);audio.play('hurt');
   if(this.hp<=0){this.hp=0;g.endRun(false)}
  }
