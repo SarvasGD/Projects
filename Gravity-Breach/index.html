@@ -383,7 +383,7 @@ class Player{
     const tvx=group.reduce((sum,e)=>sum+(e.vx||0),0)/group.length,tvy=group.reduce((sum,e)=>sum+(e.vy||0),0)/group.length;
     const flight=clamp(Math.hypot(tx-this.x,ty-this.y)/1450,.3,.62);
     const baseX=tx+tvx*flight*.8,baseY=ty+tvy*flight*.8;
-    const damage=36*this.damageMod*(1+(w.bombs-1)*.12)*(1+p.passives.ordnance*.08)*(p.evolved.bombs?1.2:1),radius=120+(w.bombs-1)*6+p.passives.ordnance*8+(p.evolved.bombs?18:0);
+    const damage=36*this.damageMod*(1+(w.bombs-1)*.12)*(1+p.passives.ordnance*.08)*(p.evolved.bombs?1.2:1),radius=55+(w.bombs-1)*5+p.passives.ordnance*5+(p.evolved.bombs?10:0);
     for(let i=0;i<count;i++){
      const spread=(i-(count-1)/2)*110,targetX=baseX+spread,targetY=baseY+Math.abs(spread)*.04;
      const dx=targetX-this.x,dy=targetY-this.y,travelVx=dx/flight,travelVy=dy/flight;
