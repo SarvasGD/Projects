@@ -37,6 +37,7 @@ var battle_engine
 var promotion_dialog: ConfirmationDialog
 var promotion_option: OptionButton
 var result_dialog: AcceptDialog
+var claim_draw_button: Button
 var pending_promotion_piece_id: String = ""
 var pending_promotion_move: Dictionary = {}
 
@@ -71,6 +72,7 @@ func _ready() -> void:
 	ready_button.pressed.connect(_on_ready_pressed)
 	handover_button.pressed.connect(_on_handover_continue_pressed)
 	_create_battle_dialogs()
+	_create_claim_draw_button()
 
 	var root: Window = get_tree().root
 	hotseat_mode = bool(root.get_meta("chess_keep_hotseat", false))
@@ -325,9 +327,15 @@ func _refresh_controls() -> void:
 	if in_battle:
 		ready_button.visible = false
 		reset_button.visible = false
+		claim_draw_button.visible = not battle_engine.is_game_over
+		claim_draw_button.disabled = not (
+			battle_engine.can_claim_fifty_move_draw()
+			or battle_engine.can_claim_threefold_repetition()
+		)
 		tempo_label.text = "Ход: %s" % ("Белые" if battle_engine.side_to_move == "w" else "Чёрные")
 		blitz_panel.visible = not battle_engine.is_game_over
 		return
+	claim_draw_button.visible = false
 
 	ready_button.visible = true
 	reset_button.visible = true
@@ -579,7 +587,9 @@ func _on_game_over(reason: String, winning_color: String) -> void:
 		"DRAW_INSUFFICIENT_MATERIAL":
 			status_label.text = "Ничья: недостаточно материала для мата."
 		"DRAW_FIFTY_MOVE":
-			status_label.text = "Ничья по правилу 50 ходов."
+			status_label.text = "Ничья заявлена по правилу 50 ходов."
+		"DRAW_SEVENTY_FIVE_MOVE":
+			status_label.text = "Ничья по автоматическому правилу 75 ходов."
 		"DRAW_REPETITION":
 			status_label.text = "Ничья из-за повторения позиции."
 		"TIMEOUT":
@@ -614,6 +624,26 @@ func _format_uci_move(uci_move: String) -> String:
 	if uci_move.length() != 4:
 		return uci_move
 	return "%s → %s" % [uci_move.substr(0, 2), uci_move.substr(2, 2)]
+
+
+func _create_claim_draw_button() -> void:
+	claim_draw_button = Button.new()
+	claim_draw_button.text = "Заявить ничью"
+	claim_draw_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	claim_draw_button.visible = false
+	claim_draw_button.pressed.connect(_on_claim_draw_pressed)
+	$ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow.add_child(claim_draw_button)
+
+
+func _on_claim_draw_pressed() -> void:
+	if battle_engine == null or battle_engine.is_game_over:
+		return
+	if battle_engine.can_claim_threefold_repetition():
+		battle_engine.claim_threefold_repetition()
+	elif battle_engine.can_claim_fifty_move_draw():
+		battle_engine.claim_fifty_move_draw()
+	else:
+		status_label.text = "Оснований для заявления ничьей пока нет."
 
 
 func _create_battle_dialogs() -> void:
