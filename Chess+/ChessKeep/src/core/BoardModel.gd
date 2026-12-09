@@ -57,12 +57,46 @@ func _init(
 	initial_width: int = Constants.DEFAULT_BOARD_WIDTH,
 	initial_height: int = Constants.DEFAULT_BOARD_HEIGHT,
 	pieces_db_path: String = "res://data/pieces_db.json",
-	terrain_db_path: String = "res://data/terrain_db.json"
+	terrain_db_path: String = "res://data/terrain_db.json",
+	initialize_databases: bool = true
 ) -> void:
 	board_width = maxi(1, initial_width)
 	board_height = maxi(1, initial_height)
-	databases_loaded = load_databases(pieces_db_path, terrain_db_path)
+	databases_loaded = load_databases(pieces_db_path, terrain_db_path) if initialize_databases else false
 	_build_empty_board()
+
+
+## Creates an isolated position copy without reopening JSON registries for every search node.
+## Piece definitions, terrain, setup metadata, cell tags and piece movement state are retained.
+func duplicate_model() -> BoardModel:
+	var duplicate: BoardModel = BoardModel.new(board_width, board_height, "", "", false)
+	duplicate.databases_loaded = databases_loaded
+	duplicate.piece_definitions = piece_definitions.duplicate(true)
+	duplicate.terrain_definitions = terrain_definitions.duplicate(true)
+	duplicate.standard_setup = standard_setup.duplicate(true)
+
+	for y in range(board_height):
+		for x in range(board_width):
+			var position: Vector2i = Vector2i(x, y)
+			var source_cell: BoardCell = get_cell(position)
+			var duplicate_cell: BoardCell = duplicate.get_cell(position)
+			duplicate_cell.terrain_id = source_cell.terrain_id
+			duplicate_cell.zone_tags = source_cell.zone_tags.duplicate()
+
+	for source_piece in pieces.values():
+		var duplicate_piece: PieceInstance = PieceInstance.new(
+			source_piece.id,
+			source_piece.type_id,
+			source_piece.color,
+			source_piece.origin_pos,
+			source_piece.size
+		)
+		duplicate_piece.has_moved = source_piece.has_moved
+		duplicate_piece.modifiers = source_piece.modifiers.duplicate()
+		if not duplicate.add_piece(duplicate_piece):
+			push_error("BoardModel: could not duplicate piece '%s'." % source_piece.id)
+			return null
+	return duplicate
 
 
 ## Loads and validates both JSON registries before allowing piece creation.
