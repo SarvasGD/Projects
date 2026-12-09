@@ -57,6 +57,7 @@ func _run_all_tests() -> void:
 	_test_battle_fools_mate()
 	_test_hotseat_setup_to_phase2_mate()
 	_test_battle_stalemate_and_insufficient_material()
+	_test_variant_win_condition_hook()
 	_test_battle_fifty_move_draw()
 	_test_battle_threefold_repetition_claim()
 	_test_battle_clocks_and_timeout()
@@ -781,6 +782,23 @@ func _test_battle_castling_and_attack_validation() -> void:
 		"Castling is forbidden when a square the king crosses is attacked."
 	)
 
+	var long_castle_board = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_a1", "type_id": "rook", "position": Vector2i(0, 0)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}
+		]
+	)
+	var long_castle_engine = BattleEngineScript.new(long_castle_board)
+	_expect(
+		long_castle_engine.try_move("w_king_e1", Vector2i(2, 0)),
+		"Long castling is legal when the b-, c- and d-file path is clear."
+	)
+	_expect(long_castle_board.get_piece_at(Vector2i(2, 0)).id == "w_king_e1", "Long castling places the king on c1.")
+	_expect(long_castle_board.get_piece_at(Vector2i(3, 0)).id == "w_rook_a1", "Long castling moves the rook from a1 to d1.")
+
 
 func _test_battle_fools_mate() -> void:
 	var board = BoardModelScript.new(8, 8)
@@ -881,6 +899,28 @@ func _test_battle_stalemate_and_insufficient_material() -> void:
 		str(timeout_draw.get("status", "")) == "TIMEOUT_DRAW",
 		"A flagged player is not declared lost when the opponent cannot possibly mate."
 	)
+
+
+func _test_variant_win_condition_hook() -> void:
+	var hill_board = _make_battle_fixture(
+		[
+			{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}
+		]
+	)
+	var hill_tags: Array[String] = ["HILL_TARGET"]
+	_expect(
+		hill_board.set_zone_tags(Vector2i(0, 0), hill_tags),
+		"Variant fixture can designate a King's Hill target cell."
+	)
+	var evaluator = WinConditionEvaluatorScript.new()
+	var hill_result: Dictionary = evaluator.evaluate_variant("KING_OF_THE_HILL", hill_board)
+	var hill_outcome: Dictionary = hill_result.get("result", {})
+	_expect(bool(hill_result.get("handled", false)), "WinConditionEvaluator recognizes the KING_OF_THE_HILL extension point.")
+	_expect(str(hill_outcome.get("winner_color", "")) == "w", "A royal piece on HILL_TARGET wins the variant.")
+	_expect(str(hill_outcome.get("status", "")) == "KING_OF_THE_HILL", "The variant win reason is preserved in the result.")
 
 
 func _test_battle_fifty_move_draw() -> void:
