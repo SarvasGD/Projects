@@ -704,8 +704,33 @@ func _position_key() -> String:
 			placement += "/"
 		placement += rank_text
 	var castling: String = _get_castling_rights_key()
-	var en_passant: String = "-" if en_passant_target == NO_SQUARE else _square_to_name(en_passant_target)
+	var en_passant: String = _square_to_name(en_passant_target) if _has_legal_en_passant_capture() else "-"
 	return "%s %s %s %s" % [placement, side_to_move, castling, en_passant]
+
+
+## FIDE repetition identity includes an en-passant target only when the side
+## to move has at least one legal en-passant capture (including king safety).
+func _has_legal_en_passant_capture() -> bool:
+	if board_model == null or en_passant_target == NO_SQUARE:
+		return false
+	var original_board: BoardModel = board_model
+	for pawn in original_board.get_pieces_for_color(side_to_move):
+		if pawn.type_id != "pawn":
+			continue
+		var definition: Dictionary = original_board.get_piece_definition(pawn.type_id)
+		for candidate in _generate_pawn_moves(pawn, definition):
+			if not bool(candidate.get("is_en_passant", false)):
+				continue
+			var simulated_board: BoardModel = _duplicate_board(original_board)
+			if simulated_board == null or not _apply_move_to_board(simulated_board, candidate, "queen"):
+				continue
+			board_model = simulated_board
+			var king_is_safe: bool = not is_king_attacked(side_to_move)
+			board_model = original_board
+			if king_is_safe:
+				return true
+	board_model = original_board
+	return false
 
 
 func _get_castling_rights_key() -> String:
