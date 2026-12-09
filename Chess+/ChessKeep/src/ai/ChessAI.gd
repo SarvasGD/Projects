@@ -368,11 +368,14 @@ func _minimax(
 		return _evaluate_position(engine.board_model, ai_color)
 	if engine.is_game_over:
 		return _terminal_score(engine, ai_color, ply)
-	if depth <= 0:
-		return _evaluate_position(engine.board_model, ai_color)
 
+	# Search snapshots deliberately skip BattleEngine._refresh_status() after a move.
+	# Resolve mate, stalemate and automatic draws here from the one legal-move list.
 	var moves: Array[Dictionary] = engine.get_legal_moves()
-	if moves.is_empty():
+	var terminal_score: Variant = _search_terminal_score(engine, ai_color, ply, moves)
+	if terminal_score != null:
+		return float(terminal_score)
+	if depth <= 0:
 		return _evaluate_position(engine.board_model, ai_color)
 	var entries: Array[Dictionary] = _ordered_move_variants(engine, moves)
 	var maximizing: bool = engine.side_to_move == ai_color
@@ -419,11 +422,14 @@ func _minimax_async(
 		return _evaluate_position(engine.board_model, ai_color)
 	if engine.is_game_over:
 		return _terminal_score(engine, ai_color, ply)
-	if depth <= 0:
-		return _evaluate_position(engine.board_model, ai_color)
 
+	# Search snapshots deliberately skip BattleEngine._refresh_status() after a move.
+	# Resolve mate, stalemate and automatic draws here from the one legal-move list.
 	var moves: Array[Dictionary] = engine.get_legal_moves()
-	if moves.is_empty():
+	var terminal_score: Variant = _search_terminal_score(engine, ai_color, ply, moves)
+	if terminal_score != null:
+		return float(terminal_score)
+	if depth <= 0:
 		return _evaluate_position(engine.board_model, ai_color)
 	var entries: Array[Dictionary] = _ordered_move_variants(engine, moves)
 	var maximizing: bool = engine.side_to_move == ai_color
@@ -450,6 +456,26 @@ func _minimax_async(
 		if beta <= alpha:
 			break
 	return best_score
+
+
+func _search_terminal_score(
+	engine: BattleEngine,
+	ai_color: String,
+	ply: int,
+	legal_moves: Array[Dictionary]
+) -> Variant:
+	if legal_moves.is_empty():
+		if engine.is_in_check:
+			return -MATE_SCORE + float(ply) if engine.side_to_move == ai_color else MATE_SCORE - float(ply)
+		return 0.0
+
+	if engine.halfmove_clock >= 150:
+		return 0.0
+	if int(engine.position_counts.get(engine._position_key(), 1)) >= 5:
+		return 0.0
+	if engine._win_condition_evaluator.has_insufficient_material(engine.board_model):
+		return 0.0
+	return null
 
 
 func _ordered_move_variants(engine: BattleEngine, moves: Array[Dictionary]) -> Array[Dictionary]:
