@@ -395,6 +395,8 @@ func _refresh_view() -> void:
 			else Vector2i(-1, -1)
 		)
 		board_view.set_battle_overlays(last_from, last_to, checked_king)
+	else:
+		board_view.set_battle_overlays(Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(-1, -1))
 
 
 func _on_color_selected(index: int) -> void:
