@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Stage 7 regression suite for setup, collision, opening attacks and match-state transitions.
+## Full regression suite for setup, collision, legal chess moves and match-state transitions.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
@@ -726,7 +726,23 @@ func _test_battle_promotion() -> void:
 	_expect(promoted_piece != null and promoted_piece.type_id == "queen", "Promotion replaces the pawn with the selected piece.")
 	_expect(engine.move_history.size() == 1, "Promotion is recorded in move history.")
 	_expect(str(engine.move_history[0].get("promotion", "")) == "queen", "Move history records the chosen promotion type.")
-	_expect(str(engine.move_history[0].get("uci", "")).ends_with("q"), "Promotion is encoded in the UCI move suffix.")
+	_expect(str(engine.move_history[0].get("uci", "")).ends_with("q"), "Queen promotion is encoded in the UCI move suffix.")
+
+	var knight_board = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_pawn_h7", "type_id": "pawn", "position": Vector2i(7, 6), "has_moved": true}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)}
+		]
+	)
+	var knight_engine = BattleEngineScript.new(knight_board)
+	_expect(knight_engine.try_move("w_pawn_h7", Vector2i(7, 7), "knight"), "Underpromotion to a knight is legal.")
+	_expect(
+		str(knight_engine.move_history[0].get("uci", "")).ends_with("n"),
+		"Knight promotion uses the standard UCI n suffix."
+	)
 
 
 func _test_battle_castling_and_attack_validation() -> void:
@@ -829,6 +845,11 @@ func _test_battle_stalemate_and_insufficient_material() -> void:
 		two_knights_engine.current_status == "DRAW_INSUFFICIENT_MATERIAL",
 		"Two knights versus a bare king are automatically drawn."
 	)
+	var timeout_draw: Dictionary = evaluator.evaluate_timeout(bare_kings_board, "w")
+	_expect(
+		str(timeout_draw.get("status", "")) == "TIMEOUT_DRAW",
+		"A flagged player is not declared lost when the opponent cannot possibly mate."
+	)
 
 
 func _test_battle_fifty_move_draw() -> void:
@@ -900,8 +921,8 @@ func _test_battle_state_machine_completion() -> void:
 
 
 func _make_battle_fixture(
-	white_fixtures: Array[Dictionary],
-	black_fixtures: Array[Dictionary]
+	white_fixtures: Array,
+	black_fixtures: Array
 ) -> BoardModel:
 	var board = BoardModelScript.new(8, 8)
 	for fixture in white_fixtures:
