@@ -31,6 +31,7 @@ var win_condition_type: String = "CHECKMATE"
 var is_in_check: bool = false
 var is_game_over: bool = false
 var game_over_result: Dictionary = {}
+var _is_search_snapshot: bool = false
 var clock_remaining: Dictionary = {
 	WHITE: STARTING_CLOCK_SECONDS,
 	BLACK: STARTING_CLOCK_SECONDS
@@ -162,6 +163,28 @@ func play_move(move: Dictionary, promotion_type: String = "queen") -> bool:
 	if typeof(target) != TYPE_VECTOR2I:
 		return false
 	return try_move(piece_id, target, promotion_type)
+
+
+## Fast path for a move already obtained from this snapshot's legal-move list.
+## Restricted to AI search snapshots; live matches must use play_move()/try_move().
+func play_generated_move(move: Dictionary, promotion_type: String = "queen") -> bool:
+	if not _is_search_snapshot or is_game_over or board_model == null:
+		return false
+	var piece_id: String = str(move.get("piece_id", ""))
+	var moving_piece = board_model.get_piece(piece_id)
+	var from_position: Variant = move.get("from", NO_SQUARE)
+	var target: Variant = move.get("to", NO_SQUARE)
+	if moving_piece == null or typeof(from_position) != TYPE_VECTOR2I or typeof(target) != TYPE_VECTOR2I:
+		return false
+	if moving_piece.color != side_to_move or moving_piece.origin_pos != from_position:
+		return false
+	if str(move.get("color", "")) != side_to_move or str(move.get("piece_type", "")) != moving_piece.type_id:
+		return false
+	if not board_model.is_inside(target):
+		return false
+	if bool(move.get("is_promotion", false)) and not PROMOTION_TYPES.has(promotion_type):
+		return false
+	return _commit_move(move, promotion_type)
 
 
 func on_turn_management_phase(_color: String) -> void:
