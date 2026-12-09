@@ -38,8 +38,10 @@ var clock_remaining: Dictionary = {
 var _win_condition_evaluator = WinConditionEvaluatorScript.new()
 
 
-func _init(existing_board: BoardModel = null) -> void:
+func _init(existing_board: BoardModel = null, initial_side_to_move: String = WHITE) -> void:
 	board_model = existing_board
+	if initial_side_to_move == WHITE or initial_side_to_move == BLACK:
+		side_to_move = initial_side_to_move
 	if board_model == null or not board_model.databases_loaded:
 		current_status = "INVALID_POSITION"
 		is_game_over = true
@@ -65,7 +67,7 @@ func get_legal_moves(piece_id: String = "") -> Array[Dictionary]:
 
 
 func get_legal_moves_for_color(piece_color: String) -> Array[Dictionary]:
-	if is_game_over or (piece_color != WHITE and piece_color != BLACK):
+	if is_game_over or piece_color != side_to_move:
 		return []
 	return _get_legal_moves_for_color(piece_color)
 
@@ -127,7 +129,7 @@ func try_move(piece_id: String, target: Vector2i, promotion_type: String = "quee
 func play_move(move: Dictionary, promotion_type: String = "queen") -> bool:
 	var piece_id: String = str(move.get("piece_id", ""))
 	var target: Variant = move.get("to", NO_SQUARE)
-	if not target is Vector2i:
+	if typeof(target) != TYPE_VECTOR2I:
 		return false
 	return try_move(piece_id, target, promotion_type)
 
@@ -681,7 +683,11 @@ func _read_vector(vector_data: Variant) -> Vector2i:
 func _position_key() -> String:
 	if board_model == null:
 		return ""
-	var placement: String = "/".join(board_model.get_position_matrix())
+	var placement: String = ""
+	for rank_text in board_model.get_position_matrix():
+		if not placement.is_empty():
+			placement += "/"
+		placement += rank_text
 	var castling: String = _get_castling_rights_key()
 	var en_passant: String = "-" if en_passant_target == NO_SQUARE else _square_to_name(en_passant_target)
 	return "%s %s %s %s" % [placement, side_to_move, castling, en_passant]
