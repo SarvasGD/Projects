@@ -22,7 +22,9 @@ var selected_slot_index: int = -1
 
 
 func _ready() -> void:
-	storage = DeckStorageScript.new()
+	var storage_root: Window = get_tree().root
+	var deck_path: String = str(storage_root.get_meta("chess_keep_decks_path", DeckStorageScript.DEFAULT_PATH))
+	storage = DeckStorageScript.new(deck_path)
 	color_option.add_item("Штурм за Белых", 0)
 	color_option.add_item("Оборона за Чёрных", 1)
 	color_option.select(0)
@@ -201,7 +203,7 @@ func _on_slot_selected(slot_index: int) -> void:
 	var limit: int = int(deck.get("moves_limit", 0))
 	if not _start_setup(active_color, limit, deck.get("moves_sequence", [])):
 		return
-	moves_spin_box.value = limit
+	moves_spin_box.set_value_no_signal(limit)
 	name_edit.text = str(deck.get("name", ""))
 	selected_slot_index = slot_index
 	status_label.text = "Загружен слот %d. Можно изменить ходы и сохранить поверх него." % (slot_index + 1)
@@ -236,7 +238,7 @@ func _on_import_pressed() -> void:
 	if not _start_setup(imported_color, limit, deck["moves_sequence"]):
 		status_label.text = "Код сохранён, но построение не удалось открыть."
 		return
-	moves_spin_box.value = limit
+	moves_spin_box.set_value_no_signal(limit)
 	name_edit.text = str(deck["name"])
 	selected_slot_index = int(result["slot_index"])
 	status_label.text = "Импортировано в слот %d." % (selected_slot_index + 1)
