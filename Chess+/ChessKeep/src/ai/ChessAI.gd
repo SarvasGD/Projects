@@ -373,25 +373,32 @@ func _minimax(
 		return _evaluate_position(engine.board_model, ai_color)
 	if engine.is_game_over:
 		return _terminal_score(engine, ai_color, ply)
-	var automatic_draw: Variant = _search_automatic_draw_score(engine)
-	if automatic_draw != null:
-		return float(automatic_draw)
 
 	# At a quiet leaf we only need one legal move to disprove stalemate.
-	# In check, enumerate every evasion so a checkmate is never missed.
+	# In check, enumerate every evasion so checkmate takes precedence over
+	# the automatic 75-move / fivefold draw thresholds.
 	if depth <= 0:
 		if not engine.is_in_check:
+			var quiet_draw: Variant = _search_automatic_draw_score(engine)
+			if quiet_draw != null:
+				return float(quiet_draw)
 			if not engine.has_any_legal_move():
 				return 0.0
 			return _evaluate_position(engine.board_model, ai_color)
 		var leaf_moves: Array[Dictionary] = engine.get_legal_moves()
 		if leaf_moves.is_empty():
 			return _score_checkmate(engine, ai_color, ply)
+		var checked_draw: Variant = _search_automatic_draw_score(engine)
+		if checked_draw != null:
+			return float(checked_draw)
 		return _evaluate_position(engine.board_model, ai_color)
 
 	var moves: Array[Dictionary] = engine.get_legal_moves()
 	if moves.is_empty():
 		return _score_no_legal_moves(engine, ai_color, ply)
+	var automatic_draw: Variant = _search_automatic_draw_score(engine)
+	if automatic_draw != null:
+		return float(automatic_draw)
 	var entries: Array[Dictionary] = _ordered_move_variants(engine, moves)
 	var maximizing: bool = engine.side_to_move == ai_color
 	var best_score: float = -INF if maximizing else INF
@@ -440,25 +447,32 @@ func _minimax_async(
 		return _evaluate_position(engine.board_model, ai_color)
 	if engine.is_game_over:
 		return _terminal_score(engine, ai_color, ply)
-	var automatic_draw: Variant = _search_automatic_draw_score(engine)
-	if automatic_draw != null:
-		return float(automatic_draw)
 
 	# At a quiet leaf we only need one legal move to disprove stalemate.
-	# In check, enumerate every evasion so a checkmate is never missed.
+	# In check, enumerate every evasion so checkmate takes precedence over
+	# the automatic 75-move / fivefold draw thresholds.
 	if depth <= 0:
 		if not engine.is_in_check:
+			var quiet_draw: Variant = _search_automatic_draw_score(engine)
+			if quiet_draw != null:
+				return float(quiet_draw)
 			if not engine.has_any_legal_move():
 				return 0.0
 			return _evaluate_position(engine.board_model, ai_color)
 		var leaf_moves: Array[Dictionary] = engine.get_legal_moves()
 		if leaf_moves.is_empty():
 			return _score_checkmate(engine, ai_color, ply)
+		var checked_draw: Variant = _search_automatic_draw_score(engine)
+		if checked_draw != null:
+			return float(checked_draw)
 		return _evaluate_position(engine.board_model, ai_color)
 
 	var moves: Array[Dictionary] = engine.get_legal_moves()
 	if moves.is_empty():
 		return _score_no_legal_moves(engine, ai_color, ply)
+	var automatic_draw: Variant = _search_automatic_draw_score(engine)
+	if automatic_draw != null:
+		return float(automatic_draw)
 	var entries: Array[Dictionary] = _ordered_move_variants(engine, moves)
 	var maximizing: bool = engine.side_to_move == ai_color
 	var best_score: float = -INF if maximizing else INF
