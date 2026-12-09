@@ -447,7 +447,7 @@ class Game{
   if(this.player.xp>=this.player.nextXp){this.player.xp-=this.player.nextXp;this.player.level++;this.player.nextXp=Math.round(this.player.nextXp*1.32+7);this.openUpgrade();return}
   this.time+=dt;this.magnetBurst=Math.max(0,this.magnetBurst-dt);this.flash=Math.max(0,this.flash-dt);this.shake=Math.max(0,this.shake-dt*28);
   if(!this.bossSpawned&&this.time>=MISSION_BOSS_TIME){this.bossSpawned=true;this.spawnBoss(1);this.spawnClock=Infinity}
-  else if(!this.bossSpawned){this.spawnClock-=dt;if(this.spawnClock<=0&&this.enemies.length<24)this.spawnClock=this.spawnPack()}
+  else if(!this.bossSpawned){this.spawnClock-=dt;if(this.spawnClock<=0){if(this.enemies.length<24)this.spawnClock=this.spawnPack();else this.spawnClock=.75}}
   this.crystalClock-=dt;if(this.crystalClock<=0&&!this.bossSpawned){this.spawnCrystal();this.crystalClock=rand(28,36)}
   this.ensurePlatformsAround(this.player.x);this.player.update(dt,this);this.ensurePlatformsAround(this.player.x);
   for(const e of this.enemies)e.update(dt,this);
@@ -470,7 +470,7 @@ class Game{
  spawnPack(){
   const t=this.time;let min=2,max=3,interval=5.1;
   if(t>=35){min=3;max=3;interval=4.7}if(t>=90){min=3;max=4;interval=4.25}if(t>=150){min=4;max=5;interval=3.9}
-  const count=Math.floor(rand(min,max+1));
+  const count=Math.min(Math.floor(rand(min,max+1)),Math.max(0,24-this.enemies.length));if(count===0)return 1;
   let side=this.nextPackSide;if(this.player.x<520)side=1;else if(this.player.x>WORLD_W-520)side=-1;this.nextPackSide=-side;
   const center=clamp(this.player.x+side*rand(390,470),90,WORLD_W-90),id=++this.nextPackId;
   for(let slot=0;slot<count;slot++){
