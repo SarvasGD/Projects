@@ -1,12 +1,14 @@
 extends SceneTree
 
-## Stage 5 regression suite for Phase 1 setup, history, UCI and UI configuration.
+## Stage 6 regression suite for setup movement, board collision, FEN and opening attacks.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
 const BoardModelScript = preload("res://src/core/BoardModel.gd")
 const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
 const MatchConfigScript = preload("res://src/core/MatchConfig.gd")
+const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
+const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 
 var _passed: int = 0
 var _failed: int = 0
@@ -15,7 +17,7 @@ var _failed: int = 0
 func _initialize() -> void:
 	_run_all_tests()
 	print("")
-	print("Chess Keep Stage 5: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep Stage 6: %d passed, %d failed." % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -37,6 +39,11 @@ func _run_all_tests() -> void:
 	_test_castling_undo_restores_rights_and_modifiers()
 	_test_uci_export_and_stepwise_load()
 	_test_match_config_defaults_and_limits()
+	_test_collision_clean_start_and_fen()
+	_test_collision_white_in_check()
+	_test_collision_black_checkmate_by_knight()
+	_test_collision_mutual_knight_check()
+	_test_attack_vectors_and_blocking()
 
 
 func _test_data_registries_and_standard_position() -> void:
@@ -387,6 +394,149 @@ func _test_match_config_defaults_and_limits() -> void:
 	_expect(config.get_moves_limit_for("b") == 4, "Changing the white pool does not modify the black pool.")
 	_expect(not config.set_moves_limit_for("b", 55), "MatchConfig rejects a move limit above the 54-move sandbox maximum.")
 	_expect(not config.set_moves_limit_for("x", 8), "MatchConfig rejects an unknown player color.")
+
+
+func _test_collision_clean_start_and_fen() -> void:
+	var white_setup = SetupEngineScript.new("w")
+	var black_setup = SetupEngineScript.new("b")
+	var resolver = CollisionResolverScript.new()
+	var merged = resolver.merge_setups(white_setup, black_setup)
+
+	_expect(merged != null, "CollisionResolver merges the two standard setup halves.")
+	if merged == null:
+		return
+	_expect(merged.pieces.size() == 32, "Merged standard position contains all 32 chess pieces.")
+	_expect(
+		resolver.generate_fen(merged) == "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+		"Standard opening position exports the exact six-field FEN with KQkq rights."
+	)
+	_expect(resolver.evaluate_collision(white_setup, black_setup) == CollisionResolverScript.CLEAN_START, "A standard opening position is classified as CLEAN_START.")
+
+	white_setup.board_model.remove_piece("w_pawn_a2")
+	white_setup.board_model.get_piece("w_rook_a1").modifiers.append("merged_rook_modifier")
+	_expect(
+		white_setup.board_model.move_piece("w_rook_a1", Vector2i(0, 1)),
+		"Fixture moves the a1 rook after clearing its destination."
+	)
+	var moved_rook_board = resolver.merge_setups(white_setup, black_setup)
+	_expect(moved_rook_board != null, "Position with a moved rook still merges.")
+	if moved_rook_board != null:
+		_expect(resolver.get_castling_rights(moved_rook_board) == "Kkq", "FEN castling rights omit only the moved a1 rook's queenside right.")
+		_expect(moved_rook_board.get_piece("w_rook_a1").has_moved, "Board merge preserves the rook's has_moved flag.")
+		_expect(moved_rook_board.get_piece("w_rook_a1").modifiers.has("merged_rook_modifier"), "Board merge preserves piece modifiers.")
+
+
+func _test_collision_white_in_check() -> void:
+	var white_pieces: Array[Dictionary] = [
+		{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)}
+	]
+	var black_pieces: Array[Dictionary] = [
+		{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)},
+		{"id": "b_rook_e8", "type_id": "rook", "position": Vector2i(4, 7)}
+	]
+	var white_setup = _make_fixture_setup("w", white_pieces)
+	var black_setup = _make_fixture_setup("b", black_pieces)
+	var resolver = CollisionResolverScript.new()
+	_expect(
+		resolver.evaluate_collision(white_setup, black_setup) == CollisionResolverScript.WHITE_IN_CHECK,
+		"An unobstructed black rook attack on the white king is classified as WHITE_IN_CHECK."
+	)
+
+
+func _test_collision_black_checkmate_by_knight() -> void:
+	var white_pieces: Array[Dictionary] = [
+		{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)},
+		{"id": "w_knight_f4", "type_id": "knight", "position": Vector2i(5, 3)}
+	]
+	var black_pieces: Array[Dictionary] = [
+		{"id": "b_king_e6", "type_id": "king", "position": Vector2i(4, 5)}
+	]
+	var white_setup = _make_fixture_setup("w", white_pieces)
+	var black_setup = _make_fixture_setup("b", black_pieces)
+	var resolver = CollisionResolverScript.new()
+	_expect(
+		resolver.evaluate_collision(white_setup, black_setup) == CollisionResolverScript.BLACK_IN_CHECK_MATE,
+		"White knight on f4 attacks the black king on e6 and triggers the opening sniper win."
+	)
+
+
+func _test_collision_mutual_knight_check() -> void:
+	var white_pieces: Array[Dictionary] = [
+		{"id": "w_king_e3", "type_id": "king", "position": Vector2i(4, 2)},
+		{"id": "w_knight_f4", "type_id": "knight", "position": Vector2i(5, 3)}
+	]
+	var black_pieces: Array[Dictionary] = [
+		{"id": "b_king_e6", "type_id": "king", "position": Vector2i(4, 5)},
+		{"id": "b_knight_f5", "type_id": "knight", "position": Vector2i(5, 4)}
+	]
+	var white_setup = _make_fixture_setup("w", white_pieces)
+	var black_setup = _make_fixture_setup("b", black_pieces)
+	var resolver = CollisionResolverScript.new()
+	_expect(
+		resolver.evaluate_collision(white_setup, black_setup) == CollisionResolverScript.MUTUAL_CHECK_PARADOX,
+		"Knights simultaneously attack the opposing kings and produce MUTUAL_CHECK_PARADOX."
+	)
+
+
+func _test_attack_vectors_and_blocking() -> void:
+	var pawn_board = BoardModelScript.new(8, 8)
+	_expect(
+		pawn_board.add_piece(BoardModelScript.PieceInstance.new("w_king_a1", "king", "w", Vector2i(0, 0))),
+		"Pawn attack fixture places the white king."
+	)
+	_expect(
+		pawn_board.add_piece(BoardModelScript.PieceInstance.new("w_pawn_e4", "pawn", "w", Vector2i(4, 3))),
+		"Pawn attack fixture places a white pawn on e4."
+	)
+	_expect(
+		pawn_board.add_piece(BoardModelScript.PieceInstance.new("b_king_e5", "king", "b", Vector2i(4, 4))),
+		"Pawn attack fixture places a black king directly ahead of the pawn."
+	)
+	var pawn_battle = BattleEngineScript.new(pawn_board)
+	_expect(not pawn_battle.is_king_attacked("b"), "A pawn's forward move vector is not treated as an attack.")
+	_expect(
+		pawn_board.move_piece("b_king_e5", Vector2i(5, 4)),
+		"Move the black king to the pawn's diagonal attack square."
+	)
+	_expect(pawn_battle.is_king_attacked("b"), "Pawn capture_vectors correctly detect diagonal attacks.")
+
+	var black_pawn_board = BoardModelScript.new(8, 8)
+	black_pawn_board.add_piece(BoardModelScript.PieceInstance.new("w_king_e4", "king", "w", Vector2i(4, 3)))
+	black_pawn_board.add_piece(BoardModelScript.PieceInstance.new("b_king_a8", "king", "b", Vector2i(0, 7)))
+	black_pawn_board.add_piece(BoardModelScript.PieceInstance.new("b_pawn_d5", "pawn", "b", Vector2i(3, 4)))
+	var black_pawn_battle = BattleEngineScript.new(black_pawn_board)
+	_expect(black_pawn_battle.is_king_attacked("w"), "Black pawn attack vectors are mirrored toward decreasing ranks.")
+
+	var blocked_board = BoardModelScript.new(8, 8)
+	blocked_board.add_piece(BoardModelScript.PieceInstance.new("w_king_e1", "king", "w", Vector2i(4, 0)))
+	blocked_board.add_piece(BoardModelScript.PieceInstance.new("w_pawn_e4", "pawn", "w", Vector2i(4, 3)))
+	blocked_board.add_piece(BoardModelScript.PieceInstance.new("b_king_a8", "king", "b", Vector2i(0, 7)))
+	blocked_board.add_piece(BoardModelScript.PieceInstance.new("b_rook_e8", "rook", "b", Vector2i(4, 7)))
+	var blocked_battle = BattleEngineScript.new(blocked_board)
+	_expect(not blocked_battle.is_king_attacked("w"), "A friendly piece blocks a sliding rook attack on the king.")
+	blocked_board.remove_piece("w_pawn_e4")
+	_expect(blocked_battle.is_king_attacked("w"), "The rook ray attacks the king after the blocking piece is removed.")
+
+
+func _make_fixture_setup(piece_color: String, fixtures: Array[Dictionary]) -> SetupEngine:
+	var board = BoardModelScript.new(8, 8)
+	for fixture in fixtures:
+		var piece = BoardModelScript.PieceInstance.new(
+			str(fixture["id"]),
+			str(fixture["type_id"]),
+			piece_color,
+			fixture["position"],
+			Vector2i.ONE
+		)
+		piece.has_moved = bool(fixture.get("has_moved", false))
+		var modifiers: Variant = fixture.get("modifiers", [])
+		if modifiers is Array:
+			for modifier in modifiers:
+				piece.modifiers.append(str(modifier))
+		if not board.add_piece(piece):
+			push_error("TestRunner: failed to place collision fixture '%s'." % piece.id)
+			return null
+	return SetupEngineScript.new(piece_color, board, Constants.MIN_HANDICAP_MOVES)
 
 
 func _expect(condition: bool, description: String) -> void:
