@@ -821,8 +821,13 @@ func _test_battle_stalemate_and_insufficient_material() -> void:
 	)
 	var evaluator = WinConditionEvaluatorScript.new()
 	_expect(
-		not evaluator.has_insufficient_material(two_knights_board),
-		"Two knights versus a bare king are not auto-drawn by a simplistic material test."
+		evaluator.has_insufficient_material(two_knights_board),
+		"Two knights versus a bare king are insufficient mating material under FIDE rules."
+	)
+	var two_knights_engine = BattleEngineScript.new(two_knights_board)
+	_expect(
+		two_knights_engine.current_status == "DRAW_INSUFFICIENT_MATERIAL",
+		"Two knights versus a bare king are automatically drawn."
 	)
 
 
@@ -832,8 +837,21 @@ func _test_battle_fifty_move_draw() -> void:
 	var engine = BattleEngineScript.new(board)
 	engine.halfmove_clock = 99
 	_expect(engine.try_move("w_knight_b1", Vector2i(2, 2)), "A non-pawn, non-capture move advances the half-move clock.")
-	_expect(engine.is_game_over, "The fifty-move threshold is resolved as a draw in the MVP ruleset.")
-	_expect(engine.current_status == "DRAW_FIFTY_MOVE", "The 100th half-move is classified as a fifty-move draw.")
+	_expect(not engine.is_game_over, "The fifty-move draw is claimable rather than forced immediately.")
+	_expect(engine.can_claim_fifty_move_draw(), "A player may claim a draw after 50 full moves without a pawn move or capture.")
+	_expect(engine.claim_fifty_move_draw(), "A valid fifty-move claim ends the game.")
+	_expect(engine.current_status == "DRAW_FIFTY_MOVE", "The claimed fifty-move result is recorded.")
+
+	var seventy_five_board = BoardModelScript.new(8, 8)
+	seventy_five_board.initialize_standard_position()
+	var seventy_five_engine = BattleEngineScript.new(seventy_five_board)
+	seventy_five_engine.halfmove_clock = 149
+	_expect(seventy_five_engine.try_move("w_knight_b1", Vector2i(2, 2)), "A quiet move can reach the automatic seventy-five-move threshold.")
+	_expect(seventy_five_engine.is_game_over, "The 75-move threshold ends the game automatically.")
+	_expect(
+		seventy_five_engine.current_status == "DRAW_SEVENTY_FIVE_MOVE",
+		"The 150th half-move is classified as an automatic seventy-five-move draw."
+	)
 
 
 func _test_battle_threefold_repetition_claim() -> void:
