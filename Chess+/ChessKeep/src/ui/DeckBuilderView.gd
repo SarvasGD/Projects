@@ -152,9 +152,7 @@ func _on_delete_pressed() -> void:
 
 
 func _on_undo_pressed() -> void:
-	if setup_engine == null or selected_slot_index >= 0:
-		if selected_slot_index >= 0:
-			status_label.text = "Сначала нажмите «Новое построение» или сбросьте выбор слота."
+	if setup_engine == null:
 		return
 	var moves: Array[String] = setup_engine.export_moves_uci()
 	if moves.is_empty():
