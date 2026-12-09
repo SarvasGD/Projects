@@ -1261,8 +1261,8 @@ func _run_ai_thread_smoke_test() -> void:
 
 	var exit_code: int = 0 if _failed == 0 else 1
 	ai.cancel_search()
-	# Keep the controller parented to SceneTree; normal tree shutdown owns its lifetime.
-	# Detaching a live script node during its deferred callback leaves a GDScript resource orphan.
+	# Let SceneTree run _exit_tree and release the attached script instance cleanly.
+	ai.queue_free()
 	ai = null
 	engine = null
 	board = null
