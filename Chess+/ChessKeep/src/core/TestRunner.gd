@@ -55,6 +55,7 @@ func _run_all_tests() -> void:
 	_test_battle_promotion()
 	_test_battle_castling_and_attack_validation()
 	_test_battle_fools_mate()
+	_test_hotseat_setup_to_phase2_mate()
 	_test_battle_stalemate_and_insufficient_material()
 	_test_battle_fifty_move_draw()
 	_test_battle_threefold_repetition_claim()
@@ -792,6 +793,36 @@ func _test_battle_fools_mate() -> void:
 	_expect(engine.is_game_over, "The game ends immediately after checkmate.")
 	_expect(engine.current_status == "CHECKMATE", "Fool's Mate is classified as CHECKMATE.")
 	_expect(str(engine.game_over_result.get("winner_color", "")) == "b", "Black is the winner after Fool's Mate.")
+
+
+func _test_hotseat_setup_to_phase2_mate() -> void:
+	var white_setup = SetupEngineScript.new("w")
+	var black_setup = SetupEngineScript.new("b")
+	var resolver = CollisionResolverScript.new()
+	var machine = GameStateMachineScript.new()
+
+	machine.start_match(true)
+	_expect(machine.complete_setup_phase("w"), "End-to-end Hotseat: White finishes Phase 1 setup.")
+	_expect(machine.complete_setup_phase("b"), "End-to-end Hotseat: Black finishes Phase 1 setup.")
+	var collision_result: String = resolver.evaluate_collision(white_setup, black_setup)
+	_expect(collision_result == CollisionResolverScript.CLEAN_START, "End-to-end Hotseat: standard setup halves merge into a clean opening.")
+	_expect(machine.complete_collision_check(collision_result), "End-to-end Hotseat: the merged board advances into Phase 2.")
+
+	var merged_board: BoardModel = resolver.last_merged_board
+	var engine = BattleEngineScript.new(merged_board)
+	_expect(engine.try_move("w_pawn_f2", Vector2i(5, 2)), "End-to-end Hotseat: White plays f3.")
+	_expect(engine.try_move("b_pawn_e7", Vector2i(4, 4)), "End-to-end Hotseat: Black plays e5.")
+	_expect(engine.try_move("w_pawn_g2", Vector2i(6, 3)), "End-to-end Hotseat: White plays g4.")
+	_expect(engine.try_move("b_queen_d8", Vector2i(7, 3)), "End-to-end Hotseat: Black delivers Fool's Mate.")
+	_expect(engine.current_status == "CHECKMATE", "The end-to-end match reaches a checkmate result.")
+	_expect(
+		machine.complete_battle(
+			engine.current_status,
+			str(engine.game_over_result.get("winner_color", ""))
+		),
+		"The match state machine accepts the final result from the live battle engine."
+	)
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER, "The complete Phase 1 to Phase 2 flow ends in STATE_GAME_OVER.")
 
 
 func _test_battle_stalemate_and_insufficient_material() -> void:
