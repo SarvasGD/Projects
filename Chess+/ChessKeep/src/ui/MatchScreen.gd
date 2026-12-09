@@ -35,7 +35,7 @@ var white_setup
 var black_setup
 var merged_board
 var battle_engine
-var promotion_dialog: ConfirmationDialog
+var promotion_dialog: Window
 var promotion_option: OptionButton
 var result_dialog: AcceptDialog
 var pending_promotion_piece_id: String = ""
@@ -646,19 +646,54 @@ func _on_claim_draw_pressed() -> void:
 
 
 func _create_battle_dialogs() -> void:
-	promotion_dialog = ConfirmationDialog.new()
+	promotion_dialog = Window.new()
 	promotion_dialog.title = "Превращение пешки"
-	promotion_dialog.dialog_text = "Выберите фигуру для превращения."
+	promotion_dialog.size = Vector2i(340, 190)
+	promotion_dialog.min_size = Vector2i(340, 190)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	promotion_dialog.add_child(margin)
+
+	var promotion_layout: VBoxContainer = VBoxContainer.new()
+	promotion_layout.add_theme_constant_override("separation", 14)
+	margin.add_child(promotion_layout)
+
+	var promotion_hint: Label = Label.new()
+	promotion_hint.text = "Выберите фигуру для превращения пешки:"
+	promotion_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	promotion_layout.add_child(promotion_hint)
+
 	promotion_option = OptionButton.new()
 	promotion_option.add_item("Ферзь", 0)
 	promotion_option.add_item("Ладья", 1)
 	promotion_option.add_item("Слон", 2)
 	promotion_option.add_item("Конь", 3)
 	promotion_option.select(0)
-	promotion_option.custom_minimum_size = Vector2(220, 38)
-	promotion_dialog.add_child(promotion_option)
-	promotion_dialog.confirmed.connect(_on_promotion_confirmed)
+	promotion_option.custom_minimum_size = Vector2(280, 38)
+	promotion_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	promotion_layout.add_child(promotion_option)
+
+	var actions: HBoxContainer = HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	promotion_layout.add_child(actions)
+
+	var cancel_button: Button = Button.new()
+	cancel_button.text = "Отмена"
+	cancel_button.pressed.connect(_on_promotion_cancelled)
+	actions.add_child(cancel_button)
+
+	var confirm_button: Button = Button.new()
+	confirm_button.text = "Превратить"
+	confirm_button.pressed.connect(_on_promotion_confirmed)
+	actions.add_child(confirm_button)
+
 	add_child(promotion_dialog)
+	promotion_dialog.hide()
 
 	result_dialog = AcceptDialog.new()
 	result_dialog.title = "Партия завершена"
@@ -678,7 +713,7 @@ func _on_battle_square_clicked(position: Vector2i) -> void:
 				pending_promotion_piece_id = selected_piece_id
 				pending_promotion_move = move.duplicate(true)
 				promotion_option.select(0)
-				promotion_dialog.popup_centered(Vector2i(320, 190))
+				promotion_dialog.popup_centered(Vector2i(340, 190))
 			else:
 				_commit_battle_move(selected_piece_id, position, "queen")
 			return
@@ -697,7 +732,14 @@ func _on_battle_square_clicked(position: Vector2i) -> void:
 	_refresh_view()
 
 
+func _on_promotion_cancelled() -> void:
+	promotion_dialog.hide()
+	pending_promotion_piece_id = ""
+	pending_promotion_move.clear()
+
+
 func _on_promotion_confirmed() -> void:
+	promotion_dialog.hide()
 	if battle_engine == null or pending_promotion_piece_id.is_empty():
 		return
 	var promotion_types: Array[String] = ["queen", "rook", "bishop", "knight"]
