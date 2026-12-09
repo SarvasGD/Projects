@@ -650,6 +650,7 @@ func _create_battle_dialogs() -> void:
 	promotion_dialog.title = "Превращение пешки"
 	promotion_dialog.size = Vector2i(340, 190)
 	promotion_dialog.min_size = Vector2i(340, 190)
+	promotion_dialog.close_requested.connect(_on_promotion_cancelled)
 
 	var margin: MarginContainer = MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -768,6 +769,9 @@ func _commit_battle_move(piece_id: String, target: Vector2i, promotion_type: Str
 	_refresh_history()
 	_refresh_controls()
 	_refresh_battle_clock()
+	# game_over is emitted synchronously by try_move(); don't overwrite the final result UI.
+	if battle_engine.is_game_over:
+		return
 
 	if battle_engine.current_status == "CHECK":
 		status_label.text = "Шах! %s должны ответить." % ("Белые" if active_color == "w" else "Чёрные")
