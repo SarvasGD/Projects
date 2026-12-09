@@ -88,7 +88,8 @@ func evaluate_collision(white_setup: SetupEngine, black_setup: SetupEngine) -> S
 	if merged == null:
 		return INVALID_SETUP
 
-	var battle_engine = BattleEngineScript.new(merged, "CHECKMATE", BattleEngineScript.DEFAULT_CLOCK_SECONDS, BattleEngineScript.DEFAULT_INCREMENT_SECONDS, false)
+	# The resolver only needs attack geometry; no clock or match state is started here.
+	var battle_engine = BattleEngineScript.new(merged)
 	var white_in_check: bool = battle_engine.is_king_attacked("w")
 	var black_in_check: bool = battle_engine.is_king_attacked("b")
 
