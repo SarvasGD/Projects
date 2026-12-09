@@ -11,16 +11,19 @@ const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 const WinConditionEvaluatorScript = preload("res://src/core/WinConditionEvaluator.gd")
+const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 
 var _passed: int = 0
 var _failed: int = 0
+var _ai_thread_completed: bool = false
+var _ai_thread_move: Dictionary = {}
+var _ai_thread_promotion: String = "queen"
+var _ai_thread_stats: Dictionary = {}
 
 
 func _initialize() -> void:
 	_run_all_tests()
-	print("")
-	print("Chess Keep Stage 8: %d passed, %d failed." % [_passed, _failed])
-	quit(0 if _failed == 0 else 1)
+	call_deferred("_run_ai_thread_smoke_test")
 
 
 func _run_all_tests() -> void:
@@ -64,6 +67,8 @@ func _run_all_tests() -> void:
 	_test_battle_repetition_en_passant_key()
 	_test_battle_clocks_and_timeout()
 	_test_battle_timeout_material_uses_both_sides()
+	_test_battle_search_copy_preserves_rule_state()
+	_test_chess_ai_rating_profiles_and_custom_material()
 	_test_battle_state_machine_completion()
 
 
@@ -1131,6 +1136,117 @@ func _test_battle_timeout_material_uses_both_sides() -> void:
 		str(evaluator.evaluate_timeout(queen_and_pawn_vs_knight, "w").get("status", "")) == "TIMEOUT",
 		"FIDE timeout table: a flagged pawn can underpromote, so K+Q+P versus K+N is a win."
 	)
+
+
+func _test_battle_search_copy_preserves_rule_state() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	engine.en_passant_target = Vector2i(4, 2)
+	engine.halfmove_clock = 42
+	engine.fullmove_number = 8
+	engine.position_counts["search_copy_fixture"] = 3
+	engine.clock_remaining["w"] = 177.5
+	engine.move_history.append({"uci": "e2e4", "color": "w"})
+	var copy = engine.create_search_copy()
+
+	_expect(copy != null, "BattleEngine creates an independent search snapshot.")
+	if copy == null:
+		return
+	_expect(copy.board_model != engine.board_model, "Search snapshot owns a separate BoardModel.")
+	_expect(copy.en_passant_target == Vector2i(4, 2), "Search snapshot preserves the en-passant right.")
+	_expect(copy.halfmove_clock == 42, "Search snapshot preserves the fifty-move counter.")
+	_expect(copy.fullmove_number == 8, "Search snapshot preserves the full-move number.")
+	_expect(int(copy.position_counts.get("search_copy_fixture", 0)) == 3, "Search snapshot preserves repetition history.")
+	_expect(is_equal_approx(copy.get_clock_seconds("w"), 177.5), "Search snapshot preserves both clock states.")
+	_expect(copy.move_history.size() == engine.move_history.size(), "Search snapshot preserves prior move history.")
+	_expect(copy.try_move("w_pawn_e2", Vector2i(4, 3)), "A search snapshot can advance independently.")
+	_expect(engine.side_to_move == "w", "Searching a copy never advances the live side to move.")
+	_expect(engine.board_model.get_piece("w_pawn_e2").origin_pos == Vector2i(4, 1), "Searching a copy never mutates the live board.")
+
+
+func _test_chess_ai_rating_profiles_and_custom_material() -> void:
+	var low_profile: Dictionary = ChessAIScript.strength_profile_for_rating(600)
+	var mid_profile: Dictionary = ChessAIScript.strength_profile_for_rating(1500)
+	var high_profile: Dictionary = ChessAIScript.strength_profile_for_rating(2400)
+	_expect(int(low_profile.get("maximum_depth", 0)) == 1, "600 Elo maps to search depth 1.")
+	_expect(int(mid_profile.get("maximum_depth", 0)) == 3, "1500 Elo maps to search depth 3.")
+	_expect(int(high_profile.get("maximum_depth", 0)) == 4, "2400 Elo maps to search depth 4.")
+	_expect(
+		float(low_profile.get("noise_margin", 0.0)) > float(high_profile.get("noise_margin", 999.0)),
+		"Lower Elo uses a wider evaluation noise margin."
+	)
+	_expect(int(ChessAIScript.strength_profile_for_rating(100).get("rating", 0)) == 600, "Ratings below the supported range are clamped.")
+	_expect(int(ChessAIScript.strength_profile_for_rating(3000).get("rating", 0)) == 2400, "Ratings above the supported range are clamped.")
+
+	var board = BoardModelScript.new(8, 8)
+	board.piece_definitions["custom_lancer"] = {
+		"id": "custom_lancer",
+		"fen_symbol": "l",
+		"step_vectors": [[1, 2], [2, 1]],
+		"slide_vectors": [[1, 0]],
+		"capture_vectors": [],
+		"can_jump": true,
+		"is_royal": false,
+		"material_value": 640
+	}
+	var ai = ChessAIScript.new()
+	_expect(
+		is_equal_approx(ai._material_value(board, "custom_lancer"), 640.0),
+		"Custom piece evaluation reads material_value from its data definition."
+	)
+	board.piece_definitions["custom_lancer"].erase("material_value")
+	_expect(
+		ai._material_value(board, "custom_lancer") > 100.0,
+		"Custom pieces without material_value receive a movement-based fallback score."
+	)
+
+
+func _on_ai_thread_test_move_ready(
+	move: Dictionary,
+	promotion_type: String,
+	stats: Dictionary
+) -> void:
+	_ai_thread_move = move.duplicate(true)
+	_ai_thread_promotion = promotion_type
+	_ai_thread_stats = stats.duplicate(true)
+	_ai_thread_completed = true
+
+
+func _run_ai_thread_smoke_test() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	var ai = ChessAIScript.new()
+	get_root().add_child(ai)
+	ai.move_ready.connect(_on_ai_thread_test_move_ready)
+
+	var started_msec: int = Time.get_ticks_msec()
+	_expect(ai.request_move(engine, 600), "ChessAI starts a non-blocking native search request.")
+	while not _ai_thread_completed and Time.get_ticks_msec() - started_msec < 5000:
+		await process_frame
+
+	_expect(_ai_thread_completed, "The worker Thread returns an AI move to the main SceneTree.")
+	if _ai_thread_completed:
+		var snapshot = engine.create_search_copy()
+		_expect(
+			snapshot.play_move(_ai_thread_move, _ai_thread_promotion),
+			"The asynchronously returned AI move is legal in the source position."
+		)
+		_expect(engine.move_history.is_empty(), "AI search does not mutate the live match history.")
+		_expect(int(_ai_thread_stats.get("nodes", 0)) > 0, "AI reports searched nodes.")
+		_expect(int(_ai_thread_stats.get("depth", 0)) >= 1, "AI completes at least depth one.")
+		_expect(
+			Time.get_ticks_msec() - started_msec >= 200,
+			"AI response respects the minimum think-time window."
+		)
+	else:
+		_expect(false, "AI thread completes within the test timeout.")
+
+	ai.queue_free()
+	print("")
+	print("Chess Keep Stage 9: %d passed, %d failed." % [_passed, _failed])
+	quit(0 if _failed == 0 else 1)
 
 
 func _test_battle_state_machine_completion() -> void:
