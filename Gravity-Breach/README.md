@@ -1,32 +1,42 @@
 # Gravity Survivor: Vertical Breach
 
-**Current target:** a finite 10-wave vertical arena mission.  
-**Status:** playable prototype / vertical slice; balance and browser feel still require playtesting.
+**Жанр:** 2D side-scrolling action-survivor (survivor-like) с лёгким платформингом и развитием сборки в рамках забега.  
+**Статус:** игровой прототип; новая модель движения, трёхсердечное здоровье, групповой спавн и финальный босс внесены в код, но ещё не подтверждены полноценным игровым тестом.
 
-## Project documentation
-- [Game Design Document](docs/GDD.md) — intended game, mission flow, movement, combat and roadmap.
-- [Research Index](docs/RESEARCH_INDEX.md) — structured source register with examined claims, design implications and caveats.
-- [Technical Overview](docs/TECHNICAL_OVERVIEW.md) — code structure, current balance values and test checklist.
+## Текущая версия
 
-## Current prototype
-- One-file HTML5 Canvas game: `index.html`.
-- Bounded world: **2400 × 1350** units; no horizontal wrap or streaming in the first mission.
-- Hand-authored platform layout with several different elevations.
-- Ten waves: ordinary timed waves, mid-boss on wave 5, final boss on wave 10.
-- Russian is the default language; an RU / EN switch is available.
-- Whole-level navigation map opens with **Tab**, from the HUD map button, or from the pause screen.
+- Однофайловая игра HTML5 Canvas: `index.html`.
+- Ограниченная арена: **2400 × 1350** мировых единиц.
+- Маршрут из разнесённых по горизонтали платформ с перепадом высоты около 110 единиц.
+- Забег: примерно **3 минуты** наращивания давления, затем обязательный бой с Core Warden.
+- Победа засчитывается только после смерти финального босса. Таймер сам по себе уровень не завершает.
+- Здоровье: три сердца; попадание снимает одно сердце.
+- Наземный прыжок не расходует топливо. Джетпак даёт дополнительное время подъёма/нахождения в воздухе и имеет отдельный ресурс.
+- Враги появляются небольшими группами с фиксированными слотами построения; число бойцов в группе растёт по ходу забега.
+- Рывок удалён из управления.
 
-## Desktop controls
-- **WASD / arrow keys:** move.
-- **Space / W / Up:** jump; hold while airborne for jetpack thrust.
-- **Left mouse button:** jump / hold for jetpack.
-- **Shift / right mouse button:** dash.
-- **Tab:** map; **Esc:** pause.
+## Управление
 
-Touch screens use drag for horizontal movement and upward drag for jump / jetpack. The virtual drag control is not used as desktop directional movement.
+- **A / D, стрелки:** движение по горизонтали.
+- **Space / W / Up:** обычный прыжок; удержание в воздухе включает джетпак.
+- **Левая кнопка мыши:** альтернативный прыжок; удержание в воздухе включает джетпак.
+- **Сенсорный экран:** перемещение перетаскиванием; движение пальца вверх инициирует прыжок/джетпак.
+- **M:** звук; **Esc:** пауза.
 
-## Run
-Open `index.html` in a modern browser. No external runtime libraries or build step are required.
+## Состояние функций — без приукрашивания
 
-## Contribution rule
-When changing movement or combat values, update the matching balance table in `docs/TECHNICAL_OVERVIEW.md` and the design intent in `docs/GDD.md`. Add external research to `docs/RESEARCH_INDEX.md` with a clear statement of what was examined and why it matters. Do not copy a competitor's numbers directly into this game's coordinate system.
+Интерфейс текущего HTML-файла пока англоязычный. Переключатель RU/EN ещё не реализован. Карта всей арены также отсутствует в текущем коде, несмотря на старые описания в документах. Эти пункты оставлены в приоритетной очереди, но не отмечены как готовые.
+
+## Документация
+
+- [GDD](docs/GDD.md) — жанровая формулировка, ядро игры, движение, миссия, враги и принципы баланса.
+- [Индекс исследований](docs/RESEARCH_INDEX.md) — реестр источников и выводов, на которые опираются решения.
+- [Технический обзор](docs/TECHNICAL_OVERVIEW.md) — фактические параметры кода и чек-лист проверки.
+
+## Запуск
+
+Откройте `index.html` в актуальном браузере. Сборка и сторонние библиотеки не требуются.
+
+## Правило сопровождения
+
+Любое изменение баланса должно сопровождаться обновлением таблицы параметров в техническом обзоре и объяснением цели в GDD. Не выдавать расчётное значение за проверенное: отдельно отмечать результаты математической оценки, статических проверок и реальных игровых прогонов.

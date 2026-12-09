@@ -1,74 +1,48 @@
-# Research Index — Gravity Survivor: Vertical Breach
+# Индекс исследований — Gravity Survivor: Vertical Breach
 
-**Purpose:** compact, auditable memory of external design research for future chats and contributors.  
-**Working rule:** check this index before launching broad searches again. Add a row whenever a new reference materially informs a decision. Record the precise aspect used, its application, and any caveat. A reference is not an instruction to copy the whole game.
+**Назначение:** короткий реестр источников, фактов и решений. Перед новым широким поиском сначала проверять этот индекс. Ссылка не означает, что механики другого проекта нужно копировать напрямую.
 
-## Comparative index
+## Реестр источников
 
-| Project / reference | Source | Examined | Applied or considered here | Why it matters / confidence |
-|---|---|---|---|---|
-| Brotato | [Wave scripting and spawns](https://teemo.dev/game-design/brotato/systems/wave-scripting-and-spawns/) | Wave duration, spawn groups, enemy cap, boss wave | Timed waves with separate spawn pacing; explicit wave endpoint | High for mechanics described; third-party reverse-engineering of game data, version-sensitive |
-| Brotato | [Shop, economy and run structure](https://teemo.dev/game-design/brotato/systems/shop-economy-and-run-structure-reference/) | Inter-wave shop, run cadence and decisions | Upgrade choice between waves; remove choice overload from live combat | High for the described version; independent teardown |
-| Brotato | [Waves reference](https://brotato.wiki.spellsandguns.com/Waves) | Standard 20-wave structure, final boss and endless continuation | Standard mission should end at a boss; endless mode stays separate | High for current wiki description; does not prove a 10-wave variant is ideal |
-| Brotato | [Enemy behaviour and attacks](https://teemo.dev/game-design/brotato/systems/enemy-behaviour-and-attacks/) | Enemy movement archetypes, attack styles and spacing | Use a few distinct readable behaviours before adding complex steering | Medium-high; third-party system reconstruction |
-| Brotato | [Stats and formulas](https://teemo.dev/game-design/brotato/systems/stats-and-formulas-reference/) | Movement, damage, stats and danger scaling | Keep movement, damage, attack speed and other stats independent | Medium-high; formulas depend on build/version |
-| Brotato | [Design overview notes](https://teemo.dev/game-design/brotato/design/overview-notes/) | Overall loop, upgrades, materials and shops | Fast wave → decision → next wave rhythm | Medium-high; synthesis based on game data |
-| Brotato | [Review, GamesAsylum, 6 Feb 2024](https://www.gamesasylum.com/2024/02/06/brotato-review/) | Critic observations about brisk waves, frequent choices and repetition | User enjoyment aligns with the short-wave structure; repetition remains a risk to avoid | Medium; one critic's experience, not a general player study |
-| Brotato | [Steam page](https://store.steampowered.com/app/1942280/Brotato/) | Product positioning and public review snapshot | Product reference and audience context only | Useful as current product source; review ratings are a snapshot, not design proof |
-| Vampire Survivors | [Core gameplay loops](https://teemo.dev/game-design/vampire-survivors/systems/core-gameplay-loops/) | Micro / meso / macro progression, pickups, level-ups and boss events | Maintain layered progression even in a shorter mission | Medium-high; independent teardown |
-| Vampire Survivors | [Difficulty and pacing](https://teemo.dev/game-design/vampire-survivors/systems/difficulty-pacing-and-tension-management/) | Enemy schedules, difficulty ramps, stage events | Design pressure in phases; do not flood the arena at a constant extreme rate | Medium-high; independent teardown |
-| Vampire Survivors | [Level, world and encounter design](https://teemo.dev/game-design/vampire-survivors/systems/level-world-encounter-design/) | Stage topology and how arena geometry changes positioning | Different platform layouts can create distinct map types | Medium-high; independent teardown |
-| Vampire Survivors | [Stages and enemies reference](https://teemo.dev/game-design/vampire-survivors/systems/stages-and-enemies-reference/) | Stage-specific spawn timing and enemy mixes | Spawn budgets and enemy types should be authored by phase | Medium-high; independent teardown |
-| Vampire Survivors | [Weapons reference](https://vampire.survivors.wiki/w/Weapons) | Damage, projectile speed, cooldown, amount, pierce and floating damage display | Keep weapon parameters independent; do not infer actual random hit damage from floating numbers | High for mechanics described in the current wiki; check game version |
-| Vampire Survivors | [Base damage](https://vampire.survivors.wiki/w/Base_Damage) | Base weapon damage and damage scaling | Avoid changing base damage, speed and cadence together | High for listed values/mechanics; values can change between updates |
-| Vampire Survivors | [Speed](https://vampire.survivors.wiki/w/Speed) | Movement and projectile speed relationships | Separate character movement speed from projectile velocity | High for reference definitions; not directly comparable in our world units |
-| Vampire Survivors | [Milky Way Map](https://vampire.survivors.wiki/w/Milky_Way_Map) | Pause-menu map and object markers | Whole-level map with player, objects and pickups; useful for route orientation | High for feature description; our map is available earlier because vertical traversal is central |
-| Vampire Survivors | [Stage / encounter teardown](https://teemo.dev/game-design/vampire-survivors/) | Stage variety and run structures | Do not reduce the entire game to a featureless timer; use authored stage events | Medium-high; third-party synthesis |
-| Genre history | [University of Tampere / PlayLab commentary](https://blogs.tuni.fi/playlab/game-related-media/vampire-survivors-a-humble-game-that-took-the-video-game-industry-by-storm/) | Context around Magic Survival (2019), Vampire Survivors and genre influences | Avoid calling Vampire Survivors the first game in the broad auto-attacking survival formula | Medium; educational commentary, not exhaustive genre historiography |
-| Genre history | [NME interview with Vampire Survivors creator](https://www.nme.com/features/gaming-features/vampire-survivors-creator-luca-galante-talks-quitting-his-job-to-fulfil-his-promise-3153107) | Creator context, inspirations and auto-attack / movement design | Understand the lineage and creator intent; not a balance specification | Medium; interview with creator |
-| Future art direction | [Xbox Wire: Starfield Direct / art direction](https://news.xbox.com/en-us/2023/06/11/starfield-direct-video-series/) | NASA-punk concept: grounded, tangible, relatable space technology | Candidate direction for a future redesign; not yet implemented | Medium-high for Starfield's stated art direction, not evidence that the aesthetic suits this game |
+| Тема / источник | Что изучено | Что применяем в проекте | Ограничения |
+|---|---|---|---|
+| [Brotato — Wave scripting and spawns](https://teemo.dev/game-design/brotato/systems/wave-scripting-and-spawns/) | Таймер волны, расписания и группы появления | Авторские пакеты врагов, разные интервалы и заранее спланированные фазы вместо бесконечного спавна одиночек | Независимый разбор игровых данных версии 1.1.15.4, не официальный дизайн-документ; значения зависят от версии |
+| [Brotato — Waves](https://brotato.wiki.spellsandguns.com/Waves) | Структура забега, 20 волн, финальный босс и продолжение в endless | Отдельная короткая миссия с обязательным боссом; бесконечный режим — отдельная опция | Не доказывает, что 20 волн или конкретная длительность подходят нашему проекту |
+| [Brotato — Enemy behaviour and attacks](https://teemo.dev/game-design/brotato/systems/enemy-behaviour-and-attacks/) | Архетипы движения и атак, способы давления | Несколько различимых ролей вместо большого числа похожих врагов | Независимый технический разбор |
+| [Game Developer — Designing a 2D Jump](https://www.gamedeveloper.com/design/designing-a-2d-jump) | Связь высоты прыжка, начальной скорости и гравитации | Сначала задаём желаемую высоту перехода платформ, затем выводим импульс и гравитацию | Авторский материал 2014 года; физический расчёт не заменяет проверку feel |
+| [GMTK — Platformer Toolkit: Behind the Code](https://gmtk.itch.io/platformer-toolkit/devlog/395523/behind-the-code) | Ускорение, дуга прыжка, coyote time и variable jump | Буфер нажатия и короткое coyote window для более надёжного ввода | Пример конкретной реализации, а не обязательный стандарт для всех платформеров |
+| [Survivors-likes List — Sidescroller](https://survivorslikes.com/terms/sidescroller/) | Термин side-scroller и соседние жанровые категории | Сочетать side-scrolling с survivor-like, не сводить позиционирование к слову shooter | Каталог жанровых терминов, не академическая таксономия |
+| [Survivors-likes List — Survivors-like](https://survivorslikes.com/terms/survivors-like/) | Использование термина survivors-like и соседство bullet heaven / auto-shooter / wave survival | Survivor-like — понятный вторичный дескриптор, side-scrolling — форма пространства и камеры | Терминология сообщества; границы жанра не стандартизированы |
 
-## Findings used for current decisions
+## Выводы, применённые в этой итерации
 
-### 1. Why the first mode is finite
-Brotato's standard run is structured around twenty waves, shops / decisions between waves and a final boss. This creates a clear sequence of goals and natural points to think about upgrades. The current prototype uses ten waves only as a deliberately smaller first vertical slice. It is not claiming that ten waves is optimal or that Brotato's exact durations should be transplanted.
+### 1. Прыжок и джетпак — разные системы
 
-Vampire Survivors is not devoid of structure: its stages have enemy schedules, events, bosses and distinct arena layouts. The difference is that its typical run is more continuous. The current project borrows selected auto-attack / movement loops but chooses a shorter, explicit mission endpoint.
+Если весь прыжок зависит от топлива, неудачный прыжок оставляет игрока без основного инструмента вертикального выхода из толпы. Поэтому базовый прыжок должен быть бесконечно доступен, а топливный ресурс — добавлять преимущество, но не открывать саму возможность прыгать.
 
-The user's reported preference for Brotato is valid product evidence for this project's desired feel. It does not prove that Vampire Survivors is objectively worse or that its success was only because it appeared early.
+Высоту параболического прыжка можно оценить по формуле (h = v_0^2/(2g)). При текущих (v_0 = 700) и (g = 1750) получается 140 мировых единиц. Это чуть выше целевого шага в 110 единиц между платформами. Джетпак не выдаёт второй импульс: он временно снижает эффективную гравитацию, продлевая подъём.
 
-### 2. Damage variation and hit-count targets
-The Vampire Survivors weapon reference describes small variation in floating damage-number presentation; it should not be misrepresented as true random weapon damage. This project intentionally experiments with a real ±10% hit roll and a 6% critical roll to make hit-to-kill thresholds less deterministic. Measure the actual distribution (2 / 3 / 4 hits) before treating it as successful.
+### 2. Буфер и coyote time
 
-### 3. Enemy AI: Pareto order
-Prioritise:
-1. A distinct role and readable silhouette.
-2. A telegraph before a leap or other high-mobility attack.
-3. Independent cooldowns; no synchronized response to the player's jump.
-4. Simple crowd separation.
-5. An authored spawn budget.
+Coyote time позволяет принять прыжок в коротком окне после схода с платформы. Jump buffer сохраняет слишком раннее нажатие до ближайшего момента, когда прыжок станет возможен. Это уменьшает число смертей из-за дискретности кадров и тайминга ввода, не упрощая столкновения с врагами само по себе.
 
-Complex pathfinding is a later problem. A yellow climber should react only to a player who has actually reached and held a higher platform, not to the jump button itself.
+### 3. Почему группы должны иметь расписание
 
-### 4. Maps and routes
-Vampire Survivors' Milky Way Map can be opened from the pause menu and marks player position and stage items / pickups. The first Gravity Breach map is available from the HUD and pause because the full 2400×1350 platform arena is an active navigation problem. It also draws the current camera viewport so the player can see where they are in the whole level.
+Разбор Brotato показывает модель, где таймер и отдельный сценарий появления управляют тем, кто и когда приходит. В проекте применён более простой вариант: группы определённого размера, интервалы по фазам и общий лимит живых врагов. Это позволяет отдельно настраивать плотность давления и параметры конкретного врага.
 
-### 5. Art direction
-NASA-punk is a grounded retro-futurist direction associated with Starfield's art direction: tangible technology and an extrapolation of familiar space hardware rather than neon cyberpunk. Applying it well requires more than recolouring the current scene; it affects environment construction, enemy/player assets, lighting, VFX, HUD and sound. It remains deferred until the gameplay slice is stable.
+### 4. Формулировка жанра
 
-## Research protocol for the next contributor
+Основной дескриптор: **2D side-scrolling action-survivor (survivor-like) with light platforming**. Формулировка указывает на горизонтальную структуру уровня, автоматизированное оружие, выживание в группах и вспомогательный платформинг. Термин side-scrolling описывает камеру и геометрию, survivor-like — боевой цикл и нарастающее давление.
 
-For every new source, add one row with:
-- The specific project / system examined.
-- A direct URL to the source.
-- The exact mechanics or design question studied.
-- The decision this informs in Gravity Breach.
-- Confidence, date/version sensitivity and important caveats.
+## Методика дальнейшего баланса
 
-Prefer primary sources for facts, independent teardown for reverse-engineered mechanics, and reviews / forums only for player-experience hypotheses. Never copy movement or damage numbers across games without normalising coordinate scale and simulation timing.
+Для каждого изменения фиксировать:
+- исходное значение и новое значение;
+- конкретную проблему, которую исправляем;
+- ожидаемый эффект;
+- фактический результат теста;
+- побочные эффекты и ограничения.
 
-## Next questions worth researching
-- Damage / survivability pacing in Brotato at waves 1–5 and how shops change expected build power.
-- Platformer jetpack resource curves and how often a player can safely repeat a vertical transfer.
-- Enemy telegraph and crowd steering patterns for 2D horde games.
-- Moving-platform readability and collision/carrying rules.
+Не менять одновременно HP врага, урон оружия, скорострельность и скорость снаряда. Для оружия записывать hit-to-kill (2 / 3 / 4+ попадания), DPS и долю промахов. Для выживаемости — среднее время до потери сердца, частоту получения урона, число попаданий за один контактный эпизод и долю забегов, переживающих одну ошибку. Для движения — максимальную высоту и горизонтальную дальность прыжка, долю успешных приземлений и время восстановления топлива.
+
+**Важно:** расчётная физика, статическая проверка исходника и реальный игровой тест — три разных вида доказательств. В документах нельзя смешивать их или выдавать первое за третье.

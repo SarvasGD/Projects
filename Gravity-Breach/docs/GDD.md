@@ -1,173 +1,204 @@
 # Game Design Document — Gravity Survivor: Vertical Breach
 
-**Version:** 0.1  
-**Status:** playable prototype / first vertical slice  
-**Scope:** first complete mission; not final content or final balance.
+**Версия:** 0.2  
+**Статус:** прототип с пересобранными базовыми системами; баланс предварительный.  
+**Область:** первая короткая миссия, а не бесконечный режим.
 
-## 1. Product intent
+## 1. Жанр и позиционирование
 
-A science-fiction action-survivor with light platforming. Weapons automatically target and fire; the player controls positioning, movement, vertical route and enemy approach angles. The first mode is a finite mission with authored escalation and a clear completion condition rather than an endless survival timer.
+**Основное определение:** **2D side-scrolling action-survivor (survivor-like) with light platforming**.
 
-**Player fantasy:** a breach specialist pushes through a sealed industrial megastructure, survives waves of hostile machines, builds an automated weapon loadout, and destroys the facility core.
+По-русски: **2D сайд-скролл-сурвайвор с лёгким платформингом и развитием сборки в забеге**.
 
-The intended pacing takes more from Brotato's short waves and explicit inter-wave decisions than from a long, continuous Vampire Survivors-style run. This is a product direction informed by the project's current design preference, not a claim that one game is objectively superior.
+Это точнее, чем просто *side-scrolling shooter*: оружие в основном работает автоматически, а главный вклад игрока — позиционирование, выбор маршрута, уклонение и развитие набора оружия. Термин *survivor-like* указывает на родство с играми про нарастающие волны врагов, автоатаки и сборку; side-scrolling описывает горизонтальную плоскость перемещения и камеру. Платформинг здесь — дополнительный слой навигации, а не жанровое ядро.
 
-## 2. Core mission loop
+Короткий тег для страницы игры: **Side-scrolling Survivor-like**.
 
-1. Choose one starter weapon.
-2. Survive a timed enemy wave while moving between platform tiers.
-3. Defeat enemies and collect XP.
-4. Choose one explicit upgrade. Level-up choices pause combat.
-5. When a regular wave ends, clear the remaining minor enemies, give a modest repair and present one intermission upgrade.
-6. Defeat the elite guardian on wave 5.
-7. Defeat the Core Warden on wave 10 to complete the mission.
+## 2. Игровая фантазия и столпы
 
-The ten-wave structure is a short validation slice. Brotato's standard structure is twenty waves; the prototype intentionally starts smaller to test pacing and the vertical-arena combat loop before committing to a longer run.
+Игрок — специалист по ликвидации техногенной угрозы, который проходит через ограниченную промышленную зону, выдерживает серии атак машин, собирает опыт, строит автоматизированную оружейную конфигурацию и уничтожает ядро объекта.
 
-## 3. Mission structure
+Столпы:
+1. **Позиционное выживание.** Игрок выбирает, где стоять и как перемещаться между платформами; оружие снимает часть нагрузки прицеливания.
+2. **Свободный базовый прыжок.** Вертикальное перемещение не блокируется истощением джетпака.
+3. **Управляемое давление.** Враги приходят группами и сохраняют читаемое построение вместо непрерывного потока одиночных противников.
+4. **Короткая конечная миссия.** Есть фаза наращивания угрозы и обязательный финальный босс.
+5. **Сборка внутри забега.** Выбор оружия и модулей меняет способы контроля одиночных целей и групп.
 
-| Wave | Encounter | Design purpose |
-|---|---|---|
-| 1–2 | Timed low-density crawlers | Teach movement, auto-targeting, the arena and resource collection |
-| 3–4 | Introduce flyers and climbers | Add aerial and vertical pressure with clearly different behaviours |
-| 5 | Elite guardian with limited reinforcements | Mid-run build check and a boss cache |
-| 6–9 | Mixed groups; brutes enter late | Check build growth without uncontrolled spawn density |
-| 10 | Core guardian and reinforcements | Mandatory final objective; victory after boss defeat |
+## 3. Основной цикл миссии
 
-Prototype timer targets for regular waves: 20 seconds for wave 1, then +5 seconds per wave, capped at 60 seconds. Boss waves have no survival countdown and end when their boss is defeated. These are tuning starting points, not established ideal values.
+1. Выбрать стартовое оружие.
+2. Перемещаться по арене и выживать в группах противников.
+3. Уничтожать врагов и собирать опыт.
+4. При повышении уровня выбрать одно улучшение; на время выбора бой останавливается.
+5. Использовать наземный прыжок для постоянной мобильности, расходуя джетпак только для дополнительного воздушного контроля.
+6. После трёх минут встретить Core Warden.
+7. Победить босса, чтобы завершить миссию. Если игрок погибает раньше — миссия провалена.
 
-## 4. Arena and platform topology
+**Важное правило:** достижение временной отметки не является победой. После появления босса игра остаётся активной до его уничтожения или гибели игрока.
 
-- Initial bounded arena: **2400 × 1350** world units.
-- No horizontal wrap and no streaming infinite terrain in the standard mission.
-- The current arena uses a fixed hand-authored platform layout with several elevations rather than four perfectly level platform rows.
-- A whole-level map shows the player, current camera rectangle, platforms, enemies, XP and caches.
-- Platform height variation should produce choices and alternate routes, not random awkward gaps. Reachability needs to be checked against the base jump / jetpack envelope.
+## 4. Структура забега
 
-### Planned stage variants
-Different mission maps can use different topology:
-- **Vertical route:** staggered ascending ledges and transfer gaps.
-- **Open chamber:** larger platforms and multiple viable paths.
-- **Horizontal corridor:** long lateral traversal with sparse vertical layers.
-- **Endless traverse:** a separate ruleset with a moving camera and streamed terrain. It is not the standard mission.
+| Время | Группы противников | Интервал появления | Цель давления |
+|---|---:|---:|---|
+| 0–35 с | 2–3 | около 5,1 с | освоение маршрута и автоматического оружия |
+| 35–90 с | 3 | около 4,7 с | стабильное давление, первые вертикальные угрозы |
+| 90–150 с | 3–4 | около 4,25 с | проверка мобильности и выбранной сборки |
+| 150–180 с | 4–5 | около 3,9 с | пиковое давление перед боссом |
+| После 180 с | финальный босс + оставшиеся враги | новые обычные группы не появляются | завершение миссии через убийство босса |
 
-### Moving platforms — planned
-Add after the static platform graph and base movement are stable:
-- Horizontal shuttles.
-- Vertical lifts.
-- Cyclic / route-based platforms.
-- Later, platforms that move only after activation or respond to the environment.
+Интервалы слегка рандомизируются. Одновременно на арене ограничено число живых противников. Один пак обычно содержит преимущественно базовых наземных врагов; более сложный архетип добавляется в поздние фазы, а не заменяет всю группу.
 
-Acceptance criteria: direction and timing are readable before landing; carrying the player is stable; moving platforms do not create unavoidable damage or softlocks; routes are shown clearly on the map.
+Числа — первая гипотеза для теста, а не эталон жанра. Их надо проверять по времени убийства, плотности угроз, получаемому урону и способности игрока переживать ошибку.
 
-## 5. Player controls and movement
+## 5. Арена и платформы
 
-### Desktop
-- WASD / arrow keys: horizontal movement.
-- Space / W / Up: jump; holding while airborne applies jetpack thrust.
-- Left mouse button: jump / hold for jetpack.
-- Shift or right mouse button: dash.
-- Tab: map; Esc: pause.
+- Мир: **2400 × 1350** единиц.
+- Горизонтальные границы замкнуты; прокрутка камеры следует за игроком.
+- Персонаж начинает в левой части арены.
+- Платформы расположены ступенчато, с приблизительно 110 единицами перепада по высоте и горизонтальными промежутками.
+- Базовый прыжок должен обеспечивать достижение следующего уровня без топлива.
+- Джетпак создаёт дополнительный запас времени/высоты для сложного перехода, но не является обязательным условием обычного прыжка.
 
-The earlier desktop virtual joystick was imprecise. Drag input remains a touch-first interaction and is not the desktop movement method.
+### Движущиеся платформы — план, не текущая функция
 
-### Jetpack
-The jetpack is a constrained movement resource, not a flight mode. Baseline tuning targets:
+После стабилизации статических маршрутов рассмотреть:
+- горизонтальные платформы-шаттлы;
+- вертикальные подъёмники;
+- циклические маршруты.
 
-| Parameter | Prototype target |
+Критерии: понятная траектория, предсказуемое время посадки, стабильный перенос игрока, отсутствие принудительного урона и ловушек без выхода.
+
+## 6. Движение игрока
+
+### Базовый прыжок
+
+Базовый прыжок всегда доступен после приземления и не использует топливо.
+
+Текущая расчётная настройка:
+- импульс по вертикали: **−700**;
+- ускорение гравитации: **1750**;
+- теоретическая высота без сопротивления: (h = v^2/(2g) = 140) единиц;
+- целевой перепад между соседними платформами: около **110** единиц.
+
+Это оставляет примерно 30 единиц запаса по высоте. Реальную достижимость следует проверять при горизонтальном движении, столкновениях и конкретной геометрии платформ.
+
+Добавлены два окна снисхождения к вводу:
+- буфер прыжка — около 0,14 с;
+- coyote time — около 0,12 с после схода с края.
+
+Они не дают бесконечного второго прыжка: это короткие окна регистрации нажатия.
+
+### Джетпак
+
+Джетпак — дополнительный воздушный ресурс, не замена прыжку.
+
+| Параметр | Текущее значение |
 |---|---:|
-| Fuel / capacity | 14 / 14 |
-| Fuel consumption while thrusting | 40 per second |
-| Grounded recharge | 4.5 per second |
-| Passive in-air recharge | 0 |
-| Thrust acceleration | 1950 |
-| Upward velocity cap | −460 |
-| Base horizontal run speed | 320 |
-| Dash speed / duration / cooldown | 680 / 0.13 s / 2.35 s |
+| Запас топлива | 18 |
+| Расход при удержании | 60 в секунду |
+| Полное непрерывное использование | около 0,3 с |
+| Восстановление на земле | 4 в секунду |
+| Полное восстановление с нуля | около 4,5 с |
+| Снижение эффективной гравитации при работе | 700 |
 
-The player should be able to make a useful vertical transfer, then commit to landing and waiting for recharge. The system should not allow sustained hovering or repeated near-free boosts. Upgrades are modest and explicit: the auxiliary capacitor adds 2 fuel and a small recharge bonus; vector thrusters add lift without reducing fuel cost.
+Джетпак не добавляет новый импульс при отрыве от земли. Пока игрок удерживает кнопку в воздухе и топливо есть, он уменьшает эффективное ускорение вниз. Это продлевает подъём и время в воздухе. Базовый прыжок доступен всегда, даже при пустом баке.
 
-Passing down through solid platforms is not a base mechanic and is not offered as a perk in this build.
+## 7. Здоровье и получение урона
 
-## 6. Weapons and combat balance
+- Стартовый запас: **3 сердца**.
+- Обычное столкновение снимает одно сердце.
+- После получения урона действует окно неуязвимости около **1,05 с**.
+- Столкновение также отбрасывает игрока, чтобы дать шанс выйти из плотной группы.
+- Улучшение Extra Heart может увеличить максимальное здоровье на одно сердце.
+- Emergency Repair восстанавливает одно сердце.
 
-### Global rules
-- Weapons automatically target; player positioning determines approach and combat geometry.
-- Damage, projectile speed, cadence, projectile count and pierce are separate variables. Do not silently buff several at once.
-- A standard projectile does **not** pierce by default. An explicit, named card unlocks one extra target.
-- Ordinary weapon levels must not silently add an early fan of projectiles or a large cadence increase.
-- The upgrade screen displays the installed loadout and a translated description of every offered card. Switching language must not regenerate or reroll the offer.
+Три сердца — сознательное проектное решение ради читаемости цены ошибки, а не универсальное правило всех survivor-like игр. Баланс должен оцениваться по средней частоте попаданий и доле забегов, в которых игрок может восстановиться после одной ошибки.
 
-### Starter Pulse Cutter tuning target
+## 8. Оружие и урон
 
-| Parameter | Target |
+### Принципы
+- Не менять одновременно урон, скорострельность, скорость снаряда и число снарядов.
+- Базовое оружие должно позволять контролировать одиночную цель, но не стирать группу мгновенно.
+- Пронзающий эффект не должен появляться скрыто; базовое значение пробития равно нулю.
+- Сильные взрывные и орбитальные атаки должны иметь заметную цену по частоте применения.
+
+### Стартовый Pulse Cutter
+
+| Параметр | Значение в коде |
 |---|---:|
-| Base damage | 40 |
-| Basic crawler HP at wave 1 | 110 |
-| Per-hit random factor | 0.90–1.10 |
-| Critical chance | 6% |
-| Critical multiplier | 1.65× |
-| Base firing interval | 0.78 s |
-| Projectile speed | 800 world units/sec |
-| Default pierce | 0 |
-| Automatic multi-shot | none |
+| Урон до модификаторов | 37 |
+| HP базового crawler | 102 |
+| Вариация урона за попадание | 0,9–1,1 |
+| Шанс критического попадания | 6% |
+| Множитель критического попадания | 1,5× |
+| Базовый интервал выстрела | около 0,74 с |
+| Скорость снаряда | 850 единиц/с |
+| Пробитие по умолчанию | 0 |
 
-This deliberately creates variable kill breakpoints: usually three hits, occasionally two after a high/critical roll, and sometimes four after low rolls. Actual hit-count frequencies must be recorded from simulation and real playtests before these numbers are treated as balanced.
+Ориентир — около трёх попаданий на базового врага. Это математический ориентир из текущих значений, не подтверждённое распределение реальных убийств. Для валидации отдельно считать 2-, 3- и 4-выстрельные убийства, критические и обычные попадания.
 
-Important research caveat: Vampire Survivors' damage-number display may show small cosmetic number variation; the cited mechanics reference describes fixed underlying weapon damage. The actual damage roll and critical chance above are project-specific mechanics, not copied from Vampire Survivors.
+## 9. Роли противников и группы
 
-### Secondary weapons
-- **Cluster bombs:** group damage, but modest base cadence and no escalating cluster count at low levels.
-- **Orbital saw:** one blade initially; extra blades only at higher weapon levels. Keep per-target repeat damage bounded.
-- **Orbital strike:** high burst but long cooldown. Upgrade damage gradually, not by large per-level multipliers.
+| Тип | HP | Скорость | Контактный урон | Роль |
+|---|---:|---:|---:|---|
+| Crawler | 102 | 132 | 1 сердце | базовое наземное давление |
+| Climber | 132 | 112 | 1 сердце | вертикальная угроза с подготовкой прыжка |
+| Flyer | 118 | 128 | 1 сердце | воздушный фланкер |
+| Brute | 255 | 58 | 1 сердце | медленный тяжёлый противник |
+| Core Warden | 1100 | 82 | 1 сердце | финальный преследующий босс |
 
-## 7. Enemy roles and Pareto priorities
+### Правило группы
 
-| Archetype | Role | Behavioural rule |
+Каждый враг получает идентификатор стаи, сторону подхода и слот. Вместо того чтобы всем стремиться в одну точку игрока, участники стаи занимают разные позиции вдоль направления атаки. Простое раздвижение предотвращает наложение спрайтов. Это первая версия группового поведения, не полноценное тактическое построение.
+
+### Приоритеты ИИ
+
+1. Различимые роли и силуэты.
+2. Предупреждение перед прыжком или другим сильным действием.
+3. Независимые кулдауны.
+4. Простое раздвижение и слоты группы.
+5. Контролируемый бюджет появления.
+
+Не добавлять сложный pathfinding, пока эти основы не работают надёжно.
+
+## 10. Прогрессия и интерфейс
+
+Текущий прототип предлагает стартовое оружие, улучшения оружия и поддерживающие модули. Выбор уровня останавливает бой.
+
+Не реализовано в текущем HTML-файле:
+- локализация интерфейса на русский с переключением RU/EN;
+- карта всей арены с камерой, врагами и объектами;
+- отдельный бесконечный режим;
+- постоянная метапрогрессия.
+
+Эти функции нельзя описывать как уже работающие.
+
+## 11. Аудио и читаемость
+
+Звуки подбора и получения урона должны оставаться заметными, но не резкими и не громче основных звуков боя. Проверять итоговую громкость на реальных динамиках и наушниках: численное значение gain само по себе не доказывает комфортность микса.
+
+## 12. Художественное направление
+
+Визуальная переработка пока отложена. Кандидат — grounded retro-futurist / NASA-punk: физичные материалы, инженерная достоверность и читаемые силуэты вместо неонового киберпанка. Это будущая комплексная работа над окружением, персонажами, VFX, HUD и звуком.
+
+## 13. План работ
+
+| Приоритет | Задача | Критерий готовности |
 |---|---|---|
-| Crawler (red) | Basic ground pressure | Approaches the player's horizontal position; does not leap to mirror the player's jump |
-| Climber (yellow) | Vertical threat | Only reacts after a grounded player remains on a nearby higher tier; has a visible wind-up and an individual randomized cooldown |
-| Flyer (purple) | Aerial flanker | Closes distance more slowly and follows a diagonal approach rather than instantly matching the player |
-| Brute (orange) | Slow tank | Higher health, slower approach and stronger contact pressure |
+| P0 | Браузерный прогон прыжка и джетпака | проверить реальную высоту прыжка, пересечение платформ и восстановление топлива |
+| P0 | Тест выживаемости | измерить частоту потери сердец, окно неуязвимости и шанс выйти из стаи |
+| P0 | Тест групп | группы остаются различимыми, не накладываются в один пиксельный ком и не превращаются в неподвижную очередь |
+| P0 | Тест миссии | босс появляется после 3:00; победа только после его убийства; поражение при потере всех сердец |
+| P0 | Баланс оружия | записать реальные hit-to-kill и damage-per-minute по каждому оружию |
+| P0 | RU/EN | русский интерфейс по умолчанию, переключение языка без сброса забега/предложений |
+| P1 | Карта уровня | игрок, камера, платформы, враги и объекты на общей карте |
+| P1 | Движущиеся платформы | горизонтальные, вертикальные и циклические маршруты |
+| P1 | Варианты арен | вертикальный маршрут, открытая камера, длинный горизонтальный коридор |
+| P1 | Отдельный endless mode | отдельные правила, не замена конечной миссии |
+| P2 | Метапрогрессия | только после стабильного короткого забега |
+| P2 | NASA-punk art pass | полный визуальный проход после проверки читаемости |
 
-Order of work (Pareto):
-1. Distinct role and silhouette.
-2. Predictable telegraph before high-mobility actions.
-3. No synchronized mass jump response to one player input.
-4. Basic crowd separation so enemies do not occupy one point.
-5. Controlled spawn budget, independently of per-enemy speed and HP.
+## 14. Ограничения текущей валидации
 
-Do not build elaborate pathfinding until these fundamentals work. Yellow climbers should not react merely because the player presses jump; the player must have reached and remained on a higher platform, and the enemy must be ready.
-
-## 8. Progression and readability
-
-- Upgrade screens pause all hostile movement.
-- Current weapon and module levels are displayed above the offer cards.
-- RU/EN language switch remains accessible; Russian is the default.
-- Jet fuel and health have separate bars.
-- Map is an explicit navigation panel, available from the HUD, Tab and pause.
-- The selected perk should be confirmed with its localized name and effect.
-
-## 9. Audio safety
-
-Reward and boss sounds share a conservative master gain and compressor. Pickup and boss cues have reduced source levels. New audio must leave headroom and must not create a sudden, sharply louder transient than normal weapon fire. Actual perceived loudness still requires listening on speakers/headphones.
-
-## 10. Art direction
-
-**Deferred for now:** grounded retro-futurist / NASA-punk direction. This is not a quick palette change: it affects environment materials, character and enemy design, lighting, VFX, HUD, and sound identity. Keep the current art unchanged until the first mission and combat readability are validated.
-
-## 11. Roadmap
-
-| Priority | Feature | Status / acceptance criteria |
-|---|---|---|
-| P0 | Real desktop browser playtest | Not yet performed by the assistant; verify keyboard, left-click jetpack, dash, camera and hit feedback |
-| P0 | Combat telemetry | Record hits-to-kill, damage per minute, incoming damage, fuel downtime and wave survival |
-| P0 | Full mission test | Verify 10 waves, wave 5 elite, wave 10 final boss, defeat and victory |
-| P0 | UI comprehension | Verify RU/EN cards, current build summary and map work without rerolling offers |
-| P1 | Moving platforms | Horizontal, vertical and cyclic movement; readable routes and stable carrying |
-| P1 | Additional map topologies | Vertical route, open chamber, horizontal corridor |
-| P1 | 20-wave mode | Consider after the 10-wave slice has convincing pacing |
-| P1 | Separate endless mode | Optional mode; do not make standard mode endless |
-| P2 | Meta progression / unlocks | Only once short-run balance and replay value are demonstrated |
-| P2 | NASA-punk art direction | Full visual pass, deferred |
-| P2 | Additional enemy roles and bosses | Add only where they create a distinct decision |
+Кодовые значения рассчитаны и сверены со структурой исходника. Это не заменяет запуск в реальном браузере. Пока нет подтверждённых измерений времени прохождения, фактического hit-to-kill, вероятности смерти, частоты попаданий, стабильности платформенных приземлений и удобства ввода на сенсорном экране.

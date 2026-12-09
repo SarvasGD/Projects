@@ -1,107 +1,154 @@
-# Technical Overview and Balance Baseline
+# Технический обзор и текущая база баланса
 
-## Runtime
-- `index.html`: single-file HTML5 Canvas game; no external runtime libraries or build step.
-- World: **2400 × 1350** units; viewport: **1600 × 1000**.
-- Bounded horizontal arena; no wrap or streamed infinite chunks in the standard mission.
-- Fixed, hand-authored platforms at varied heights.
-- Standard mode: ten waves; wave 5 elite boss; wave 10 final boss.
-- RU default / EN optional. Language switching should not rebuild or reroll upgrade offers.
+## 1. Исполнение
 
-## Input
-- Desktop: WASD / arrows move, Space / W / Up jump and hold for jetpack, left mouse jump/jetpack, Shift or RMB dash.
-- Touch: pointer drag moves horizontally; drag upward to jump / jetpack.
-- Tab / HUD button opens the full map; Esc pauses or closes map.
+- Файл: `index.html`, HTML5 Canvas + JavaScript, без сборки и внешних библиотек.
+- Размер мира: **2400 × 1350**.
+- Видимая область: **1600 × 1000**.
+- Пол: Y = 1260.
+- Гравитация: **1750** единиц/с².
+- Камера следует за игроком; горизонтальные границы мира ограничивают перемещение.
+- Код интерфейса в текущей версии англоязычный; RU/EN ещё нет.
+- Карты уровня в текущем коде нет.
 
-## Movement baseline
-| Parameter | Current target |
-|---|---:|
-| Horizontal top speed | 320 |
-| Jump impulse | −330 |
-| Gravity | 1750 |
-| Jet fuel / capacity | 14 / 14 |
-| Jet fuel use | 40 per second |
-| Ground recharge | 4.5 per second |
-| Passive in-air recharge | 0 |
-| Jet thrust | 1950 |
-| Upward velocity cap | −460 |
-| Dash speed | 680 |
-| Dash duration | 0.13 s |
-| Dash cooldown | 2.35 s |
+## 2. Управление
 
-These values are a conservative tuning pass; they have not been validated by a full browser playtest. Recharge from empty should take about 3.1 seconds on the ground, before perks.
-
-## Pulse Cutter baseline
-| Parameter | Value / target |
-|---|---:|
-| Base damage | 40 |
-| Wave-1 crawler HP | 110 |
-| Random damage multiplier | 0.90–1.10 |
-| Critical chance | 6% |
-| Critical multiplier | 1.65× |
-| Fire interval | about 0.78 s |
-| Projectile speed | 800 world units/sec |
-| Default pierce | 0 |
-| Automatic extra projectiles | none |
-
-The expected qualitative target is usually three hits, occasionally two when a critical roll combines with a high ordinary roll, and sometimes four from low rolls. The actual probability distribution must be measured, not inferred from these rough bounds.
-
-### Weapon tuning principles
-- Do not silently add piercing as a weapon level is gained.
-- Penetration is a named option in the upgrade menu.
-- Keep damage, fire cadence, projectile speed and projectile amount independent.
-- Bombs, saws and orbital strike also received conservative tuning: low early projectile counts, smaller level scaling and longer cooldowns.
-- Avoid giving every weapon both extra projectiles and a faster firing cycle at early levels.
-
-## Enemy baseline
-| Type | Approx. HP | Speed | Role |
-|---|---:|---:|---|
-| Crawler | 110 | 132 | Basic ground pursuit |
-| Climber | 132 | 112 | Waits for a stable player-above condition, then telegraphs before jumping |
-| Flyer | 118 | 128 | Slower diagonal aerial pressure |
-| Brute | 255 | 58 | Slow tank |
-
-Enemy HP scaling is mild. Spawn intervals depend on wave, separately from per-enemy speed and health.
-
-### Climber decision rule
-- Player must be grounded and at least ~115 world units above the climber.
-- Player must remain above it nearby for around 0.78 seconds.
-- Climber shows a ~0.58-second anticipation cue.
-- Each climber has its own randomized multi-second cooldown.
-- The jump should not be synchronised with the player's own jump input.
-
-## Wave schedule
-| Wave | Duration / condition |
+| Ввод | Действие |
 |---|---|
-| 1 | 20 seconds |
-| 2 | 25 seconds |
-| 3 | 30 seconds |
-| 4 | 35 seconds |
-| 5 | Elite boss, defeated to progress |
-| 6 | 45 seconds |
-| 7 | 50 seconds |
-| 8 | 55 seconds |
-| 9 | 60 seconds |
-| 10 | Final boss, defeated for victory |
+| A / D, ← / → | движение |
+| Space / W / ↑ | прыжок |
+| Удержание прыжка в воздухе | работа джетпака при наличии топлива |
+| ЛКМ | альтернативный прыжок / удержание джетпака |
+| Сенсорное перетаскивание | горизонтальное движение; движение вверх запускает прыжок |
+| M | звук |
+| Esc | пауза |
 
-Boss waves have no ordinary survival timer. Standard waves have a modest spawn cadence and clear remaining ordinary enemies at the intermission boundary. This schedule is a test structure only; tune against actual run duration and build power.
+Рывок и его кнопка удалены.
 
-## Audio
-- Sources route through a shared master gain (~0.38) and a dynamics compressor.
-- Pickup / damage / boss source volumes are reduced.
-- Level-up cue also uses a lower gain.
-- Actual perceived loudness still needs listening on desktop speakers / headphones; code-level gain is not a substitute for hearing the mix.
+## 3. Игрок: прыжок и джетпак
 
-## Validation checklist
-1. Run in a real browser: test WASD, jump, jetpack, left-click jetpack, dash, pause and map.
-2. Record crawler hit-count distribution (2 / 3 / 4 shots) with critical and non-critical hits separated.
-3. Verify no basic weapon pierce before selecting the piercing card.
-4. Measure wave-1 kill rate, enemy density and damage taken.
-5. Measure jetpack ascent, fuel uptime, grounded recharge and how many tiers are reachable.
-6. Check yellow climbers individually telegraph and do not mass-jump when the player jumps.
-7. Verify full ten-wave progression, mid-boss, final boss, defeat and victory.
-8. Switch RU/EN while an upgrade offer is open; cards must remain the same.
-9. Verify map markers, viewport rectangle and map open/close state from both pause and active play.
-10. Listen to pickup, boss and level-up cues at normal system volume.
+| Параметр | Значение |
+|---|---:|
+| Начальная позиция X | 150 |
+| Горизонтальная скорость | 340 |
+| Импульс прыжка | −700 |
+| Гравитация при подъёме | 1750 |
+| Гравитация при падении до поддержки джетпака | 2187,5 |
+| Буфер прыжка | 0,14 с |
+| Coyote time | 0,12 с |
+| Топливо джетпака | 18 |
+| Расход топлива | 60/с |
+| Максимальный непрерывный импульс | 0,30 с |
+| Восстановление на земле | 4/с |
+| Время полного восстановления | 4,5 с |
+| Снижение эффективной гравитации джетпаком | 700 |
 
-**Verification caveat:** JavaScript syntax parsing and mocked runtime checks do not replace a real browser visual / audio playtest. Record actual browser test results here after they are performed.
+Расчёт высоты обычного прыжка при постоянной гравитации: (h = v_0^2/(2g) = 700^2/(2 × 1750) = 140) единиц. Перепад платформ в маршруте — около 110 единиц. Это оставляет небольшой расчётный запас; горизонтальную достижимость необходимо проверить в игре.
+
+Джетпак уменьшает эффективную гравитацию на 700, пока кнопка удерживается, персонаж в воздухе, топливо есть, а вертикальная скорость не превысила заданный порог. Он не меняет стартовый импульс прыжка. Полное топливо позволяет держать поддержку около 0,3 секунды; при восстановлении 4 ед/с полное восстановление занимает около 4,5 секунды.
+
+## 4. Геометрия платформ
+
+Координаты формата [X, Y, ширина]:
+
+| № | Платформа |
+|---:|---|
+| 1 | [130, 1145, 190] |
+| 2 | [430, 1035, 190] |
+| 3 | [730, 925, 190] |
+| 4 | [1030, 1035, 190] |
+| 5 | [1330, 925, 190] |
+| 6 | [1630, 815, 190] |
+| 7 | [1930, 925, 190] |
+| 8 | [2190, 1035, 160] |
+
+Цель геометрии — дать маршрут с вариативностью высоты и требовать горизонтального перемещения между платформами. Земля остаётся непрерывной опорной поверхностью; платформы — маршрутные и позиционные преимущества, а не обязательные узкие мосты.
+
+## 5. Здоровье
+
+| Параметр | Значение |
+|---|---:|
+| Стартовое здоровье | 3 сердца |
+| Урон при контакте | 1 сердце |
+| Неуязвимость после попадания | 1,05 с |
+| Горизонтальное отбрасывание | 250 |
+| Вертикальный импульс отбрасывания при контакте на земле | −150 |
+| Максимум сердец с улучшениями | до 5 |
+
+Extra Heart увеличивает максимум на одно сердце и сразу восстанавливает его. Emergency Repair восстанавливает одно сердце.
+
+## 6. Оружие: базовый Pulse Cutter
+
+| Параметр | Текущее значение |
+|---|---:|
+| Базовый урон | 37 |
+| HP crawler | 102 |
+| Случайный множитель попадания | 0,9–1,1 |
+| Критический шанс | 6% |
+| Критический множитель | 1,5× |
+| Базовый интервал стрельбы | 0,74 с |
+| Скорость снаряда | 850 |
+| Стартовое пробитие | 0 |
+
+Ожидаемый ориентир — около трёх попаданий на crawler. Фактическое распределение выстрелов на убийство не измерено; требуется телеметрия.
+
+## 7. Враги
+
+| Тип | HP | Скорость | Урон |
+|---|---:|---:|---:|
+| Crawler | 102 | 132 | 1 сердце |
+| Climber | 132 | 112 | 1 сердце |
+| Flyer | 118 | 128 | 1 сердце |
+| Brute | 255 | 58 | 1 сердце |
+| Core Warden | 1100 | 82 | 1 сердце |
+
+HP обычных врагов слегка масштабируется со временем. Враги используют отдельные кулдауны контакта; после изменений базовый кулдаун обычных врагов — 1,05 с, босса — 1,15 с.
+
+### Построение групп
+
+- Появление на расстоянии примерно 390–470 единиц от игрока.
+- Группы содержат 2–3, затем 3, затем 3–4 и 4–5 противников.
+- Участник получает pack ID, сторону подхода, номер слота и размер группы.
+- Целевая позиция каждого слота рассчитывается вдоль направления атаки с шагом около 42 единиц.
+- Простейшее отталкивание между врагами остаётся дополнительной защитой от наложения.
+- Предел живых противников на арене — 24.
+
+Это первая схема групповой навигации. В реальном тесте проверить, не превращается ли строй в чрезмерно ровную колонну, не блокируют ли враги друг друга и сохраняется ли давление на игрока.
+
+## 8. Миссия и появление босса
+
+- Таймер миссии идёт до **180 секунд**.
+- До босса группы появляются по расписанию фаз, указанному в GDD.
+- На 180-й секунде вызывается Core Warden.
+- После появления босса новые обычные группы больше не появляются.
+- Оставшиеся противники продолжают бой.
+- Смерть босса вызывает победное состояние.
+- Потеря всех сердец вызывает поражение.
+- Само достижение 180 секунд не завершает уровень.
+
+HP босса 1100 — предварительная настройка. Нужны данные по фактическому DPS каждой стартовой сборки и продолжительности финального боя.
+
+## 9. Проверка после изменения
+
+### Статические проверки, выполненные по исходнику
+- Удалены активные ссылки на dash input / cooldown / animation / touch button.
+- Добавлены отдельные переменные jump buffer и coyote time.
+- Прыжок не использует топливо.
+- Топливо тратится только на дополнительную воздушную поддержку.
+- Максимальное стартовое здоровье — три сердца.
+- Спавн переключается на финального босса по таймеру.
+- Вызов завершения миссии привязан к смерти босса.
+
+### Обязательные реальные игровые тесты
+1. Прыжок с земли на первую платформу.
+2. Диагональные прыжки через все горизонтальные промежутки без джетпака.
+3. Повторный прыжок сразу после посадки с пустым баком.
+4. Дополнительная высота/время в воздухе при полном джетпаке.
+5. Восстановление топлива только на земле и за ожидаемое время.
+6. Три последовательных получения урона; проверка i-frames и отбрасывания.
+7. Группы из 2–5 бойцов: построение, коллизии, возможность обойти и уничтожить строй.
+8. Плотность врагов до отметки 3:00.
+9. Финальный босс: скорость подхода, DPS по разным сборкам, длительность боя.
+10. Победа только после убийства босса; отсутствие случайной победы по таймеру.
+
+**Статус:** изменения внесены в исходник и проверены на уровне структуры кода. Полноценный браузерный прогон не выполнен; численные значения остаются предварительным балансом.
