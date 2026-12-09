@@ -181,7 +181,7 @@ func _refresh_slots() -> void:
 		button.text = "%02d. %s · %d темпов" % [
 			index + 1,
 			str(deck.get("name", "Построение")),
-			str(deck.get("moves_limit", 0))
+			int(deck.get("moves_limit", 0))
 		]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
