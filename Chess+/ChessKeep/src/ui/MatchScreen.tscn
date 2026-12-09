@@ -93,6 +93,28 @@ theme_override_font_sizes/font_size = 21
 text = "Блиц Белых: 15.0 с"
 horizontal_alignment = 1
 
+[node name="TurnLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.79, 0.48, 1)
+theme_override_font_sizes/font_size = 23
+text = "Ход: Белые"
+horizontal_alignment = 1
+
+[node name="ClockLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.91, 0.85, 1)
+theme_override_font_sizes/font_size = 20
+text = "Белые  3:00.0\nЧёрные  3:00.0"
+horizontal_alignment = 1
+
+[node name="ClaimDrawButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+visible = false
+layout_mode = 2
+disabled = true
+text = "Заявить ничью"
+
 [node name="StatusLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
@@ -141,7 +163,6 @@ theme_override_constants/separation = 8
 
 [node name="DebugTitle" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.77, 0.82, 0.85, 1)
 text = "Отладочная конфигурация"
 
 [node name="ColorLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents"]
@@ -171,10 +192,8 @@ text = "Режим Разведки"
 
 [node name="DebugHint" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.61, 0.67, 0.7, 1)
 text = "Параметры для проверки Фазы 1."
 autowrap_mode = 2
-
 
 [node name="HandoverOverlay" type="ColorRect" parent="."]
 visible = false
@@ -213,3 +232,99 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "Продолжить"
+
+[node name="PromotionOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+color = Color(0.035, 0.05, 0.065, 0.96)
+
+[node name="CenterContainer" type="CenterContainer" parent="PromotionOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="PromotionCard" type="PanelContainer" parent="PromotionOverlay/CenterContainer"]
+custom_minimum_size = Vector2(420, 220)
+layout_mode = 2
+
+[node name="PromotionContents" type="VBoxContainer" parent="PromotionOverlay/CenterContainer/PromotionCard"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="PromotionTitle" type="Label" parent="PromotionOverlay/CenterContainer/PromotionCard/PromotionContents"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Превращение пешки"
+horizontal_alignment = 1
+
+[node name="PromotionHint" type="Label" parent="PromotionOverlay/CenterContainer/PromotionCard/PromotionContents"]
+layout_mode = 2
+text = "Выберите фигуру для превращения."
+horizontal_alignment = 1
+
+[node name="PromotionChoices" type="HBoxContainer" parent="PromotionOverlay/CenterContainer/PromotionCard/PromotionContents"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="QueenButton" type="Button" parent="PromotionOverlay/CenterContainer/PromotionCard/PromotionContents/PromotionChoices"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ферзь"
+
+[node name="RookButton" type="Button" parent="PromotionOverlay/CenterContainer/PromotionCard/PromotionContents/PromotionChoices"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ладья"
+
+[node name="BishopButton" type="Button" parent="PromotionOverlay/CenterContainer/PromotionCard/PromotionContents/PromotionChoices"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Слон"
+
+[node name="KnightButton" type="Button" parent="PromotionOverlay/CenterContainer/PromotionCard/PromotionContents/PromotionChoices"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Конь"
+
+[node name="GameOverOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+color = Color(0.035, 0.05, 0.065, 0.98)
+
+[node name="CenterContainer" type="CenterContainer" parent="GameOverOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="GameOverCard" type="PanelContainer" parent="GameOverOverlay/CenterContainer"]
+custom_minimum_size = Vector2(440, 240)
+layout_mode = 2
+
+[node name="GameOverContents" type="VBoxContainer" parent="GameOverOverlay/CenterContainer/GameOverCard"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="GameOverTitle" type="Label" parent="GameOverOverlay/CenterContainer/GameOverCard/GameOverContents"]
+custom_minimum_size = Vector2(380, 120)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.91, 0.85, 1)
+theme_override_font_sizes/font_size = 23
+text = "Матч завершён."
+autowrap_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="GameOverButton" type="Button" parent="GameOverOverlay/CenterContainer/GameOverCard/GameOverContents"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+text = "В главное меню"

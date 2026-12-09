@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Stage 7 regression suite for setup, collision, opening attacks and match-state transitions.
+## Stage 8 regression suite for setup, collision, Phase 2 rules, draws and clocks.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
@@ -48,6 +48,21 @@ func _run_all_tests() -> void:
 	_test_hotseat_state_flow_and_paradox_repair()
 	_test_paradox_timeout_awards_black_technical_win()
 	_test_game_state_collision_outcomes()
+	_test_battle_opening_moves_and_turn_order()
+	_test_battle_rejects_moves_that_expose_the_king()
+	_test_battle_castling_rules()
+	_test_battle_en_passant()
+	_test_battle_en_passant_cannot_expose_king()
+	_test_battle_promotion_choices()
+	_test_battle_stalemate_and_checkmate()
+	_test_battle_insufficient_material_and_50_move_rule()
+	_test_battle_threefold_repetition()
+	_test_battle_clock_and_increment()
+	_test_battle_timeout_with_insufficient_material()
+	_test_battle_automatic_75_move_and_fivefold_draws()
+	_test_battle_king_cannot_move_into_check()
+	_test_battle_initial_position_adjudication()
+	_test_game_state_accepts_battle_terminal_results()
 
 
 func _test_data_registries_and_standard_position() -> void:
@@ -634,3 +649,325 @@ func _expect(condition: bool, description: String) -> void:
 	else:
 		_failed += 1
 		push_error("FAIL: %s" % description)
+
+
+
+func _test_battle_opening_moves_and_turn_order() -> void:
+	var board = BoardModelScript.new(8, 8)
+	_expect(board.initialize_standard_position(), "Battle fixture initializes the standard position.")
+	var engine = BattleEngineScript.new(board)
+	_expect(engine.get_all_legal_moves("w").size() == 20, "The orthodox initial position has exactly 20 legal White moves.")
+	_expect(not engine.try_move("w_pawn_e2", Vector2i(4, 4)), "A pawn cannot move three squares from its starting rank.")
+	_expect(engine.try_move("w_pawn_e2", Vector2i(4, 3)), "White can play the legal two-square e-pawn move.")
+	_expect(engine.active_color == "b", "A committed White move passes the turn to Black.")
+	_expect(engine.halfmove_clock == 0, "A pawn move resets the half-move clock.")
+	_expect(is_equal_approx(float(engine.clock_seconds["w"]), 182.0), "The mover receives the two-second increment after the move.")
+
+
+func _test_battle_rejects_moves_that_expose_the_king() -> void:
+	var board = _make_battle_board(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_e2", "type_id": "rook", "position": Vector2i(4, 1)}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)},
+			{"id": "b_rook_e8", "type_id": "rook", "position": Vector2i(4, 7)}
+		]
+	)
+	var engine = BattleEngineScript.new(board)
+	var legal_rook_moves: Array[Vector2i] = engine.get_legal_moves("w_rook_e2")
+	_expect(not legal_rook_moves.has(Vector2i(3, 1)), "A pinned rook cannot move sideways and expose its king to the e-file rook.")
+	_expect(not engine.try_move("w_rook_e2", Vector2i(3, 1)), "The engine rejects a move that leaves the mover's king in check.")
+	_expect(not engine.is_king_attacked("w"), "Rejecting the pinned move leaves the White king safe.")
+
+
+func _test_battle_castling_rules() -> void:
+	var castle_board = _make_battle_board(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_h1", "type_id": "rook", "position": Vector2i(7, 0)}
+		],
+		[{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)}]
+	)
+	var castle_engine = BattleEngineScript.new(castle_board)
+	_expect(castle_engine.get_legal_moves("w_king_e1").has(Vector2i(6, 0)), "Short castling is legal when the path is clear and safe.")
+	_expect(castle_engine.try_move("w_king_e1", Vector2i(6, 0)), "The engine commits short castling as a king move.")
+	_expect(castle_board.get_piece_at(Vector2i(6, 0)).type_id == "king", "Castling moves the king to g1.")
+	_expect(castle_board.get_piece_at(Vector2i(5, 0)).type_id == "rook", "Castling moves the rook to f1.")
+	_expect(castle_board.get_piece_at(Vector2i(5, 0)).has_moved, "Castling marks the rook as moved.")
+
+	var attacked_board = _make_battle_board(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_h1", "type_id": "rook", "position": Vector2i(7, 0)}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)},
+			{"id": "b_rook_f8", "type_id": "rook", "position": Vector2i(5, 7)}
+		]
+	)
+	var attacked_engine = BattleEngineScript.new(attacked_board)
+	_expect(not attacked_engine.get_legal_moves("w_king_e1").has(Vector2i(6, 0)), "Castling is forbidden when the king crosses an attacked f1 square.")
+
+
+func _test_battle_en_passant() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	_expect(engine.try_move("w_pawn_e2", Vector2i(4, 3)), "En-passant sequence: White advances e2-e4.")
+	_expect(engine.try_move("b_pawn_a7", Vector2i(0, 5)), "En-passant sequence: Black makes a waiting pawn move.")
+	_expect(engine.try_move("w_pawn_e2", Vector2i(4, 4)), "En-passant sequence: White advances e4-e5.")
+	_expect(engine.try_move("b_pawn_d7", Vector2i(3, 4)), "En-passant sequence: Black advances d7-d5 alongside the White pawn.")
+	_expect(engine.get_legal_moves("w_pawn_e2").has(Vector2i(3, 5)), "The adjacent White pawn receives the one-turn en-passant capture.")
+	_expect(engine.try_move("w_pawn_e2", Vector2i(3, 5)), "White can capture d5 en passant on d6.")
+	_expect(board.get_piece("b_pawn_d7") == null, "En passant removes the bypassed pawn from d5.")
+	_expect(board.get_piece("w_pawn_e2").origin_pos == Vector2i(3, 5), "The capturing pawn occupies d6.")
+
+
+func _test_battle_promotion_choices() -> void:
+	var board = _make_battle_board(
+		[
+			{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)},
+			{"id": "w_pawn_b7", "type_id": "pawn", "position": Vector2i(1, 6), "has_moved": true}
+		],
+		[{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}]
+	)
+	var engine = BattleEngineScript.new(board)
+	var promotion_records: Array[Dictionary] = engine.get_legal_move_records("w_pawn_b7")
+	var promotion_types: Array[String] = []
+	for record in promotion_records:
+		if record["to"] == Vector2i(1, 7):
+			promotion_types.append(str(record["promotion_type"]))
+	_expect(promotion_types.size() == 4, "Legal move records expose all four promotion choices for the destination.")
+	_expect(promotion_types.has("queen") and promotion_types.has("rook") and promotion_types.has("bishop") and promotion_types.has("knight"), "Promotion move records include queen, rook, bishop and knight.")
+	_expect(not engine.try_move("w_pawn_b7", Vector2i(1, 7)), "Promotion cannot be committed without an explicit piece choice.")
+	_expect(engine.try_move("w_pawn_b7", Vector2i(1, 7), "knight"), "The player can promote a pawn to a knight.")
+	var promoted = board.get_piece("w_pawn_b7")
+	_expect(promoted.type_id == "knight", "Promotion changes the pawn definition to the selected knight.")
+	_expect(promoted.origin_pos == Vector2i(1, 7), "The promoted piece remains on the final rank.")
+
+
+func _test_battle_stalemate_and_checkmate() -> void:
+	var stalemate_board = _make_battle_board(
+		[
+			{"id": "w_king_f7", "type_id": "king", "position": Vector2i(5, 6)},
+			{"id": "w_queen_g6", "type_id": "queen", "position": Vector2i(6, 5)}
+		],
+		[{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}]
+	)
+	var stalemate_engine = BattleEngineScript.new(stalemate_board)
+	stalemate_engine.active_color = "b"
+	_expect(not stalemate_engine.is_king_attacked("b"), "The stalemate fixture leaves the Black king out of check.")
+	_expect(stalemate_engine.get_all_legal_moves("b").is_empty(), "The Black king has no legal move in the stalemate fixture.")
+	var stalemate_result: Dictionary = stalemate_engine.win_condition_evaluator.evaluate(stalemate_engine, "CHECKMATE")
+	_expect(bool(stalemate_result.get("finished", false)), "WinConditionEvaluator ends a stalemated game.")
+	_expect(bool(stalemate_result.get("draw", false)), "Stalemate is recorded as a draw.")
+	_expect(stalemate_result.get("reason", "") == "STALEMATE", "Stalemate receives its own terminal reason.")
+
+	var mate_board = _make_battle_board(
+		[
+			{"id": "w_king_f6", "type_id": "king", "position": Vector2i(5, 5)},
+			{"id": "w_queen_g7", "type_id": "queen", "position": Vector2i(6, 6)}
+		],
+		[{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}]
+	)
+	var mate_engine = BattleEngineScript.new(mate_board)
+	mate_engine.active_color = "b"
+	var mate_result: Dictionary = mate_engine.win_condition_evaluator.evaluate(mate_engine, "CHECKMATE")
+	_expect(bool(mate_result.get("finished", false)) and not bool(mate_result.get("draw", true)), "WinConditionEvaluator recognizes checkmate.")
+	_expect(mate_result.get("winner_color", "") == "w", "The side delivering checkmate is returned as the winner.")
+
+
+func _test_battle_insufficient_material_and_50_move_rule() -> void:
+	var bare_kings = _make_battle_board(
+		[{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)}],
+		[{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}]
+	)
+	var material_engine = BattleEngineScript.new(bare_kings)
+	_expect(material_engine.is_insufficient_material(), "Bare kings are automatically insufficient material.")
+	var material_result: Dictionary = material_engine.win_condition_evaluator.evaluate(material_engine, "CHECKMATE")
+	_expect(material_result.get("reason", "") == "INSUFFICIENT_MATERIAL", "Insufficient material ends the game as a draw.")
+
+	var fifty_board = BoardModelScript.new(8, 8)
+	fifty_board.initialize_standard_position()
+	var fifty_engine = BattleEngineScript.new(fifty_board)
+	fifty_engine.halfmove_clock = 99
+	_expect(fifty_engine.try_move("w_knight_g1", Vector2i(5, 2)), "A quiet knight move completes the hundredth half-move.")
+	_expect(fifty_engine.can_claim_fifty_move_draw(), "The 50-move draw claim becomes available after 100 half-moves.")
+	_expect(fifty_engine.claim_draw_by_rule(), "A player can claim a draw under the 50-move rule.")
+	_expect(fifty_engine.last_result.get("reason", "") == "FIFTY_MOVE_DRAW", "The 50-move claim is recorded distinctly.")
+
+
+func _test_battle_threefold_repetition() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	for cycle in range(3):
+		_expect(engine.try_move("w_knight_g1", Vector2i(5, 2)), "Repetition cycle %d: White develops the g1 knight." % (cycle + 1))
+		_expect(engine.try_move("b_knight_g8", Vector2i(5, 5)), "Repetition cycle %d: Black develops the g8 knight." % (cycle + 1))
+		_expect(engine.try_move("w_knight_g1", Vector2i(6, 0)), "Repetition cycle %d: White returns the knight." % (cycle + 1))
+		_expect(engine.try_move("b_knight_g8", Vector2i(6, 7)), "Repetition cycle %d: Black returns the knight." % (cycle + 1))
+	_expect(engine.get_current_position_repetition_count() >= 3, "The current position is counted three times.")
+	_expect(engine.can_claim_threefold_repetition(), "The threefold repetition draw claim becomes available.")
+	_expect(engine.claim_draw_by_rule(), "A player can claim a draw by threefold repetition.")
+
+
+func _test_battle_clock_and_increment() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	_expect(is_equal_approx(float(engine.clock_seconds["w"]), 180.0), "Each player starts with three minutes.")
+	_expect(is_equal_approx(float(engine.clock_seconds["b"]), 180.0), "Black also starts with three minutes.")
+	_expect(engine.try_move("w_pawn_e2", Vector2i(4, 3)), "White makes a legal move before the clock test.")
+	_expect(engine.get_clock_text("w") == "3:02.0", "The 2-second increment is added to White's clock.")
+	engine.tick_clock(1.0)
+	_expect(is_equal_approx(float(engine.clock_seconds["b"]), 179.0), "Only the side to move loses time.")
+	_expect(engine.active_color == "b", "The clock switches to Black after White's move.")
+	engine.tick_clock(179.0)
+	_expect(engine.is_finished, "A player's clock reaching zero ends the game.")
+	_expect(engine.last_result.get("reason", "") == "TIME_FORFEIT", "Flag fall is recorded as a time forfeit.")
+	_expect(engine.last_result.get("winner_color", "") == "w", "The opponent with mating material wins on time.")
+
+
+func _test_battle_timeout_with_insufficient_material() -> void:
+	var board = _make_battle_board(
+		[{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)}],
+		[{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}]
+	)
+	# Bypass the initial dead-position adjudication here to isolate the flag-fall
+	# rule itself; in a real match bare kings are already an immediate draw.
+	var engine = BattleEngineScript.new(board, "CHECKMATE", 180.0, 2.0, false)
+	engine.tick_clock(180.0)
+	_expect(engine.is_finished, "The clock expires in the bare-kings timeout fixture.")
+	_expect(engine.last_result.get("reason", "") == "TIMEOUT_DRAW", "Flag fall is a draw when the opponent cannot possibly mate.")
+
+
+func _test_game_state_accepts_battle_terminal_results() -> void:
+	var machine = GameStateMachineScript.new()
+	machine.start_match(true)
+	machine.complete_setup_phase("w")
+	machine.complete_setup_phase("b")
+	machine.complete_collision_check(CollisionResolverScript.CLEAN_START)
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE, "A clean collision enters the battle state.")
+	_expect(not machine.complete_battle({"finished": false}), "The state machine rejects a non-terminal battle result.")
+	_expect(machine.complete_battle({"finished": true, "draw": true, "reason": "STALEMATE"}), "The state machine accepts a terminal draw from BattleEngine.")
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER, "A battle draw transitions the match to game over.")
+	_expect(machine.game_over_reason == "STALEMATE" and machine.winner_color.is_empty(), "The terminal draw reason is preserved without a winner.")
+
+
+func _make_battle_board(
+	white_fixtures: Array[Dictionary],
+	black_fixtures: Array[Dictionary]
+) -> BoardModel:
+	var board = BoardModelScript.new(8, 8)
+	for fixture in white_fixtures:
+		var piece = BoardModelScript.PieceInstance.new(
+			str(fixture["id"]),
+			str(fixture["type_id"]),
+			"w",
+			fixture["position"],
+			Vector2i.ONE
+		)
+		piece.has_moved = bool(fixture.get("has_moved", false))
+		if not board.add_piece(piece):
+			push_error("TestRunner: unable to add White battle fixture '%s'." % piece.id)
+			return board
+	for fixture in black_fixtures:
+		var piece = BoardModelScript.PieceInstance.new(
+			str(fixture["id"]),
+			str(fixture["type_id"]),
+			"b",
+			fixture["position"],
+			Vector2i.ONE
+		)
+		piece.has_moved = bool(fixture.get("has_moved", false))
+		if not board.add_piece(piece):
+			push_error("TestRunner: unable to add Black battle fixture '%s'." % piece.id)
+			return board
+	return board
+
+
+
+func _test_battle_automatic_75_move_and_fivefold_draws() -> void:
+	var seventy_five_board = BoardModelScript.new(8, 8)
+	seventy_five_board.initialize_standard_position()
+	var seventy_five_engine = BattleEngineScript.new(seventy_five_board)
+	seventy_five_engine.halfmove_clock = 149
+	_expect(seventy_five_engine.try_move("w_knight_g1", Vector2i(5, 2)), "The 75-move fixture completes its 150th quiet half-move.")
+	_expect(seventy_five_engine.is_finished, "The 75-move rule ends the game automatically.")
+	_expect(seventy_five_engine.last_result.get("reason", "") == "SEVENTY_FIVE_MOVE_DRAW", "The automatic 75-move draw has a distinct result code.")
+
+	var repetition_board = BoardModelScript.new(8, 8)
+	repetition_board.initialize_standard_position()
+	var repetition_engine = BattleEngineScript.new(repetition_board)
+	for cycle in range(4):
+		if repetition_engine.is_finished:
+			break
+		_expect(repetition_engine.try_move("w_knight_g1", Vector2i(5, 2)), "Fivefold repetition cycle %d: White knight out." % (cycle + 1))
+		_expect(repetition_engine.try_move("b_knight_g8", Vector2i(5, 5)), "Fivefold repetition cycle %d: Black knight out." % (cycle + 1))
+		_expect(repetition_engine.try_move("w_knight_g1", Vector2i(6, 0)), "Fivefold repetition cycle %d: White knight back." % (cycle + 1))
+		_expect(repetition_engine.try_move("b_knight_g8", Vector2i(6, 7)), "Fivefold repetition cycle %d: Black knight back." % (cycle + 1))
+	_expect(repetition_engine.is_finished, "The fifth occurrence of the same position ends the game automatically.")
+	_expect(repetition_engine.last_result.get("reason", "") == "FIVEFOLD_REPETITION", "Automatic fivefold repetition has a distinct result code.")
+
+
+func _test_battle_king_cannot_move_into_check() -> void:
+	var board = _make_battle_board(
+		[{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)}],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)},
+			{"id": "b_rook_e8", "type_id": "rook", "position": Vector2i(4, 7)}
+		]
+	)
+	var engine = BattleEngineScript.new(board)
+	_expect(engine.is_king_attacked("w"), "The fixture begins with White in check from the e-file rook.")
+	_expect(not engine.get_legal_moves("w_king_e1").has(Vector2i(4, 1)), "The king cannot step from e1 to the attacked e2 square.")
+	_expect(not engine.try_move("w_king_e1", Vector2i(4, 1)), "A king move into an attacked square is rejected.")
+
+
+
+func _test_battle_initial_position_adjudication() -> void:
+	var opening_mate_board = _make_battle_board(
+		[{"id": "w_king_h8", "type_id": "king", "position": Vector2i(7, 7)}],
+		[
+			{"id": "b_king_f6", "type_id": "king", "position": Vector2i(5, 5)},
+			{"id": "b_queen_g7", "type_id": "queen", "position": Vector2i(6, 6)}
+		]
+	)
+	var opening_mate_engine = BattleEngineScript.new(opening_mate_board)
+	_expect(opening_mate_engine.is_finished, "BattleEngine evaluates terminal conditions on the merged starting position.")
+	_expect(opening_mate_engine.last_result.get("reason", "") == "CHECKMATE", "A White king checkmated at the start is immediately adjudicated.")
+	_expect(opening_mate_engine.last_result.get("winner_color", "") == "b", "An opening checkmate awards the win to Black.")
+
+	var opening_stalemate_board = _make_battle_board(
+		[{"id": "w_king_h1", "type_id": "king", "position": Vector2i(7, 0)}],
+		[
+			{"id": "b_king_f2", "type_id": "king", "position": Vector2i(5, 1)},
+			{"id": "b_queen_g3", "type_id": "queen", "position": Vector2i(6, 2)}
+		]
+	)
+	var opening_stalemate_engine = BattleEngineScript.new(opening_stalemate_board)
+	_expect(opening_stalemate_engine.is_finished, "A starting stalemate is adjudicated before the first move.")
+	_expect(opening_stalemate_engine.last_result.get("reason", "") == "STALEMATE", "An opening stalemate is recorded as a draw.")
+
+
+
+func _test_battle_en_passant_cannot_expose_king() -> void:
+	var board = _make_battle_board(
+		[
+			{"id": "w_king_h5", "type_id": "king", "position": Vector2i(7, 4)},
+			{"id": "w_pawn_g5", "type_id": "pawn", "position": Vector2i(6, 4), "has_moved": true}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)},
+			{"id": "b_rook_a5", "type_id": "rook", "position": Vector2i(0, 4)},
+			{"id": "b_pawn_f7", "type_id": "pawn", "position": Vector2i(5, 4), "has_moved": true}
+		]
+	)
+	var engine = BattleEngineScript.new(board)
+	engine.en_passant_target = Vector2i(5, 5)
+	engine.en_passant_pawn_id = "b_pawn_f7"
+	_expect(not engine.is_king_attacked("w"), "The pawns initially shield the White king from the a-file rook's rank attack.")
+	_expect(not engine.get_legal_moves("w_pawn_g5").has(Vector2i(5, 5)), "En passant is illegal when removing both pawns would expose the White king.")
+	_expect(not engine.try_move("w_pawn_g5", Vector2i(5, 5)), "The engine rejects en passant that reveals a rook attack on the king.")

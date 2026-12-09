@@ -4,7 +4,7 @@ class_name GameStateMachine
 const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 
 ## Match flow and mutual-check paradox resolution.
-## This class owns state only; MatchScreen owns presentation and setup board references.
+## MatchScreen owns presentation; BattleEngine owns chess rules and clocks.
 
 enum State {
 	STATE_MENU,
@@ -37,7 +37,6 @@ var winner_color: String = ""
 func start_match(use_hotseat: bool = false) -> bool:
 	if current_state != State.STATE_MENU and current_state != State.STATE_GAME_OVER:
 		return false
-
 	is_hotseat = use_hotseat
 	current_setup_color = WHITE
 	paradox_time_remaining = 0.0
@@ -51,33 +50,26 @@ func start_match(use_hotseat: bool = false) -> bool:
 	return true
 
 
-## Completes the current player's setup. In Hotseat, White passes to Black first.
 func complete_setup_phase(color: String) -> bool:
 	if current_state != State.STATE_SETUP_PHASE or color != current_setup_color:
 		return false
-
 	if is_hotseat and color == WHITE:
 		current_setup_color = BLACK
 		setup_color_changed.emit(current_setup_color)
 		return true
-
 	_transition(State.STATE_COLLISION_CHECK)
 	return true
 
 
-## Applies the result returned by CollisionResolver after both setup halves are ready.
 func complete_collision_check(result: String) -> bool:
 	if current_state != State.STATE_COLLISION_CHECK:
 		return false
 	return _apply_collision_result(result)
 
 
-## Called after each White edit/undo during the paradox blitz.
-## The confirm action remains locked while White's king is attacked or the setup is invalid.
 func update_paradox_validation(result: String) -> bool:
 	if current_state != State.STATE_RESOLVE_PARADOX:
 		return false
-
 	latest_repair_result = result
 	paradox_repair_confirm_enabled = (
 		result == CollisionResolverScript.CLEAN_START
@@ -86,26 +78,31 @@ func update_paradox_validation(result: String) -> bool:
 	return paradox_repair_confirm_enabled
 
 
-## Re-evaluates and commits only a repair that has passed the hidden collision check.
 func confirm_paradox_repair() -> bool:
 	if current_state != State.STATE_RESOLVE_PARADOX or not paradox_repair_confirm_enabled:
 		return false
-
 	var result_to_apply: String = latest_repair_result
 	paradox_repair_confirm_enabled = false
 	_transition(State.STATE_COLLISION_CHECK)
 	return _apply_collision_result(result_to_apply)
 
 
-## Drive the 15-second paradox countdown from the owning scene's _process(delta).
 func tick(delta: float) -> void:
 	if current_state != State.STATE_RESOLVE_PARADOX or delta <= 0.0:
 		return
-
 	paradox_time_remaining = maxf(0.0, paradox_time_remaining - delta)
 	paradox_timer_updated.emit(paradox_time_remaining)
 	if paradox_time_remaining <= 0.0:
 		_finish_game("WHITE_TECHNICAL_LOSS", BLACK)
+
+
+## BattleEngine reports only evaluated terminal outcomes through this gateway.
+func complete_battle(result: Dictionary) -> bool:
+	if current_state != State.STATE_BATTLE_PHASE or not bool(result.get("finished", false)):
+		return false
+	var winner: String = "" if bool(result.get("draw", false)) else str(result.get("winner_color", ""))
+	_finish_game(str(result.get("reason", "BATTLE_FINISHED")), winner)
+	return true
 
 
 func return_to_menu() -> bool:
