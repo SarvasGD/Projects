@@ -3,7 +3,7 @@ name: Chess Keep Stage 9 Validation
 on:
   push:
     branches:
-      - "**"
+      - feature/chesskeep-stage-9-ai
     paths:
       - "Chess+/ChessKeep/**"
       - ".github/workflows/chesskeep-stage9-validation.yml"
