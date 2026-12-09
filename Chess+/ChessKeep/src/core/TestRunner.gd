@@ -1386,6 +1386,7 @@ func _test_bot_presets_validate_through_setup_engine() -> void:
 		_expect(not seen_sequences.has(sequence_key), "Preset sequences are not duplicated: %s." % preset_id)
 		seen_sequences[sequence_key] = true
 		_expect(sequence.size() == plateau, "Preset %s contains exactly %d authored tempos." % [preset_id, plateau])
+		_expect(int(preset.get("moves_limit", -1)) == plateau, "Preset %s records the correct plateau move limit." % preset_id)
 		_expect(expected_archetypes.has(archetype_id), "Preset %s uses a required archetype." % preset_id)
 
 		var engine = SetupEngineScript.new(piece_color, null, plateau)
