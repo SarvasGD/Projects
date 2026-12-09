@@ -127,6 +127,10 @@ func _run_thread_search(
 	request_id: int
 ) -> void:
 	var result: Dictionary = _find_best_move(search_state, profile)
+	var elapsed: int = Time.get_ticks_msec() - _request_started_msec
+	var remaining_minimum: int = MIN_THINK_MSEC - elapsed
+	if remaining_minimum > 0:
+		OS.delay_msec(remaining_minimum)
 	call_deferred("_complete_search", request_id, result)
 
 
@@ -136,23 +140,21 @@ func _begin_web_search(
 	request_id: int
 ) -> void:
 	var result: Dictionary = await _find_best_move_async(search_state, profile)
-	await _complete_search(request_id, result)
+	var elapsed: int = Time.get_ticks_msec() - _request_started_msec
+	var remaining_minimum: int = MIN_THINK_MSEC - elapsed
+	if remaining_minimum > 0 and is_inside_tree():
+		await get_tree().create_timer(float(remaining_minimum) / 1000.0).timeout
+	_complete_search(request_id, result)
 
 
+## Synchronous main-thread completion. Keeping this callback non-coroutine avoids
+## a suspended deferred call retaining the controller after move_ready is emitted.
 func _complete_search(request_id: int, result: Dictionary) -> void:
 	if request_id != _request_id:
 		return
 	if _thread != null and _thread.is_started():
 		_thread.wait_to_finish()
 	_thread = null
-
-	var elapsed_before_minimum: int = Time.get_ticks_msec() - _request_started_msec
-	var remaining_minimum: int = MIN_THINK_MSEC - elapsed_before_minimum
-	if remaining_minimum > 0 and is_inside_tree():
-		await get_tree().create_timer(float(remaining_minimum) / 1000.0).timeout
-	if request_id != _request_id:
-		return
-
 	_busy = false
 	var selected_move: Dictionary = result.get("move", {})
 	var promotion_type: String = str(result.get("promotion_type", "queen"))
