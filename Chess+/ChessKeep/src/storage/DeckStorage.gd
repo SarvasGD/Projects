@@ -12,6 +12,7 @@ const SIDES: Array[String] = ["w", "b"]
 
 var storage_path: String = DEFAULT_PATH
 var last_error: String = ""
+var _library_valid: bool = false
 var _decks: Dictionary = {"w": [], "b": []}
 
 
@@ -22,8 +23,10 @@ func _init(path: String = DEFAULT_PATH) -> void:
 
 func load_library() -> bool:
 	last_error = ""
+	_library_valid = false
 	_decks = {"w": [], "b": []}
 	if not FileAccess.file_exists(storage_path):
+		_library_valid = true
 		return true
 
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(storage_path))
@@ -53,6 +56,7 @@ func load_library() -> bool:
 				return false
 			validated.append(normalized)
 		_decks[color] = validated
+	_library_valid = true
 	return true
 
 
@@ -83,6 +87,8 @@ func save_deck(
 	slot_index: int = -1
 ) -> Dictionary:
 	last_error = ""
+	if not _library_valid:
+		return _failure("Книга не загружена: исправьте файл decks.json перед сохранением.")
 	var clean_name: String = name.strip_edges()
 	if clean_name.is_empty():
 		return _failure("Укажите название построения.")
@@ -123,6 +129,9 @@ func save_deck(
 
 func delete_deck(color: String, slot_index: int) -> bool:
 	last_error = ""
+	if not _library_valid:
+		last_error = "Книга не загружена: файл decks.json требует исправления."
+		return false
 	if not SIDES.has(color):
 		last_error = "Неизвестная сторона."
 		return false
@@ -176,9 +185,12 @@ func export_data(deck: Dictionary) -> Dictionary:
 	)
 	if not bool(validation.get("ok", false)):
 		return {"ok": false, "error": str(validation.get("error", "Построение нелегально."))}
+	var export_name: String = str(deck.get("name", "Построение")).strip_edges()
+	if export_name.is_empty() or export_name.length() > 40:
+		return {"ok": false, "error": "Название должно содержать от 1 до 40 символов."}
 	var payload: Dictionary = {
 		"schema_version": SCHEMA_VERSION,
-		"name": str(deck.get("name", "Построение")),
+		"name": export_name,
 		"color": str(deck.get("color", "")),
 		"moves_limit": int(deck.get("moves_limit", 0)),
 		"moves_sequence": validation["moves_sequence"]
