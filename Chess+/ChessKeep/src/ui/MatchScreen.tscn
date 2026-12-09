@@ -132,6 +132,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "Готов к бою"
 
+[node name="ClaimDrawButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+text = "Заявить ничью"
+
 [node name="DebugPanel" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
 layout_mode = 2
 
