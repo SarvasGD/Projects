@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Stage 6 regression suite for setup movement, board collision, FEN and opening attacks.
+## Stage 7 regression suite for setup, collision, opening attacks and match-state transitions.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
@@ -9,6 +9,7 @@ const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
 const MatchConfigScript = preload("res://src/core/MatchConfig.gd")
 const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
+const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 
 var _passed: int = 0
 var _failed: int = 0
@@ -17,7 +18,7 @@ var _failed: int = 0
 func _initialize() -> void:
 	_run_all_tests()
 	print("")
-	print("Chess Keep Stage 6: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep Stage 7: %d passed, %d failed." % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -44,6 +45,9 @@ func _run_all_tests() -> void:
 	_test_collision_black_checkmate_by_knight()
 	_test_collision_mutual_knight_check()
 	_test_attack_vectors_and_blocking()
+	_test_hotseat_state_flow_and_paradox_repair()
+	_test_paradox_timeout_awards_black_technical_win()
+	_test_game_state_collision_outcomes()
 
 
 func _test_data_registries_and_standard_position() -> void:
@@ -537,6 +541,90 @@ func _make_fixture_setup(piece_color: String, fixtures: Array[Dictionary]) -> Se
 			push_error("TestRunner: failed to place collision fixture '%s'." % piece.id)
 			return null
 	return SetupEngineScript.new(piece_color, board, Constants.MIN_HANDICAP_MOVES)
+
+
+func _test_hotseat_state_flow_and_paradox_repair() -> void:
+	var machine = GameStateMachineScript.new()
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_MENU, "GameStateMachine starts in STATE_MENU.")
+	_expect(machine.start_match(true), "GameStateMachine starts a Hotseat match.")
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_SETUP_PHASE, "Hotseat enters STATE_SETUP_PHASE.")
+	_expect(machine.current_setup_color == "w", "Hotseat always starts with White.")
+	_expect(not machine.complete_setup_phase("b"), "Black cannot finish setup before White.")
+	_expect(machine.complete_setup_phase("w"), "White can complete the first setup handover.")
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_SETUP_PHASE, "White-to-Black handover remains in setup phase.")
+	_expect(machine.current_setup_color == "b", "The next Hotseat setup belongs to Black.")
+	_expect(machine.complete_setup_phase("b"), "Black can complete the second setup.")
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_COLLISION_CHECK, "Both setups lead to STATE_COLLISION_CHECK.")
+
+	_expect(machine.complete_collision_check(CollisionResolverScript.MUTUAL_CHECK_PARADOX), "Mutual check enters the paradox resolver.")
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX, "Mutual check enters STATE_RESOLVE_PARADOX.")
+	_expect(is_equal_approx(machine.paradox_time_remaining, Constants.PARADOX_BLITZ_SECONDS), "Paradox timer starts at exactly 15 seconds.")
+	_expect(machine.current_setup_color == "w", "Paradox repair returns control to White.")
+	_expect(not machine.update_paradox_validation(CollisionResolverScript.MUTUAL_CHECK_PARADOX), "Confirm remains locked while both kings are checked.")
+	_expect(not machine.confirm_paradox_repair(), "White cannot confirm an unresolved mutual check.")
+	_expect(not machine.update_paradox_validation(CollisionResolverScript.WHITE_IN_CHECK), "Confirm remains locked while White's king is still checked.")
+	_expect(machine.update_paradox_validation(CollisionResolverScript.CLEAN_START), "Confirm unlocks after White's king is safe.")
+	_expect(machine.confirm_paradox_repair(), "White can confirm a validated repair.")
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE, "A clean repair enters STATE_BATTLE_PHASE.")
+
+
+func _test_paradox_timeout_awards_black_technical_win() -> void:
+	var machine = GameStateMachineScript.new()
+	machine.start_match(true)
+	machine.complete_setup_phase("w")
+	machine.complete_setup_phase("b")
+	machine.complete_collision_check(CollisionResolverScript.MUTUAL_CHECK_PARADOX)
+
+	machine.tick(14.5)
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX, "White still has time before the blitz deadline.")
+	_expect(is_equal_approx(machine.paradox_time_remaining, 0.5), "The paradox countdown decreases by elapsed time.")
+	machine.tick(0.5)
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER, "Expiring the paradox timer enters STATE_GAME_OVER.")
+	_expect(machine.winner_color == "b", "Black wins when White does not repair the check in time.")
+	_expect(machine.game_over_reason == "WHITE_TECHNICAL_LOSS", "Timeout is recorded as a White technical loss.")
+	_expect(is_zero_approx(machine.paradox_time_remaining), "The paradox countdown stops at zero.")
+
+
+func _test_game_state_collision_outcomes() -> void:
+	var clean_machine = GameStateMachineScript.new()
+	clean_machine.start_match(true)
+	clean_machine.complete_setup_phase("w")
+	clean_machine.complete_setup_phase("b")
+	clean_machine.complete_collision_check(CollisionResolverScript.CLEAN_START)
+	_expect(clean_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE, "CLEAN_START proceeds to the battle state.")
+
+	var white_check_machine = GameStateMachineScript.new()
+	white_check_machine.start_match(true)
+	white_check_machine.complete_setup_phase("w")
+	white_check_machine.complete_setup_phase("b")
+	white_check_machine.complete_collision_check(CollisionResolverScript.WHITE_IN_CHECK)
+	_expect(white_check_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE, "WHITE_IN_CHECK starts the battle with White required to answer check.")
+
+	var black_check_machine = GameStateMachineScript.new()
+	black_check_machine.start_match(true)
+	black_check_machine.complete_setup_phase("w")
+	black_check_machine.complete_setup_phase("b")
+	black_check_machine.complete_collision_check(CollisionResolverScript.BLACK_IN_CHECK_MATE)
+	_expect(black_check_machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER, "BLACK_IN_CHECK_MATE ends the match immediately.")
+	_expect(black_check_machine.winner_color == "w", "White wins the opening sniper checkmate.")
+	_expect(black_check_machine.game_over_reason == "WHITE_OPENING_MATE", "The opening victory is recorded distinctly.")
+
+	var repaired_mate_machine = GameStateMachineScript.new()
+	repaired_mate_machine.start_match(true)
+	repaired_mate_machine.complete_setup_phase("w")
+	repaired_mate_machine.complete_setup_phase("b")
+	repaired_mate_machine.complete_collision_check(CollisionResolverScript.MUTUAL_CHECK_PARADOX)
+	_expect(repaired_mate_machine.update_paradox_validation(CollisionResolverScript.BLACK_IN_CHECK_MATE), "A repair that leaves only Black in check unlocks confirmation.")
+	_expect(repaired_mate_machine.confirm_paradox_repair(), "White can confirm a safe position that still checks Black.")
+	_expect(repaired_mate_machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER, "Black remaining in check after paradox repair ends the match.")
+	_expect(repaired_mate_machine.winner_color == "w", "White wins when the corrected position still checks Black.")
+
+	var invalid_machine = GameStateMachineScript.new()
+	invalid_machine.start_match(true)
+	invalid_machine.complete_setup_phase("w")
+	invalid_machine.complete_setup_phase("b")
+	_expect(not invalid_machine.complete_collision_check(CollisionResolverScript.INVALID_SETUP), "Invalid collision data is not accepted as a completed result.")
+	_expect(invalid_machine.current_state == GameStateMachineScript.State.STATE_COLLISION_CHECK, "Invalid collision data does not advance the state machine.")
 
 
 func _expect(condition: bool, description: String) -> void:

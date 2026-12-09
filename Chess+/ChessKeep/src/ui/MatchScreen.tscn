@@ -82,6 +82,17 @@ theme_override_font_sizes/font_size = 23
 text = "Осталось: 4 / 4"
 horizontal_alignment = 1
 
+[node name="BlitzPanel" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+visible = false
+layout_mode = 2
+
+[node name="BlitzLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/BlitzPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.62, 0.43, 1)
+theme_override_font_sizes/font_size = 21
+text = "Блиц Белых: 15.0 с"
+horizontal_alignment = 1
+
 [node name="StatusLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
@@ -163,3 +174,42 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.61, 0.67, 0.7, 1)
 text = "Параметры для проверки Фазы 1."
 autowrap_mode = 2
+
+
+[node name="HandoverOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+color = Color(0.035, 0.05, 0.065, 0.98)
+
+[node name="CenterContainer" type="CenterContainer" parent="HandoverOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="HandoverCard" type="PanelContainer" parent="HandoverOverlay/CenterContainer"]
+custom_minimum_size = Vector2(420, 220)
+layout_mode = 2
+
+[node name="HandoverContents" type="VBoxContainer" parent="HandoverOverlay/CenterContainer/HandoverCard"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="HandoverTitle" type="Label" parent="HandoverOverlay/CenterContainer/HandoverCard/HandoverContents"]
+custom_minimum_size = Vector2(360, 100)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.91, 0.85, 1)
+theme_override_font_sizes/font_size = 22
+text = "Передайте устройство следующему игроку."
+autowrap_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HandoverButton" type="Button" parent="HandoverOverlay/CenterContainer/HandoverCard/HandoverContents"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+text = "Продолжить"
