@@ -277,7 +277,7 @@ class Enemy{
   if(this.type==='flyer'){
    const d=Math.hypot(dx,dy)||1;this.vx=lerp(this.vx,dx/d*this.speed,Math.min(1,dt*2.7));this.vy=lerp(this.vy,dy/d*this.speed*.8+Math.sin(this.anim*1.7)*18,Math.min(1,dt*2.1));this.x+=(this.vx+this.knock)*dt;this.knock*=Math.pow(.1,dt*3);this.y+=this.vy*dt;
   }else{
-   const slotOffset=18+(this.packSize-1-this.packSlot)*42;
+   const slotOffset=18+this.packSlot*50;
    const targetX=this.packId?clamp(p.x+this.packSide*slotOffset,this.r,WORLD_W-this.r):p.x;
    const moveDir=Math.sign(targetX-this.x),targetSpeed=Math.abs(targetX-this.x)<18?0:moveDir*this.speed;
    this.vx=lerp(this.vx,targetSpeed,Math.min(1,dt*2.6));
