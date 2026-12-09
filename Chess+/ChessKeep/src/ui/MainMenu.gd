@@ -38,8 +38,8 @@ func _refresh_profile() -> void:
 		profile_progress_label.text = "%d / %d ходов · Цитадель построена" % [moves, maximum]
 	else:
 		profile_plateau_label.text = "Плато: %s  →  %s" % [current_plateau, next_plateau]
-		profile_progress_label.text = "%d / %d ходов · до следующего плато: %d побед" % [
-			moves, maximum, wins_to_next
+		profile_progress_label.text = "%d / %d ходов · до следующего плато: %d %s" % [
+			moves, maximum, wins_to_next, _victory_word(wins_to_next)
 		]
 
 	profile_stats_label.text = "Рейтинговые матчи: %d · Победы: %d · Ничьи: %d · Поражения: %d" % [
@@ -48,6 +48,19 @@ func _refresh_profile() -> void:
 		int(summary["draws"]),
 		int(summary["losses"])
 	]
+
+
+
+func _victory_word(count: int) -> String:
+	var last_two: int = count % 100
+	if last_two >= 11 and last_two <= 14:
+		return "побед"
+	match count % 10:
+		1:
+			return "победа"
+		2, 3, 4:
+			return "победы"
+	return "побед"
 
 
 func _on_start_pressed() -> void:
