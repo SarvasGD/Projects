@@ -299,7 +299,10 @@ func resolve_white_paradox(white_setup, black_setup, collision_resolver = null) 
 			break
 		rolled_back += 1
 		var collision_result: String = resolver.evaluate_collision(white_setup, black_setup)
-		if collision_result != CollisionResolverScript.MUTUAL_CHECK_PARADOX 		and collision_result != CollisionResolverScript.WHITE_IN_CHECK:
+		if (
+			collision_result != CollisionResolverScript.MUTUAL_CHECK_PARADOX
+			and collision_result != CollisionResolverScript.WHITE_IN_CHECK
+		):
 			return {
 				"resolved": true,
 				"result": collision_result,
