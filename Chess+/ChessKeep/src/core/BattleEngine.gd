@@ -265,7 +265,13 @@ func _commit_move(move: Dictionary, promotion_type: String) -> bool:
 	var committed_promotion: String = promotion_type if bool(move.get("is_promotion", false)) else ""
 	var uci: String = _square_to_name(from_position) + _square_to_name(to_position)
 	if not committed_promotion.is_empty():
-		uci += committed_promotion.substr(0, 1)
+		var promotion_suffixes: Dictionary = {
+			"queen": "q",
+			"rook": "r",
+			"bishop": "b",
+			"knight": "n"
+		}
+		uci += str(promotion_suffixes.get(committed_promotion, ""))
 
 	var record: Dictionary = {
 		"color": moving_color,
