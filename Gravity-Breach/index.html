@@ -24,7 +24,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;touch-action:no
 .stat-line{display:grid;grid-template-columns:52px 1fr 40px;gap:9px;align-items:center;font-size:10px;letter-spacing:1.4px;color:#92aebe;text-transform:uppercase}.hearts{font-size:18px;letter-spacing:5px;color:#ff6c7d;text-shadow:0 0 10px rgba(255,74,103,.35);white-space:nowrap}
 .bar{height:9px;background:#111e2a;border:1px solid #263d4c;overflow:hidden;position:relative}
 .bar>i{display:block;height:100%;width:100%;transition:width .12s linear}
-#hpFill{background:linear-gradient(90deg,#ff3e5b,#ff9b67);box-shadow:0 0 13px #ff465e}
+
 #fuelFill{background:linear-gradient(90deg,#00a9c5,#00f3ff);box-shadow:0 0 13px #00d9f4}
 #xpFill{background:linear-gradient(90deg,#a65cff,#f1a4ff);box-shadow:0 0 13px #b568ff}
 .hud-bottom{position:absolute;left:2.1%;right:2.1%;bottom:2%;display:flex;justify-content:space-between;align-items:end}
@@ -559,7 +559,7 @@ class Game{
   if(p.jetPower<1000)add('thrusters','MOBILITY','Vector thrusters','Slightly extends jetpack lift. Base jump remains unchanged.',()=>p.jetPower=Math.min(1000,p.jetPower+60));
   
   if(p.magnet<420)add('magnet','UTILITY','Resonance magnet','Pull experience from a wider radius.',()=>p.magnet+=48);
-  if(p.maxHp<5)add('hp','SURVIVAL','Extra Heart','Increase maximum health by one heart and restore it immediately.',()=>{p.maxHp+=1;p.hp=Math.min(p.maxHp,p.hp+1)});
+  if(p.maxHp<4)add('hp','SURVIVAL','Extra Heart','Increase maximum health by one heart and restore it immediately.',()=>{p.maxHp+=1;p.hp=Math.min(p.maxHp,p.hp+1)});
   if(p.damageMod<1.4)add('damage','OFFENSE','Overclocked munitions','Increase all weapon damage by 8%. Maximum global bonus is +40%.',()=>p.damageMod=Math.min(1.4,p.damageMod+.08));
   if((w.cutter>0||w.bombs>0||w.laser>0)&&p.fireRate<1.12)add('rate','OFFENSE','Trigger synchronizer','Small increase to ranged firing cadence. Maximum bonus is +12%.',()=>p.fireRate=Math.min(1.12,p.fireRate+.03));
   if(a.length<3){if(!a.some(v=>v.id==='repair'))add('repair','SURVIVAL','Emergency repair','Restore one heart.',()=>p.hp=Math.min(p.maxHp,p.hp+1));if(a.length<3)add('fuel2','MOBILITY','Fuel flush','Instantly refill the jetpack reservoir.',()=>p.fuel=p.fuelMax);if(a.length<3)add('overclock2','OFFENSE','Emergency overclock','Increase all weapon damage by 4%.',()=>p.damageMod=Math.min(1.4,p.damageMod+.04))}
