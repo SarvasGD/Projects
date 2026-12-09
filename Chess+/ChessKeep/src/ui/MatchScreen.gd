@@ -20,6 +20,7 @@ const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 @onready var move_list: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/HistoryScroll/MoveList
 @onready var reset_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ResetButton
 @onready var ready_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ReadyButton
+@onready var claim_draw_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ClaimDrawButton
 @onready var debug_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel
 @onready var handover_overlay: Control = $HandoverOverlay
 @onready var handover_title: Label = $HandoverOverlay/CenterContainer/HandoverCard/HandoverContents/HandoverTitle
@@ -37,7 +38,6 @@ var battle_engine
 var promotion_dialog: ConfirmationDialog
 var promotion_option: OptionButton
 var result_dialog: AcceptDialog
-var claim_draw_button: Button
 var pending_promotion_piece_id: String = ""
 var pending_promotion_move: Dictionary = {}
 
@@ -70,9 +70,9 @@ func _ready() -> void:
 	scout_check.toggled.connect(_on_scout_toggled)
 	reset_button.pressed.connect(_on_reset_pressed)
 	ready_button.pressed.connect(_on_ready_pressed)
+	claim_draw_button.pressed.connect(_on_claim_draw_pressed)
 	handover_button.pressed.connect(_on_handover_continue_pressed)
 	_create_battle_dialogs()
-	_create_claim_draw_button()
 
 	var root: Window = get_tree().root
 	hotseat_mode = bool(root.get_meta("chess_keep_hotseat", false))
@@ -632,15 +632,6 @@ func _format_uci_move(uci_move: String) -> String:
 	if uci_move.length() != 4:
 		return uci_move
 	return "%s → %s" % [uci_move.substr(0, 2), uci_move.substr(2, 2)]
-
-
-func _create_claim_draw_button() -> void:
-	claim_draw_button = Button.new()
-	claim_draw_button.text = "Заявить ничью"
-	claim_draw_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	claim_draw_button.visible = false
-	claim_draw_button.pressed.connect(_on_claim_draw_pressed)
-	$ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow.add_child(claim_draw_button)
 
 
 func _on_claim_draw_pressed() -> void:
