@@ -1235,12 +1235,21 @@ func _run_ai_thread_smoke_test() -> void:
 			snapshot.play_move(_ai_thread_move, _ai_thread_promotion),
 			"The asynchronously returned AI move is legal in the source position."
 		)
+		snapshot = null
 		_expect(engine.move_history.is_empty(), "AI search does not mutate the live match history.")
 		_expect(int(_ai_thread_stats.get("nodes", 0)) > 0, "AI reports searched nodes.")
 		_expect(int(_ai_thread_stats.get("depth", 0)) >= 1, "AI completes at least depth one.")
 		_expect(
 			_ai_test_elapsed_msec >= 200 and _ai_test_elapsed_msec <= 1000,
 			"AI answer returns within the target 0.2–1.0 second window."
+		)
+		print(
+			"AI runtime: Elo=%d depth=%d nodes=%d elapsed=%dms." % [
+				int(_ai_thread_stats.get("rating", 0)),
+				int(_ai_thread_stats.get("depth", 0)),
+				int(_ai_thread_stats.get("nodes", 0)),
+				_ai_test_elapsed_msec
+			]
 		)
 	else:
 		_expect(false, "AI thread completes within the test timeout.")
