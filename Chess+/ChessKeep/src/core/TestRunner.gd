@@ -975,72 +975,49 @@ func _test_battle_en_passant_cannot_expose_king() -> void:
 	_expect(not engine.try_move("w_pawn_g5", Vector2i(5, 5)), "The engine rejects en passant that reveals a rook attack on the king.")
 
 
+
 func _test_profile_progression_and_persistence() -> void:
 	var test_path: String = "user://profile_stage12_test.json"
 	if FileAccess.file_exists(test_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
-
 	var profile = ProfileManagerScript.new(test_path)
+	var progress: Dictionary = profile.get_progress_summary()
 	_expect(
-		profile.load_profile()
-		and profile.rating == 1000
-		and profile.unlocked_max_moves == Constants.MIN_HANDICAP_MOVES,
-		"New player profile starts at 1000 Elo and four unlocked moves."
+		profile.load_profile() and profile.rating == 1000 and profile.unlocked_max_moves == 4
+		and progress["current_plateau_name"] == "Застава"
+		and progress["next_plateau_name"] == "Редут"
+		and progress["wins_to_next_plateau"] == 4,
+		"New profile defaults and next Golden Plateau are correct."
 	)
-
-	var initial_progress: Dictionary = profile.get_progress_summary()
-	_expect(
-		initial_progress["current_plateau_name"] == "Застава"
-		and initial_progress["next_plateau_name"] == "Редут"
-		and initial_progress["wins_to_next_plateau"] == 4,
-		"Profile summary identifies the current and next Golden Plateau."
-	)
-
 	_expect(
 		profile.calculate_elo_change(1000, 1000, 1.0) == 16
 		and profile.calculate_elo_change(1000, 1000, 0.5) == 0
 		and profile.calculate_elo_change(1000, 1000, 0.0) == -16,
-		"Elo K=32 applies the expected win, draw and loss deltas."
+		"Elo K=32 handles win, draw and loss."
 	)
-
 	var eligible_win: Dictionary = profile.record_ranked_match(1000, 1.0, 4)
 	_expect(
-		eligible_win.get("ok", false)
-		and profile.rating == 1016
+		eligible_win.get("ok", false) and profile.rating == 1016
 		and profile.unlocked_max_moves == 5,
-		"Qualified win on the current maximum unlocks exactly one move."
+		"Qualified win on the current move limit unlocks one move."
 	)
-
 	profile.record_ranked_match(2000, 1.0, 4)
-	var weak_opponent_win: Dictionary = profile.record_ranked_match(
-		profile.rating - 51, 1.0, 5
-	)
+	var weak_opponent_win: Dictionary = profile.record_ranked_match(profile.rating - 51, 1.0, 5)
 	_expect(
-		weak_opponent_win.get("ok", false)
-		and profile.unlocked_max_moves == 5,
-		"Non-qualifying limit and opponent rating do not grant progression."
+		weak_opponent_win.get("ok", false) and profile.unlocked_max_moves == 5,
+		"Wrong match limit or insufficient opponent rating cannot unlock a move."
 	)
-
 	var reloaded = ProfileManagerScript.new(test_path)
 	_expect(
-		reloaded.load_profile()
-		and reloaded.rating == profile.rating
-		and reloaded.unlocked_max_moves == 5
-		and reloaded.rated_matches == profile.rated_matches,
-		"Rating, handicap unlocks and match statistics survive reload."
+		reloaded.load_profile() and reloaded.rating == profile.rating
+		and reloaded.unlocked_max_moves == 5 and reloaded.rated_matches == profile.rated_matches,
+		"Rating, handicap unlock and match statistics persist after reload."
 	)
-
 	profile.unlocked_max_moves = Constants.MAX_COMPETITIVE_MOVES
-	profile.save_profile()
-	var capped_win: Dictionary = profile.record_ranked_match(
-		profile.rating, 1.0, Constants.MAX_COMPETITIVE_MOVES
-	)
 	_expect(
-		capped_win.get("ok", false)
-		and not capped_win.get("unlocked_new_move", true)
+		profile.save_profile()
+		and profile.record_ranked_match(profile.rating, 1.0, Constants.MAX_COMPETITIVE_MOVES).get("ok", false)
 		and profile.unlocked_max_moves == Constants.MAX_COMPETITIVE_MOVES,
-		"Handicap progression stops at the competitive cap of 36 moves."
+		"Handicap progression stops at 36 moves."
 	)
-
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
-
