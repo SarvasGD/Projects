@@ -19,6 +19,7 @@ var _ai_thread_completed: bool = false
 var _ai_thread_move: Dictionary = {}
 var _ai_thread_promotion: String = "queen"
 var _ai_thread_stats: Dictionary = {}
+var _ai_test_elapsed_msec: int = 0
 
 
 func _initialize() -> void:
@@ -1222,9 +1223,10 @@ func _run_ai_thread_smoke_test() -> void:
 	ai.move_ready.connect(_on_ai_thread_test_move_ready)
 
 	var started_msec: int = Time.get_ticks_msec()
-	_expect(ai.request_move(engine, 600), "ChessAI starts a non-blocking native search request.")
+	_expect(ai.request_move(engine, 2400), "ChessAI starts a non-blocking native search request at maximum Elo.")
 	while not _ai_thread_completed and Time.get_ticks_msec() - started_msec < 5000:
 		await process_frame
+	_ai_test_elapsed_msec = Time.get_ticks_msec() - started_msec
 
 	_expect(_ai_thread_completed, "The worker Thread returns an AI move to the main SceneTree.")
 	if _ai_thread_completed:
@@ -1237,16 +1239,23 @@ func _run_ai_thread_smoke_test() -> void:
 		_expect(int(_ai_thread_stats.get("nodes", 0)) > 0, "AI reports searched nodes.")
 		_expect(int(_ai_thread_stats.get("depth", 0)) >= 1, "AI completes at least depth one.")
 		_expect(
-			Time.get_ticks_msec() - started_msec >= 200,
-			"AI response respects the minimum think-time window."
+			_ai_test_elapsed_msec >= 200 and _ai_test_elapsed_msec <= 1000,
+			"AI answer returns within the target 0.2–1.0 second window."
 		)
 	else:
 		_expect(false, "AI thread completes within the test timeout.")
 
-	ai.queue_free()
+	var exit_code: int = 0 if _failed == 0 else 1
+	ai.cancel_search()
+	get_root().remove_child(ai)
+	ai.free()
+	ai = null
+	engine = null
+	board = null
+	await process_frame
 	print("")
 	print("Chess Keep Stage 9: %d passed, %d failed." % [_passed, _failed])
-	quit(0 if _failed == 0 else 1)
+	call_deferred("quit", exit_code)
 
 
 func _test_battle_state_machine_completion() -> void:
