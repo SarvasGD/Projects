@@ -50,9 +50,14 @@ func load_presets() -> bool:
 		last_error = "Unsupported bot preset schema or ruleset version."
 		return false
 
-	if parsed.get("golden_plateaus", []) != PLATEAUS:
+	var plateau_data: Variant = parsed.get("golden_plateaus", [])
+	if not plateau_data is Array or plateau_data.size() != PLATEAUS.size():
 		last_error = "Preset registry golden plateaus do not match Constants."
 		return false
+	for index in range(PLATEAUS.size()):
+		if int(plateau_data[index]) != PLATEAUS[index]:
+			last_error = "Preset registry golden plateaus do not match Constants."
+			return false
 
 	var archetypes: Variant = parsed.get("archetypes", [])
 	if not archetypes is Array or archetypes.size() < 5:
