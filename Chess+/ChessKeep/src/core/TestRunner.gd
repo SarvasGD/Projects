@@ -10,6 +10,7 @@ const MatchConfigScript = preload("res://src/core/MatchConfig.gd")
 const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
+const WinConditionEvaluatorScript = preload("res://src/core/WinConditionEvaluator.gd")
 
 var _passed: int = 0
 var _failed: int = 0
@@ -18,7 +19,7 @@ var _failed: int = 0
 func _initialize() -> void:
 	_run_all_tests()
 	print("")
-	print("Chess Keep Stage 7: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep Stage 8: %d passed, %d failed." % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -48,6 +49,17 @@ func _run_all_tests() -> void:
 	_test_hotseat_state_flow_and_paradox_repair()
 	_test_paradox_timeout_awards_black_technical_win()
 	_test_game_state_collision_outcomes()
+	_test_battle_initial_legal_moves_and_turn_order()
+	_test_battle_rejects_self_check()
+	_test_battle_en_passant()
+	_test_battle_promotion()
+	_test_battle_castling_and_attack_validation()
+	_test_battle_fools_mate()
+	_test_battle_stalemate_and_insufficient_material()
+	_test_battle_fifty_move_draw()
+	_test_battle_threefold_repetition_claim()
+	_test_battle_clocks_and_timeout()
+	_test_battle_state_machine_completion()
 
 
 func _test_data_registries_and_standard_position() -> void:
@@ -634,3 +646,268 @@ func _expect(condition: bool, description: String) -> void:
 	else:
 		_failed += 1
 		push_error("FAIL: %s" % description)
+
+
+func _test_battle_initial_legal_moves_and_turn_order() -> void:
+	var board = BoardModelScript.new(8, 8)
+	_expect(board.initialize_standard_position(), "Stage 8 fixture initializes a standard chess position.")
+	var engine = BattleEngineScript.new(board)
+	_expect(not engine.is_game_over, "A standard opening is not a terminal position.")
+	_expect(engine.side_to_move == "w", "Phase 2 begins with White to move.")
+	_expect(engine.get_legal_moves().size() == 20, "The standard starting position has exactly 20 legal moves.")
+	_expect(engine.get_legal_destinations("w_pawn_e2").has(Vector2i(4, 3)), "White e-pawn receives e4 as a legal double-step.")
+	_expect(not engine.try_move("b_pawn_e7", Vector2i(4, 4)), "Black cannot move before White in the opening.")
+	_expect(engine.try_move("w_pawn_e2", Vector2i(4, 3)), "White can commit e2-e4.")
+	_expect(engine.side_to_move == "b", "A committed White move hands the turn to Black.")
+	_expect(engine.en_passant_target == Vector2i(4, 2), "A double pawn move records the intermediate en-passant square.")
+
+
+func _test_battle_rejects_self_check() -> void:
+	var board = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_e2", "type_id": "rook", "position": Vector2i(4, 1)}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)},
+			{"id": "b_rook_e8", "type_id": "rook", "position": Vector2i(4, 7)}
+		]
+	)
+	var engine = BattleEngineScript.new(board)
+	_expect(not engine.is_king_attacked("w"), "A rook pin fixture starts with White's king safe.")
+	_expect(
+		not engine.get_legal_destinations("w_rook_e2").has(Vector2i(5, 1)),
+		"A pinned rook cannot move sideways and expose its king."
+	)
+	_expect(
+		not engine.try_move("w_rook_e2", Vector2i(5, 1)),
+		"The engine rejects a move that leaves the moving king in check."
+	)
+
+
+func _test_battle_en_passant() -> void:
+	var board = _make_battle_fixture(
+		[
+			{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)},
+			{"id": "w_pawn_e5", "type_id": "pawn", "position": Vector2i(4, 4), "has_moved": true}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_pawn_d5", "type_id": "pawn", "position": Vector2i(3, 4), "has_moved": true}
+		]
+	)
+	var engine = BattleEngineScript.new(board)
+	engine.en_passant_target = Vector2i(3, 5)
+	var legal_moves: Array[Dictionary] = engine.get_legal_moves_for_piece("w_pawn_e5")
+	var found_en_passant: bool = false
+	for move in legal_moves:
+		if bool(move.get("is_en_passant", false)) and move["to"] == Vector2i(3, 5):
+			found_en_passant = true
+	_expect(found_en_passant, "A pawn may capture en passant on the immediately recorded target square.")
+	_expect(engine.try_move("w_pawn_e5", Vector2i(3, 5)), "En-passant capture commits as a normal legal move.")
+	_expect(board.get_piece("b_pawn_d5") == null, "En-passant removes the captured pawn from the adjacent square.")
+	_expect(board.get_piece_at(Vector2i(3, 5)).id == "w_pawn_e5", "The capturing pawn occupies the en-passant target square.")
+	_expect(engine.en_passant_target == Vector2i(-1, -1), "En-passant rights expire after the reply move.")
+
+
+func _test_battle_promotion() -> void:
+	var board = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_pawn_a7", "type_id": "pawn", "position": Vector2i(0, 6), "has_moved": true}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}
+		]
+	)
+	var engine = BattleEngineScript.new(board)
+	_expect(engine.try_move("w_pawn_a7", Vector2i(0, 7), "queen"), "A pawn reaching the final rank can promote to a queen.")
+	var promoted_piece = board.get_piece_at(Vector2i(0, 7))
+	_expect(promoted_piece != null and promoted_piece.type_id == "queen", "Promotion replaces the pawn with the selected piece.")
+	_expect(engine.move_history.size() == 1, "Promotion is recorded in move history.")
+	_expect(str(engine.move_history[0].get("promotion", "")) == "queen", "Move history records the chosen promotion type.")
+	_expect(str(engine.move_history[0].get("uci", "")).ends_with("q"), "Promotion is encoded in the UCI move suffix.")
+
+
+func _test_battle_castling_and_attack_validation() -> void:
+	var safe_board = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_h1", "type_id": "rook", "position": Vector2i(7, 0)}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)}
+		]
+	)
+	var safe_engine = BattleEngineScript.new(safe_board)
+	_expect(
+		safe_engine.get_legal_destinations("w_king_e1").has(Vector2i(6, 0)),
+		"Short castling is legal when the king, rook and transit squares satisfy the rules."
+	)
+	_expect(safe_engine.try_move("w_king_e1", Vector2i(6, 0)), "Short castling commits as a single king move.")
+	_expect(safe_board.get_piece_at(Vector2i(6, 0)).id == "w_king_e1", "Castling places the king on g1.")
+	_expect(safe_board.get_piece_at(Vector2i(5, 0)).id == "w_rook_h1", "Castling moves the rook from h1 to f1.")
+
+	var attacked_board = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_h1", "type_id": "rook", "position": Vector2i(7, 0)}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)},
+			{"id": "b_rook_f8", "type_id": "rook", "position": Vector2i(5, 7)}
+		]
+	)
+	var attacked_engine = BattleEngineScript.new(attacked_board)
+	_expect(
+		not attacked_engine.get_legal_destinations("w_king_e1").has(Vector2i(6, 0)),
+		"Castling is forbidden when a square the king crosses is attacked."
+	)
+
+
+func _test_battle_fools_mate() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	_expect(engine.try_move("w_pawn_f2", Vector2i(5, 2)), "Fool's Mate: White plays f3.")
+	_expect(engine.try_move("b_pawn_e7", Vector2i(4, 4)), "Fool's Mate: Black plays e5.")
+	_expect(engine.try_move("w_pawn_g2", Vector2i(6, 3)), "Fool's Mate: White plays g4.")
+	_expect(engine.try_move("b_queen_d8", Vector2i(7, 3)), "Fool's Mate: Black plays Qh4#.")
+	_expect(engine.is_game_over, "The game ends immediately after checkmate.")
+	_expect(engine.current_status == "CHECKMATE", "Fool's Mate is classified as CHECKMATE.")
+	_expect(str(engine.game_over_result.get("winner_color", "")) == "b", "Black is the winner after Fool's Mate.")
+
+
+func _test_battle_stalemate_and_insufficient_material() -> void:
+	var stalemate_board = _make_battle_fixture(
+		[
+			{"id": "w_king_c6", "type_id": "king", "position": Vector2i(2, 5)},
+			{"id": "w_queen_b6", "type_id": "queen", "position": Vector2i(1, 5)}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)}
+		]
+	)
+	var stalemate_engine = BattleEngineScript.new(stalemate_board, "b")
+	_expect(not stalemate_engine.is_in_check, "The stalemate fixture leaves the Black king outside check.")
+	_expect(stalemate_engine.is_game_over, "A side with no legal moves and no check ends the game.")
+	_expect(stalemate_engine.current_status == "STALEMATE", "The no-legal-move position is classified as stalemate.")
+	_expect(str(stalemate_engine.game_over_result.get("winner_color", "")) == "", "Stalemate awards no winner.")
+
+	var bare_kings_board = _make_battle_fixture(
+		[
+			{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}
+		]
+	)
+	var bare_kings_engine = BattleEngineScript.new(bare_kings_board)
+	_expect(bare_kings_engine.is_game_over, "Bare kings are automatically an insufficient-material draw.")
+	_expect(
+		bare_kings_engine.current_status == "DRAW_INSUFFICIENT_MATERIAL",
+		"Bare kings produce the insufficient-material result."
+	)
+
+	var two_knights_board = _make_battle_fixture(
+		[
+			{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)},
+			{"id": "w_knight_b3", "type_id": "knight", "position": Vector2i(1, 2)},
+			{"id": "w_knight_c3", "type_id": "knight", "position": Vector2i(2, 2)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)}
+		]
+	)
+	var evaluator = WinConditionEvaluatorScript.new()
+	_expect(
+		not evaluator.has_insufficient_material(two_knights_board),
+		"Two knights versus a bare king are not auto-drawn by a simplistic material test."
+	)
+
+
+func _test_battle_fifty_move_draw() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	engine.halfmove_clock = 99
+	_expect(engine.try_move("w_knight_b1", Vector2i(2, 2)), "A non-pawn, non-capture move advances the half-move clock.")
+	_expect(engine.is_game_over, "The fifty-move threshold is resolved as a draw in the MVP ruleset.")
+	_expect(engine.current_status == "DRAW_FIFTY_MOVE", "The 100th half-move is classified as a fifty-move draw.")
+
+
+func _test_battle_threefold_repetition_claim() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	for cycle in range(2):
+		_expect(engine.try_move("w_knight_g1", Vector2i(5, 2)), "Repetition cycle: White develops the king knight.")
+		_expect(engine.try_move("b_knight_g8", Vector2i(5, 5)), "Repetition cycle: Black develops the king knight.")
+		_expect(engine.try_move("w_knight_f3", Vector2i(6, 0)), "Repetition cycle: White returns the knight.")
+		_expect(engine.try_move("b_knight_f6", Vector2i(6, 7)), "Repetition cycle: Black returns the knight.")
+	_expect(engine.can_claim_threefold_repetition(), "The initial position occurring for the third time is claimable.")
+	_expect(engine.claim_threefold_repetition(), "A valid threefold-repetition claim ends the game.")
+	_expect(engine.current_status == "DRAW_REPETITION", "Threefold repetition is recorded as a draw.")
+
+
+func _test_battle_clocks_and_timeout() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	_expect(is_equal_approx(engine.get_clock_seconds("w"), 180.0), "Each player starts with three minutes.")
+	_expect(is_equal_approx(engine.get_clock_seconds("b"), 180.0), "Black also starts with three minutes.")
+	engine.tick(1.0)
+	_expect(is_equal_approx(engine.get_clock_seconds("w"), 179.0), "Only the side to move loses clock time.")
+	_expect(engine.try_move("w_pawn_e2", Vector2i(4, 3)), "White completes a move before the clock expires.")
+	_expect(is_equal_approx(engine.get_clock_seconds("w"), 181.0), "The two-second increment is added after a completed move.")
+	engine.tick(180.0)
+	_expect(engine.is_game_over, "A flag fall ends the battle.")
+	_expect(engine.current_status == "TIMEOUT", "The result records a timeout.")
+	_expect(str(engine.game_over_result.get("flagged_color", "")) == "b", "The result identifies the side whose clock expired.")
+	_expect(str(engine.game_over_result.get("winner_color", "")) == "w", "The opponent wins when they retain mating material.")
+
+
+func _test_battle_state_machine_completion() -> void:
+	var machine = GameStateMachineScript.new()
+	machine.start_match(true)
+	machine.complete_setup_phase("w")
+	machine.complete_setup_phase("b")
+	machine.complete_collision_check(CollisionResolverScript.CLEAN_START)
+	_expect(
+		machine.complete_battle("CHECKMATE", "w"),
+		"GameStateMachine accepts a result from the Phase 2 battle engine."
+	)
+	_expect(machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER, "A battle result transitions the match to STATE_GAME_OVER.")
+	_expect(machine.winner_color == "w", "The battle winner is preserved by the match state machine.")
+
+
+func _make_battle_fixture(
+	white_fixtures: Array[Dictionary],
+	black_fixtures: Array[Dictionary]
+) -> BoardModel:
+	var board = BoardModelScript.new(8, 8)
+	for fixture in white_fixtures:
+		var piece = BoardModelScript.PieceInstance.new(
+			str(fixture["id"]),
+			str(fixture["type_id"]),
+			"w",
+			fixture["position"],
+			Vector2i.ONE
+		)
+		piece.has_moved = bool(fixture.get("has_moved", false))
+		if not board.add_piece(piece):
+			push_error("TestRunner: failed to place White battle fixture '%s'." % piece.id)
+			return null
+	for fixture in black_fixtures:
+		var piece = BoardModelScript.PieceInstance.new(
+			str(fixture["id"]),
+			str(fixture["type_id"]),
+			"b",
+			fixture["position"],
+			Vector2i.ONE
+		)
+		piece.has_moved = bool(fixture.get("has_moved", false))
+		if not board.add_piece(piece):
+			push_error("TestRunner: failed to place Black battle fixture '%s'." % piece.id)
+			return null
+	return board
