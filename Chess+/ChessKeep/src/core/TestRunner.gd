@@ -1155,6 +1155,11 @@ func _test_battle_search_copy_preserves_rule_state() -> void:
 	if copy == null:
 		return
 	_expect(copy.board_model != engine.board_model, "Search snapshot owns a separate BoardModel.")
+	_expect(copy._is_search_snapshot, "Only isolated engine copies are marked as search snapshots.")
+	_expect(
+		not engine.play_generated_move({"piece_id": "w_pawn_e2", "from": Vector2i(4, 1), "to": Vector2i(4, 3), "color": "w", "piece_type": "pawn"}),
+		"The live match rejects the AI-only generated-move fast path."
+	)
 	_expect(copy.en_passant_target == Vector2i(4, 2), "Search snapshot preserves the en-passant right.")
 	_expect(copy.halfmove_clock == 42, "Search snapshot preserves the fifty-move counter.")
 	_expect(copy.fullmove_number == 8, "Search snapshot preserves the full-move number.")
@@ -1256,8 +1261,8 @@ func _run_ai_thread_smoke_test() -> void:
 
 	var exit_code: int = 0 if _failed == 0 else 1
 	ai.cancel_search()
-	get_root().remove_child(ai)
-	ai.free()
+	# Keep the controller parented to SceneTree; normal tree shutdown owns its lifetime.
+	# Detaching a live script node during its deferred callback leaves a GDScript resource orphan.
 	ai = null
 	engine = null
 	board = null
