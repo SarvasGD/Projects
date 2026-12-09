@@ -74,7 +74,7 @@ func list_decks(color: String) -> Array[Dictionary]:
 
 
 func get_deck(color: String, slot_index: int) -> Dictionary:
-	if not SIDES.has(color):
+	if not _library_valid or not SIDES.has(color):
 		return {}
 	var entries: Array = _decks.get(color, [])
 	if slot_index < 0 or slot_index >= entries.size():
@@ -237,7 +237,7 @@ func import_code(code: String) -> Dictionary:
 
 
 func get_slot_count(color: String) -> int:
-	if not SIDES.has(color):
+	if not _library_valid or not SIDES.has(color):
 		return 0
 	return _decks[color].size()
 
