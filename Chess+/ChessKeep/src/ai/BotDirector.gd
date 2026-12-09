@@ -10,7 +10,14 @@ const PRESET_PATH: String = "res://data/bot_presets.json"
 
 const WHITE: String = "w"
 const BLACK: String = "b"
-const PLATEAUS: Array[int] = [4, 8, 16, 24, 28, 36]
+const PLATEAUS = [4, 8, 16, 24, 28, 36]
+const REQUIRED_ARCHETYPES = [
+	"monolithic_fortress",
+	"porous_artillery",
+	"quick_aggressive_thrust",
+	"flank_fist",
+	"fianchetto"
+]
 
 var presets: Array[Dictionary] = []
 var archetype_catalog: Dictionary = {}
@@ -39,8 +46,12 @@ func load_presets() -> bool:
 		last_error = "Preset registry root must be a JSON object."
 		return false
 
-	if int(parsed.get("schema_version", 0)) != 1:
-		last_error = "Unsupported bot preset schema version."
+	if int(parsed.get("schema_version", 0)) != 1 or str(parsed.get("ruleset", "")) != "classic_setup_v1":
+		last_error = "Unsupported bot preset schema or ruleset version."
+		return false
+
+	if parsed.get("golden_plateaus", []) != PLATEAUS:
+		last_error = "Preset registry golden plateaus do not match Constants."
 		return false
 
 	var archetypes: Variant = parsed.get("archetypes", [])
@@ -57,11 +68,23 @@ func load_presets() -> bool:
 			return false
 		archetype_catalog[archetype_id] = archetype_variant.duplicate(true)
 
+	for required_archetype in REQUIRED_ARCHETYPES:
+		if not archetype_catalog.has(required_archetype):
+			last_error = "Preset registry is missing required archetype: %s." % required_archetype
+			return false
+
 	var triangle: Variant = parsed.get("selection_triangle", {})
 	if not triangle is Dictionary:
 		last_error = "Selection triangle must be an object."
 		return false
 	selection_triangle = triangle.duplicate(true)
+	if (
+		str(selection_triangle.get("control", "")) != "combo"
+		or str(selection_triangle.get("combo", "")) != "aggro"
+		or str(selection_triangle.get("aggro", "")) != "control"
+	):
+		last_error = "Selection triangle does not match GAME_BALANCE.md."
+		return false
 
 	var entries: Variant = parsed.get("presets", [])
 	if not entries is Array:
@@ -85,6 +108,7 @@ func load_presets() -> bool:
 			or seen_ids.has(preset_id)
 			or (preset_color != WHITE and preset_color != BLACK)
 			or not PLATEAUS.has(plateau)
+			or int(preset.get("moves_limit", -1)) != plateau
 			or not archetype_catalog.has(archetype_id)
 			or not sequence is Array
 			or sequence.size() != plateau
@@ -105,7 +129,7 @@ func load_presets() -> bool:
 		seen_ids[preset_id] = true
 		presets.append(preset)
 
-	if presets.size() != PLATEAUS.size() * 2 * archetype_catalog.size():
+	if archetype_catalog.size() != REQUIRED_ARCHETYPES.size() or presets.size() != PLATEAUS.size() * 2 * REQUIRED_ARCHETYPES.size():
 		last_error = "Preset registry is incomplete: expected %d entries, found %d." % [
 			PLATEAUS.size() * 2 * archetype_catalog.size(),
 			presets.size()
@@ -300,8 +324,8 @@ func resolve_white_paradox(white_setup, black_setup, collision_resolver = null) 
 		rolled_back += 1
 		var collision_result: String = resolver.evaluate_collision(white_setup, black_setup)
 		if (
-			collision_result != CollisionResolverScript.MUTUAL_CHECK_PARADOX
-			and collision_result != CollisionResolverScript.WHITE_IN_CHECK
+			collision_result == CollisionResolverScript.CLEAN_START
+			or collision_result == CollisionResolverScript.BLACK_IN_CHECK_MATE
 		):
 			return {
 				"resolved": true,
