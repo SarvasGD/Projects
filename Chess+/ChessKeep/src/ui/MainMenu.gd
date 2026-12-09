@@ -2,6 +2,12 @@ extends Control
 
 ## Entry point for the Phase 1 setup screen and local Hotseat flow.
 
+@onready var profile_rating_label: Label = $ProfilePanel/ProfileMargin/ProfileContent/RatingLabel
+@onready var profile_plateau_label: Label = $ProfilePanel/ProfileMargin/ProfileContent/PlateauLabel
+@onready var profile_progress_bar: ProgressBar = $ProfilePanel/ProfileMargin/ProfileContent/MoveProgressBar
+@onready var profile_progress_label: Label = $ProfilePanel/ProfileMargin/ProfileContent/ProgressLabel
+@onready var profile_stats_label: Label = $ProfilePanel/ProfileMargin/ProfileContent/StatsLabel
+
 
 func _ready() -> void:
 	var start_button: Button = get_node_or_null("StartButton") as Button
@@ -10,6 +16,38 @@ func _ready() -> void:
 		start_button.pressed.connect(_on_start_pressed)
 	if hotseat_button != null:
 		hotseat_button.pressed.connect(_on_hotseat_pressed)
+	if not ProfileManager.profile_updated.is_connected(_refresh_profile):
+		ProfileManager.profile_updated.connect(_refresh_profile)
+	_refresh_profile()
+
+
+func _refresh_profile() -> void:
+	var summary: Dictionary = ProfileManager.get_progress_summary()
+	var moves: int = int(summary["unlocked_max_moves"])
+	var maximum: int = int(summary["max_moves"])
+	var current_plateau: String = str(summary["current_plateau_name"])
+	var next_plateau: String = str(summary["next_plateau_name"])
+	var wins_to_next: int = int(summary["wins_to_next_plateau"])
+
+	profile_rating_label.text = "Рейтинг: %d Эло" % int(summary["rating"])
+	profile_progress_bar.max_value = maximum
+	profile_progress_bar.value = moves
+
+	if next_plateau.is_empty():
+		profile_plateau_label.text = "Текущее плато: %s · максимум достигнут" % current_plateau
+		profile_progress_label.text = "%d / %d ходов · Цитадель построена" % [moves, maximum]
+	else:
+		profile_plateau_label.text = "Плато: %s  →  %s" % [current_plateau, next_plateau]
+		profile_progress_label.text = "%d / %d ходов · до следующего плато: %d побед" % [
+			moves, maximum, wins_to_next
+		]
+
+	profile_stats_label.text = "Рейтинговые матчи: %d · Победы: %d · Ничьи: %d · Поражения: %d" % [
+		int(summary["rated_matches"]),
+		int(summary["wins"]),
+		int(summary["draws"]),
+		int(summary["losses"])
+	]
 
 
 func _on_start_pressed() -> void:
