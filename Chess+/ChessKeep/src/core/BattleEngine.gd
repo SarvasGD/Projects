@@ -57,6 +57,30 @@ func _init(existing_board: BoardModel = null, initial_side_to_move: String = WHI
 	_refresh_status()
 
 
+## Returns an isolated engine with every rule-relevant field copied.
+## AI search must never mutate the live match or drop transient rights.
+func create_search_copy() -> BattleEngine:
+	if board_model == null:
+		return null
+	var copied_board: BoardModel = _duplicate_board(board_model)
+	if copied_board == null:
+		return null
+	var duplicate: BattleEngine = BattleEngine.new(copied_board, side_to_move)
+	duplicate.en_passant_target = en_passant_target
+	duplicate.halfmove_clock = halfmove_clock
+	duplicate.fullmove_number = fullmove_number
+	duplicate.move_history = move_history.duplicate(true)
+	duplicate.last_move = last_move.duplicate(true)
+	duplicate.position_counts = position_counts.duplicate(true)
+	duplicate.current_status = current_status
+	duplicate.win_condition_type = win_condition_type
+	duplicate.is_in_check = is_in_check
+	duplicate.is_game_over = is_game_over
+	duplicate.game_over_result = game_over_result.duplicate(true)
+	duplicate.clock_remaining = clock_remaining.duplicate(true)
+	return duplicate
+
+
 ## Returns all legal moves for the side to move, or the legal moves of one piece.
 ## Every move contains Vector2i values in "from" and "to" and a stable "piece_id".
 func get_legal_moves(piece_id: String = "") -> Array[Dictionary]:
@@ -630,32 +654,9 @@ func _apply_move_to_board(target_board: BoardModel, move: Dictionary, promotion_
 
 
 func _duplicate_board(source: BoardModel) -> BoardModel:
-	var duplicate: BoardModel = BoardModelScript.new(source.board_width, source.board_height)
-	if not duplicate.databases_loaded:
+	if source == null:
 		return null
-	duplicate.piece_definitions = source.piece_definitions.duplicate(true)
-	duplicate.terrain_definitions = source.terrain_definitions.duplicate(true)
-	duplicate.standard_setup = source.standard_setup.duplicate(true)
-	for y in range(source.board_height):
-		for x in range(source.board_width):
-			var position: Vector2i = Vector2i(x, y)
-			var source_cell = source.get_cell(position)
-			var duplicate_cell = duplicate.get_cell(position)
-			duplicate_cell.terrain_id = source_cell.terrain_id
-			duplicate_cell.zone_tags = source_cell.zone_tags.duplicate()
-	for source_piece in source.pieces.values():
-		var duplicate_piece = BoardModelScript.PieceInstance.new(
-			source_piece.id,
-			source_piece.type_id,
-			source_piece.color,
-			source_piece.origin_pos,
-			source_piece.size
-		)
-		duplicate_piece.has_moved = source_piece.has_moved
-		duplicate_piece.modifiers = source_piece.modifiers.duplicate()
-		if not duplicate.add_piece(duplicate_piece):
-			return null
-	return duplicate
+	return source.duplicate_model()
 
 
 func _is_royal_piece(piece) -> bool:
