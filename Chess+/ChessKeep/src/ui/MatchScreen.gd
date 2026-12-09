@@ -124,6 +124,11 @@ func _notification(what: int) -> void:
 		_update_layout()
 
 
+func _exit_tree() -> void:
+	if ai_controller != null:
+		ai_controller.cancel_search()
+
+
 func _update_layout() -> void:
 	main_layout.vertical = size.x < size.y * 1.05
 
@@ -514,7 +519,6 @@ func _handle_completed_collision(result: String) -> void:
 		if ai_opponent_enabled:
 			ai_controller = ChessAIScript.new()
 			ai_controller.move_ready.connect(_on_ai_move_ready)
-			add_child(ai_controller)
 		ai_setup_panel.visible = false
 		ai_enabled_check.disabled = true
 		ai_rating_slider.editable = false
@@ -823,7 +827,7 @@ func _request_ai_turn() -> void:
 	selected_moves.clear()
 	status_label.text = "ИИ (%d Эло) выбирает ход…" % ai_rating
 	_refresh_view()
-	if not ai_controller.request_move(battle_engine, ai_rating):
+	if not ai_controller.request_move(battle_engine, ai_rating, get_tree()):
 		status_label.text = "Не удалось запустить поиск ИИ. Ход остаётся за Чёрными."
 
 
