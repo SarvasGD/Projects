@@ -1688,7 +1688,7 @@ func _run_stage11_ui_smoke_test(finish_stage11: bool = true) -> void:
 		ui_ok = (
 			editor.get_node_or_null("ContentScroll/MarginContainer/MainLayout/BoardView") != null
 			and editor.storage.get_slot_count("w") == 1
-			and editor.get_node_or_null("ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ImportButton") != null
+			and editor.get_node_or_null("ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/CodeActions/ImportButton") != null
 		)
 		editor.queue_free()
 		await process_frame
