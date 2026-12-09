@@ -514,7 +514,16 @@ func _generate_castling_moves(king) -> Array[Dictionary]:
 		):
 			continue
 
-		var path_files: Array[int] = [5, 6] if castle_side == "king" else [3, 2, 1]
+		# Build a typed array explicitly; Godot 4.7 does not implicitly
+		# convert an untyped Array literal into Array[int].
+		var path_files: Array[int] = []
+		if castle_side == "king":
+			path_files.append(5)
+			path_files.append(6)
+		else:
+			path_files.append(3)
+			path_files.append(2)
+			path_files.append(1)
 		var path_clear: bool = true
 		for file_index in path_files:
 			var path_position: Vector2i = Vector2i(file_index, home_rank)
