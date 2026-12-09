@@ -60,7 +60,9 @@ func _run_all_tests() -> void:
 	_test_variant_win_condition_hook()
 	_test_battle_fifty_move_draw()
 	_test_battle_threefold_repetition_claim()
+	_test_battle_repetition_en_passant_key()
 	_test_battle_clocks_and_timeout()
+	_test_battle_timeout_material_uses_both_sides()
 	_test_battle_state_machine_completion()
 
 
@@ -960,6 +962,45 @@ func _test_battle_threefold_repetition_claim() -> void:
 	_expect(engine.current_status == "DRAW_REPETITION", "Threefold repetition is recorded as a draw.")
 
 
+func _test_battle_repetition_en_passant_key() -> void:
+	var legal_board = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_pawn_e5", "type_id": "pawn", "position": Vector2i(4, 4), "has_moved": true}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_pawn_d5", "type_id": "pawn", "position": Vector2i(3, 4), "has_moved": true}
+		]
+	)
+	var legal_engine = BattleEngineScript.new(legal_board)
+	legal_engine.en_passant_target = Vector2i(3, 5)
+	_expect(
+		legal_engine._position_key().ends_with(" d6"),
+		"An actually legal en-passant capture is represented in the repetition key."
+	)
+
+	var pinned_board = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_pawn_e5", "type_id": "pawn", "position": Vector2i(4, 4), "has_moved": true}
+		],
+		[
+			{"id": "b_king_a8", "type_id": "king", "position": Vector2i(0, 7)},
+			{"id": "b_rook_e8", "type_id": "rook", "position": Vector2i(4, 7)},
+			{"id": "b_pawn_d5", "type_id": "pawn", "position": Vector2i(3, 4), "has_moved": true}
+		]
+	)
+	var pinned_engine = BattleEngineScript.new(pinned_board)
+	pinned_engine.en_passant_target = Vector2i(3, 5)
+	var pinned_key: String = pinned_engine._position_key()
+	pinned_engine.en_passant_target = Vector2i(-1, -1)
+	_expect(
+		pinned_key == pinned_engine._position_key(),
+		"An en-passant capture exposing the king is illegal and excluded from the repetition key."
+	)
+
+
 func _test_battle_clocks_and_timeout() -> void:
 	var board = BoardModelScript.new(8, 8)
 	board.initialize_standard_position()
@@ -975,6 +1016,101 @@ func _test_battle_clocks_and_timeout() -> void:
 	_expect(engine.current_status == "TIMEOUT", "The result records a timeout.")
 	_expect(str(engine.game_over_result.get("flagged_color", "")) == "b", "The result identifies the side whose clock expired.")
 	_expect(str(engine.game_over_result.get("winner_color", "")) == "w", "The opponent wins when they retain mating material.")
+
+
+func _test_battle_timeout_material_uses_both_sides() -> void:
+	var evaluator = WinConditionEvaluatorScript.new()
+
+	var rook_vs_bishop = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_a1", "type_id": "rook", "position": Vector2i(0, 0)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_bishop_c6", "type_id": "bishop", "position": Vector2i(2, 5)}
+		]
+	)
+	_expect(
+		str(evaluator.evaluate_timeout(rook_vs_bishop, "w").get("status", "")) == "TIMEOUT_DRAW",
+		"FIDE timeout table: K+R flagging against K+B is a draw."
+	)
+
+	var rook_vs_knight = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_rook_a1", "type_id": "rook", "position": Vector2i(0, 0)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_knight_c6", "type_id": "knight", "position": Vector2i(2, 5)}
+		]
+	)
+	_expect(
+		str(evaluator.evaluate_timeout(rook_vs_knight, "w").get("status", "")) == "TIMEOUT",
+		"FIDE timeout table: K+R flagging against K+N is a win for the knight side."
+	)
+
+	var queen_vs_knight = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_queen_a1", "type_id": "queen", "position": Vector2i(0, 0)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_knight_c6", "type_id": "knight", "position": Vector2i(2, 5)}
+		]
+	)
+	_expect(
+		str(evaluator.evaluate_timeout(queen_vs_knight, "w").get("status", "")) == "TIMEOUT_DRAW",
+		"FIDE timeout table: K+Q flagging against K+N is a draw."
+	)
+
+	var same_color_bishops = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_bishop_b1", "type_id": "bishop", "position": Vector2i(1, 0)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_bishop_d3", "type_id": "bishop", "position": Vector2i(3, 2)}
+		]
+	)
+	_expect(
+		str(evaluator.evaluate_timeout(same_color_bishops, "w").get("status", "")) == "TIMEOUT_DRAW",
+		"FIDE timeout table: same-coloured bishops cannot produce mate."
+	)
+
+	var opposite_color_bishops = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_bishop_b1", "type_id": "bishop", "position": Vector2i(1, 0)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_bishop_d4", "type_id": "bishop", "position": Vector2i(3, 3)}
+		]
+	)
+	_expect(
+		str(evaluator.evaluate_timeout(opposite_color_bishops, "w").get("status", "")) == "TIMEOUT",
+		"FIDE timeout table: opposite-coloured bishops allow a possible mate."
+	)
+
+	var queen_and_pawn_vs_knight = _make_battle_fixture(
+		[
+			{"id": "w_king_e1", "type_id": "king", "position": Vector2i(4, 0)},
+			{"id": "w_queen_a1", "type_id": "queen", "position": Vector2i(0, 0)},
+			{"id": "w_pawn_b2", "type_id": "pawn", "position": Vector2i(1, 1)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_knight_c6", "type_id": "knight", "position": Vector2i(2, 5)}
+		]
+	)
+	_expect(
+		str(evaluator.evaluate_timeout(queen_and_pawn_vs_knight, "w").get("status", "")) == "TIMEOUT",
+		"FIDE timeout table: a flagged pawn can underpromote, so K+Q+P versus K+N is a win."
+	)
 
 
 func _test_battle_state_machine_completion() -> void:
