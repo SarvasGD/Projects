@@ -40,7 +40,7 @@ var white_setup
 var black_setup
 var merged_board
 var battle_engine
-var ai_controller: Node
+var ai_controller
 var ai_opponent_enabled: bool = false
 var ai_rating: int = 1200
 var promotion_dialog: Window
