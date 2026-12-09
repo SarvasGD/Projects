@@ -1288,8 +1288,9 @@ func _run_ai_thread_smoke_test() -> void:
 	board = null
 	await process_frame
 	await _run_ai_ui_smoke_test()
+	await _run_stage10_ui_smoke_test(false)
 	print("")
-	print("Chess Keep Stage 9: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep regression through Stage 10: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else exit_code)
 
 
@@ -1372,6 +1373,7 @@ func _test_bot_presets_validate_through_setup_engine() -> void:
 	]
 	var seen_ids: Dictionary = {}
 	var seen_sequences: Dictionary = {}
+	var position_signatures_by_group: Dictionary = {}
 	var validated: int = 0
 
 	for preset in director.get_presets():
@@ -1398,6 +1400,14 @@ func _test_bot_presets_validate_through_setup_engine() -> void:
 		if loaded:
 			_expect(engine.export_moves_uci() == sequence, "Preset %s replays without sequence drift." % preset_id)
 			_expect(engine.remaining_moves == 0, "Preset %s spends exactly its plateau pool." % preset_id)
+			var position_parts: Array[String] = []
+			for piece in engine.board_model.get_pieces_for_color(piece_color):
+				position_parts.append("%s@%d,%d" % [piece.id, piece.origin_pos.x, piece.origin_pos.y])
+			position_parts.sort()
+			var group_key: String = "%s_%d" % [piece_color, plateau]
+			if not position_signatures_by_group.has(group_key):
+				position_signatures_by_group[group_key] = {}
+			position_signatures_by_group[group_key]["|".join(position_parts)] = true
 			validated += 1
 
 	for piece_color in ["w", "b"]:
@@ -1408,6 +1418,13 @@ func _test_bot_presets_validate_through_setup_engine() -> void:
 
 	_expect(director.get_preset_count() == 60, "Registry contains 60 presets (6 plateaus × 2 colors × 5 archetypes).")
 	_expect(validated == 60, "All 60 complete presets pass SetupEngine validation.")
+	for piece_color in ["w", "b"]:
+		for plateau in [4, 8, 16, 24, 28, 36]:
+			var group_key: String = "%s_%d" % [piece_color, plateau]
+			_expect(
+				position_signatures_by_group.get(group_key, {}).size() == 5,
+				"All five archetypes produce distinct final positions for %s at plateau %d." % [piece_color, plateau]
+			)
 
 	var porous_white = SetupEngineScript.new("w", null, 4)
 	_expect(
@@ -1531,12 +1548,13 @@ func _test_bot_director_white_paradox_resolution() -> void:
 
 
 
-func _run_stage10_ui_smoke_test() -> void:
+func _run_stage10_ui_smoke_test(finish_stage10: bool = true) -> void:
 	get_root().set_meta("chess_keep_hotseat", true)
 	var packed_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
 	_expect(packed_scene != null, "MatchScreen scene loads for the Stage 10 bot setup flow.")
 	if packed_scene == null:
-		_finish_stage10_tests()
+		if finish_stage10:
+			_finish_stage10_tests()
 		return
 
 	var screen = packed_scene.instantiate()
@@ -1566,7 +1584,8 @@ func _run_stage10_ui_smoke_test() -> void:
 
 	screen.queue_free()
 	await process_frame
-	_finish_stage10_tests()
+	if finish_stage10:
+		_finish_stage10_tests()
 
 
 func _test_battle_state_machine_completion() -> void:
