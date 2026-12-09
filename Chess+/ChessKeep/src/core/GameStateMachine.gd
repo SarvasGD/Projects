@@ -108,6 +108,16 @@ func tick(delta: float) -> void:
 		_finish_game("WHITE_TECHNICAL_LOSS", BLACK)
 
 
+## Completes a Phase 2 result reported by BattleEngine.
+func complete_battle(reason: String, winning_color: String) -> bool:
+	if current_state != State.STATE_BATTLE_PHASE:
+		return false
+	if winning_color != "" and winning_color != WHITE and winning_color != BLACK:
+		return false
+	_finish_game(reason, winning_color)
+	return true
+
+
 func return_to_menu() -> bool:
 	if current_state == State.STATE_BATTLE_PHASE:
 		return false
