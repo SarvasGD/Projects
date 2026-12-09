@@ -29,7 +29,13 @@ var selected_color: String = "w"
 var defender_visible: bool = false
 var selected_piece_id: String = ""
 var legal_moves: Array[Vector2i] = []
+var last_move_from: Vector2i = Vector2i(-1, -1)
+var last_move_to: Vector2i = Vector2i(-1, -1)
+var checked_king_position: Vector2i = Vector2i(-1, -1)
 
+var _fog_reveal_active: bool = false
+var _fog_reveal_progress: float = 0.0
+var _fog_tween: Tween
 var _piece_textures: Dictionary = {}
 var _board_rect: Rect2 = Rect2()
 var _cell_size: float = 0.0
@@ -63,8 +69,45 @@ func set_board_state(
 	board_model = model
 	selected_color = active_color
 	defender_visible = show_defender
+	if not show_defender:
+		_fog_reveal_active = false
+		_fog_reveal_progress = 0.0
+	elif not _fog_reveal_active:
+		_fog_reveal_progress = 1.0
 	selected_piece_id = selected_id
 	legal_moves = moves.duplicate()
+	queue_redraw()
+
+
+## Visual overlays used by the Phase 2 controller.
+func set_battle_overlays(from_position: Vector2i, to_position: Vector2i, king_in_check: Vector2i) -> void:
+	last_move_from = from_position
+	last_move_to = to_position
+	checked_king_position = king_in_check
+	queue_redraw()
+
+
+## Reveal the opponent's half with a short alpha fade after the collision phase.
+func animate_fog_reveal(duration: float = 0.85) -> void:
+	defender_visible = true
+	_fog_reveal_active = true
+	_fog_reveal_progress = 0.0
+	if _fog_tween != null and _fog_tween.is_running():
+		_fog_tween.kill()
+	_fog_tween = create_tween()
+	_fog_tween.tween_method(_set_fog_reveal_progress, 0.0, 1.0, maxf(0.05, duration))
+	_fog_tween.tween_callback(_finish_fog_reveal)
+	queue_redraw()
+
+
+func _set_fog_reveal_progress(value: float) -> void:
+	_fog_reveal_progress = value
+	queue_redraw()
+
+
+func _finish_fog_reveal() -> void:
+	_fog_reveal_active = false
+	_fog_reveal_progress = 1.0
 	queue_redraw()
 
 
@@ -120,6 +163,7 @@ func _draw() -> void:
 
 	_draw_squares()
 	_draw_own_zone_tint()
+	_draw_tactical_overlays()
 	_draw_selection()
 	_draw_legal_moves()
 	_draw_pieces()
@@ -145,6 +189,17 @@ func _draw_own_zone_tint() -> void:
 			var position: Vector2i = _screen_to_board(screen_column, screen_row)
 			if board_model.has_zone_tag(position, own_zone_tag):
 				draw_rect(_screen_cell_rect(screen_column, screen_row), OWN_ZONE_TINT, true)
+
+
+func _draw_tactical_overlays() -> void:
+	var last_move_color: Color = Color(0.95, 0.72, 0.25, 0.28)
+	var check_color: Color = Color(0.88, 0.22, 0.19, 0.42)
+	if board_model.is_inside(last_move_from):
+		draw_rect(_board_cell_rect(last_move_from), last_move_color, true)
+	if board_model.is_inside(last_move_to):
+		draw_rect(_board_cell_rect(last_move_to), last_move_color, true)
+	if board_model.is_inside(checked_king_position):
+		draw_rect(_board_cell_rect(checked_king_position), check_color, true)
 
 
 func _draw_selection() -> void:
@@ -206,7 +261,10 @@ func _draw_piece_at(piece_type: String, piece_color: String, target_rect: Rect2)
 
 
 func _draw_fog() -> void:
-	if defender_visible:
+	if defender_visible and not _fog_reveal_active:
+		return
+	var alpha: float = 1.0 if not defender_visible else 1.0 - _fog_reveal_progress
+	if alpha <= 0.01:
 		return
 	var enemy_zone_tag: String = Constants.BLACK_SETUP_ZONE if selected_color == "w" else Constants.WHITE_SETUP_ZONE
 	var fog_rect: Rect2 = Rect2()
@@ -222,10 +280,14 @@ func _draw_fog() -> void:
 				else:
 					fog_rect = fog_rect.merge(cell_rect)
 	if has_fog:
-		draw_rect(fog_rect, FOG_COLOR, true)
+		var fog_tint: Color = FOG_COLOR
+		fog_tint.a *= alpha
+		draw_rect(fog_rect, fog_tint, true)
 		var font: Font = ThemeDB.fallback_font
 		var label: String = "ТУМАН ВОЙНЫ"
 		var label_size: Vector2 = font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, 17)
+		var label_color: Color = Color("#b7c1cc")
+		label_color.a *= alpha
 		draw_string(
 			font,
 			fog_rect.get_center() + Vector2(-label_size.x * 0.5, 6.0),
@@ -233,9 +295,8 @@ func _draw_fog() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			17,
-			Color("#b7c1cc")
+			label_color
 		)
-
 
 func _draw_zone_divider() -> void:
 	if board_model.board_height < 2:
