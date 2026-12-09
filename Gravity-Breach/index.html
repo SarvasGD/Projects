@@ -237,13 +237,13 @@ class Particle{
 
 class Projectile{
  constructor(x,y,vx,vy,damage,type='bolt',opts={}){
-  this.x=x;this.y=y;this.vx=vx;this.vy=vy;this.damage=damage;this.type=type;this.r=type==='bomb'?10:5;this.life=type==='bomb'?(opts.travelTime||.52):1.8;this.bounces=0;this.pierce=opts.pierce||0;this.hit=new Set();this.rotation=0;this.dead=false;this.startX=x;this.startY=y;this.targetX=opts.targetX??x+vx*this.life;this.targetY=opts.targetY??y+vy*this.life;this.elapsed=0;this.travelTime=opts.travelTime||.52;this.arc=opts.arc||105;this.blastRadius=opts.blastRadius||155
+  this.x=x;this.y=y;this.vx=vx;this.vy=vy;this.damage=damage;this.type=type;this.r=type==='bomb'?10:5;this.life=type==='bomb'?(opts.travelTime||.52):1.8;this.bounces=0;this.pierce=opts.pierce||0;this.hit=new Set();this.rotation=0;this.dead=false;this.startX=x;this.startY=y;this.targetX=opts.targetX??x+vx*this.life;this.targetY=opts.targetY??y+vy*this.life;this.elapsed=0;this.travelTime=opts.travelTime||.52;this.arc=opts.arc||105;this.blastRadius=opts.blastRadius||155;this.volleyId=opts.volleyId||0
  }
  update(dt,g){
   if(this.type==='bomb'){
    this.elapsed+=dt;const t=clamp(this.elapsed/this.travelTime,0,1);
    this.x=lerp(this.startX,this.targetX,t);this.y=lerp(this.startY,this.targetY,t)-Math.sin(t*Math.PI)*this.arc;this.rotation+=dt*13;
-   if(t>=1){g.explode(this.targetX,this.targetY,this.blastRadius,this.damage);this.dead=true}
+   if(t>=1){g.explode(this.targetX,this.targetY,this.blastRadius,this.damage,this.volleyId);this.dead=true}
    return
   }
   this.life-=dt;if(this.life<=0){this.dead=true;return}
@@ -368,10 +368,10 @@ class Player{
   if(w.cutter>0){
    this.cooldowns.cutter-=dt*this.fireRate;
    if(this.cooldowns.cutter<=0&&target){
-    const level=w.cutter,damage=37*this.damageMod*(1+(level-1)*.06)*(1+p.passives.targeting*.03)*(p.evolved.cutter?1.18:1),pierce=p.projectilePierce,base=this.aimAngleTo(target,850);
+    const level=w.cutter,damage=37*this.damageMod*(1+(level-1)*.04)*(1+p.passives.targeting*.02)*(p.evolved.cutter?1.12:1),pierce=p.projectilePierce,base=this.aimAngleTo(target,850);
     const fire=(angle,mult=1)=>g.projectiles.push(new Projectile(this.x+Math.cos(angle)*16,this.y+Math.sin(angle)*16,Math.cos(angle)*850,Math.sin(angle)*850,damage*mult,'bolt',{pierce}));
     fire(base);
-    this.cooldowns.cutter=Math.max(.56,.74-(level-1)*.025)/(1+p.passives.targeting*.025);audio.play('shot')
+    this.cooldowns.cutter=Math.max(.64,.74-(level-1)*.015)/(1+p.passives.targeting*.015);audio.play('shot')
    }
   }
   if(w.bombs>0){
@@ -379,30 +379,30 @@ class Player{
    if(this.cooldowns.bombs<=0&&target){
     const cluster=g.enemies.filter(e=>!e.dead&&dist2(e,target)<330*330);
     const group=cluster.length?cluster:[target],baseCount=w.bombs>=5?3:w.bombs>=3?2:1,count=baseCount+(p.evolved.bombs?1:0);
-    const tx=group.reduce((sum,e)=>sum+e.x,0)/group.length,ty=group.reduce((sum,e)=>sum+e.y,0)/group.length;
+    const tx=group.reduce((sum,e)=>sum+e.x,0)/group.length,ty=group.reduce((sum,e)=>sum+e.y,0)/group.length,volleyId=++g.bombVolleyId;
     const tvx=group.reduce((sum,e)=>sum+(e.vx||0),0)/group.length,tvy=group.reduce((sum,e)=>sum+(e.vy||0),0)/group.length;
     const flight=clamp(Math.hypot(tx-this.x,ty-this.y)/1450,.3,.62);
     const baseX=tx+tvx*flight*.8,baseY=ty+tvy*flight*.8;
-    const damage=50*this.damageMod*(1+(w.bombs-1)*.22)*(1+p.passives.ordnance*.12)*(p.evolved.bombs?1.35:1),radius=155+(w.bombs-1)*9+p.passives.ordnance*14+(p.evolved.bombs?45:0);
+    const damage=36*this.damageMod*(1+(w.bombs-1)*.12)*(1+p.passives.ordnance*.08)*(p.evolved.bombs?1.2:1),radius=120+(w.bombs-1)*6+p.passives.ordnance*8+(p.evolved.bombs?18:0);
     for(let i=0;i<count;i++){
-     const spread=(i-(count-1)/2)*74,targetX=baseX+spread,targetY=baseY+Math.abs(spread)*.04;
+     const spread=(i-(count-1)/2)*110,targetX=baseX+spread,targetY=baseY+Math.abs(spread)*.04;
      const dx=targetX-this.x,dy=targetY-this.y,travelVx=dx/flight,travelVy=dy/flight;
-     g.projectiles.push(new Projectile(this.x+Math.cos(Math.atan2(dy,dx))*14,this.y-10,travelVx,travelVy,damage,'bomb',{targetX,targetY,travelTime:flight,arc:105,blastRadius:radius}));
+     g.projectiles.push(new Projectile(this.x+Math.cos(Math.atan2(dy,dx))*14,this.y-10,travelVx,travelVy,damage,'bomb',{targetX,targetY,travelTime:flight,arc:105,blastRadius:radius,volleyId}));
     }
-    this.cooldowns.bombs=Math.max(.58,1.02-(w.bombs-1)*.09);audio.play('bomb')
+    this.cooldowns.bombs=Math.max(.92,1.22-(w.bombs-1)*.05);audio.play('bomb')
    }
   }
   if(w.saws>0){
-   this.sawAngle+=dt*(3.7+w.saws*.3)*(1+p.passives.gyroscope*.12)*(p.evolved.saws?1.25:1);const count=Math.min(5,w.saws+(p.evolved.saws?1:0)),radius=47+w.saws*3+p.passives.gyroscope*5;
+   this.sawAngle+=dt*(3.7+w.saws*.3)*(1+p.passives.gyroscope*.08)*(p.evolved.saws?1.12:1);const count=Math.min(5,w.saws+(p.evolved.saws?1:0)),radius=47+w.saws*3+p.passives.gyroscope*4;
    for(let i=0;i<count;i++){const a=this.sawAngle+i*Math.PI*2/count,sx=this.x+Math.cos(a)*radius,sy=this.y+Math.sin(a)*radius*.98;
-    for(const e of g.enemies){if(e.dead)continue;if((sx-e.x)**2+(sy-e.y)**2<(e.r+22)**2){const id=e.id,cd=this.sawHits.get(id)||0;if(g.time-cd>.34){e.takeDamage((21+w.saws*3)*this.damageMod*(1+p.passives.gyroscope*.12)*(p.evolved.saws?1.4:1),g,false);this.sawHits.set(id,g.time);if(!e.boss)e.knock+=Math.cos(a)*(e.type==='brute'?280:560)}}}
+    for(const e of g.enemies){if(e.dead)continue;if((sx-e.x)**2+(sy-e.y)**2<(e.r+22)**2){const id=e.id,cd=this.sawHits.get(id)||0;if(g.time-cd>.52){e.takeDamage((13+w.saws*2)*this.damageMod*(1+p.passives.gyroscope*.07)*(p.evolved.saws?1.2:1),g,false);this.sawHits.set(id,g.time);if(!e.boss)e.knock+=Math.cos(a)*(e.type==='brute'?280:560)}}}
    }
   }
   if(w.laser>0){
    this.cooldowns.laser-=dt*this.fireRate;
    if(this.cooldowns.laser<=0){
     const visible=g.enemies.filter(e=>!e.dead&&e.x>g.camera.x-70&&e.x<g.camera.x+VIEW_W+70&&e.y>g.camera.y+35&&e.y<g.camera.y+VIEW_H+35);
-    if(visible.length){const target=visible.reduce((a,b)=>dist2(this,a)<dist2(this,b)?a:b);g.lasers.push({x:target.x,y1:g.camera.y+20,y2:g.camera.y+VIEW_H-15,warn:.42,life:.27,hit:false,targetId:target.id,width:p.evolved.laser?78:48,damage:86*this.damageMod*(1+(w.laser-1)*.4)*(1+p.passives.reactor*.14)*(p.evolved.laser?1.5:1)});showToast('ORBITAL STRIKE INBOUND',.85);this.cooldowns.laser=Math.max(2.4,5.3-w.laser*.48)}
+    if(visible.length){const target=visible.reduce((a,b)=>dist2(this,a)<dist2(this,b)?a:b);g.lasers.push({x:target.x,y1:g.camera.y+20,y2:g.camera.y+VIEW_H-15,warn:.42,life:.27,hit:false,targetId:target.id,width:p.evolved.laser?78:48,damage:65*this.damageMod*(1+(w.laser-1)*.18)*(1+p.passives.reactor*.08)*(p.evolved.laser?1.2:1)});showToast('ORBITAL STRIKE INBOUND',.85);this.cooldowns.laser=Math.max(3.9,5.2-w.laser*.25)}
    }
   }
  }
@@ -437,7 +437,7 @@ class Game{
   this.state='menu';this.time=0;this.player=new Player(startWeapon);this.platforms=[];this.platformChunks=new Set();this.platformsReady=false;
   this.enemies=[];this.projectiles=[];this.particles=[];this.xpOrbs=[];this.crystals=[];this.chests=[];this.lasers=[];
   this.camera={x:0,y:250};this.spawnClock=2.2;this.crystalClock=16;this.bossSpawned=false;this.nextPackId=0;this.nextPackSide=1;this.bossRef=null;this.shake=0;this.flash=0;this.magnetBurst=0;
-  this.stats={kills:0,damage:0,damageTaken:0};this.hudClock=0;this.lastSecond=0;
+  this.stats={kills:0,damage:0,damageTaken:0};this.bombVolleyId=0;this.hudClock=0;this.lastSecond=0;
   this.ensurePlatformsAround(this.player.x);
  }
  ensurePlatformsAround(){if(this.platformsReady)return;this.platformsReady=true;const layout=[[130,1145,190],[430,1035,190],[730,925,190],[1030,1035,190],[1330,925,190],[1630,815,190],[1930,925,190],[2190,1035,160]];for(const [x,y,w] of layout)this.platforms.push(new Platform(x,y,w));}
@@ -511,10 +511,10 @@ class Game{
   if(e.boss){this.bossRef=null;this.completeMission()}
  }
  completeMission(){this.endRun(true)}
- explode(x,y,r,damage){
+ explode(x,y,r,damage,volleyId=0){
   this.shake=Math.max(this.shake,7);this.particleBurst(x,y,'#ffad45',24,240);this.particleBurst(x,y,'#ff5a37',13,165);
   for(let i=0;i<10;i++)this.particles.push(new Particle(x+rand(-20,20),y+rand(-12,12),rand(-38,38),rand(-95,-25),'#65717b',rand(8,15),rand(.48,.92),'smoke'));
-  for(const e of this.enemies){if(!e.dead){const d=Math.hypot(e.x-x,e.y-y);if(d<r+e.r)e.takeDamage(damage*(1-d/(r+e.r)*.35),this,true)}}
+  for(const e of this.enemies){if(!e.dead&&(!volleyId||e.lastBombVolley!==volleyId)){const d=Math.hypot(e.x-x,e.y-y);if(d<r+e.r){if(volleyId)e.lastBombVolley=volleyId;e.takeDamage(damage*(1-d/(r+e.r)*.35),this,true)}}}
   this.particles.push(new Particle(x,y,0,0,'#ffd37b',r,.3,'ring'));audio.play('bomb')
  }
  spawnXP(x,y,value){this.xpOrbs.push({x,y,vx:rand(-35,35),vy:-100,value,r:5,magnet:false,phase:rand(0,6)})}
@@ -548,7 +548,8 @@ class Game{
   if(w.laser===0&&canAddWeapon)add('laser','WEAPON SYSTEM','Orbital Strike','Long-cooldown vertical burst that punishes dense groups and enemies aligned above or below.',()=>w.laser=1);
   else if(w.laser>0&&w.laser<5)add('laser','WEAPON · LV '+w.laser,'Laser overcharge','Increase strike damage and reduce its cooldown.',()=>w.laser++);
   if(w.cutter===0&&canAddWeapon)add('cutter','WEAPON SYSTEM','Pulse Cutter','Fast direct fire. Strong against isolated threats and priority targets.',()=>w.cutter=1);
-  else if(w.cutter>0&&w.cutter<5)add('cutter','WEAPON · LV '+w.cutter,'Pulse cutter tuning','Increase bolt damage. Higher tiers add penetration and a multi-bolt spread.',()=>w.cutter++);
+  else if(w.cutter>0&&w.cutter<5)add('cutter','WEAPON · LV '+w.cutter,'Pulse cutter tuning','Increase bolt damage slightly. Higher tiers shorten the firing interval.',()=>w.cutter++);
+  if(w.cutter>0&&p.projectilePierce<1)add('pierce','WEAPON MOD','Piercing rounds','Each bolt can pass through one additional enemy. Does not increase bolt damage.',()=>p.projectilePierce=1);
   if(w.cutter>0&&p.passives.targeting<3)add('passive:targeting','PASSIVE MODULE · LV '+p.passives.targeting,'Smart targeting array','Tightens the firing cycle and increases pulse damage. Required with a maxed cutter for its evolution.',()=>p.passives.targeting++);
   if(w.bombs>0&&p.passives.ordnance<3)add('passive:ordnance','PASSIVE MODULE · LV '+p.passives.ordnance,'Ordnance amplifier','Increases cluster-bomb damage and blast radius. Required with maxed cluster bombs for their evolution.',()=>p.passives.ordnance++);
   if(w.saws>0&&p.passives.gyroscope<3)add('passive:gyroscope','PASSIVE MODULE · LV '+p.passives.gyroscope,'Gyroscopic stabilizer','Increases blade sweep speed, damage and orbit control. Required with maxed saws for their evolution.',()=>p.passives.gyroscope++);
@@ -559,9 +560,9 @@ class Game{
   
   if(p.magnet<420)add('magnet','UTILITY','Resonance magnet','Pull experience from a wider radius.',()=>p.magnet+=48);
   if(p.maxHp<5)add('hp','SURVIVAL','Extra Heart','Increase maximum health by one heart and restore it immediately.',()=>{p.maxHp+=1;p.hp=Math.min(p.maxHp,p.hp+1)});
-  if(p.damageMod<2.8)add('damage','OFFENSE','Overclocked munitions','Increase damage from every weapon by 12%.',()=>p.damageMod+=.12);
-  if((w.cutter>0||w.bombs>0||w.laser>0)&&p.fireRate<1.28)add('rate','OFFENSE','Trigger synchronizer','Small increase to ranged firing cadence.',()=>p.fireRate=Math.min(1.28,p.fireRate+.05));
-  if(a.length<3){if(!a.some(v=>v.id==='repair'))add('repair','SURVIVAL','Emergency repair','Restore one heart.',()=>p.hp=Math.min(p.maxHp,p.hp+1));if(a.length<3)add('fuel2','MOBILITY','Fuel flush','Instantly refill the jetpack reservoir.',()=>p.fuel=p.fuelMax);if(a.length<3)add('overclock2','OFFENSE','Emergency overclock','Increase all weapon damage by 6%.',()=>p.damageMod+=.06)}
+  if(p.damageMod<1.4)add('damage','OFFENSE','Overclocked munitions','Increase all weapon damage by 8%. Maximum global bonus is +40%.',()=>p.damageMod=Math.min(1.4,p.damageMod+.08));
+  if((w.cutter>0||w.bombs>0||w.laser>0)&&p.fireRate<1.12)add('rate','OFFENSE','Trigger synchronizer','Small increase to ranged firing cadence. Maximum bonus is +12%.',()=>p.fireRate=Math.min(1.12,p.fireRate+.03));
+  if(a.length<3){if(!a.some(v=>v.id==='repair'))add('repair','SURVIVAL','Emergency repair','Restore one heart.',()=>p.hp=Math.min(p.maxHp,p.hp+1));if(a.length<3)add('fuel2','MOBILITY','Fuel flush','Instantly refill the jetpack reservoir.',()=>p.fuel=p.fuelMax);if(a.length<3)add('overclock2','OFFENSE','Emergency overclock','Increase all weapon damage by 4%.',()=>p.damageMod=Math.min(1.4,p.damageMod+.04))}
   return a
  }
  collectChest(chest){
@@ -573,8 +574,8 @@ class Game{
    const names={cutter:'PULSE TEMPEST',bombs:'CATACLYSM ARRAY',saws:'GYROSTORM',laser:'REACTOR JUDGMENT'};
    showToast('WEAPON EVOLVED // '+names[id],3);
   }else{
-   p.hp=Math.min(p.maxHp,p.hp+22);this.gainXP(34);
-   this.particleBurst(chest.x,chest.y,'#ffcf65',26,210);this.shake=7;audio.play('pickup');showToast('SUPPLY CACHE // +34 XP · HULL RESTORED',2.1)
+   p.hp=Math.min(p.maxHp,p.hp+1);this.gainXP(34);
+   this.particleBurst(chest.x,chest.y,'#ffcf65',26,210);this.shake=7;audio.play('pickup');showToast('SUPPLY CACHE // +34 XP · +1 HEART',2.1)
   }
  }
  updateLasers(dt){
