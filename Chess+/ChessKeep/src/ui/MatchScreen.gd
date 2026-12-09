@@ -124,6 +124,9 @@ func _create_session() -> void:
 	black_setup = null
 	merged_board = null
 	setup_engine = null
+	battle_engine = null
+	pending_promotion_piece_id = ""
+	pending_promotion_move.clear()
 	handover_overlay.visible = false
 	blitz_panel.visible = false
 
@@ -145,6 +148,8 @@ func _create_session() -> void:
 
 
 func _start_hotseat_side_setup(color: String) -> void:
+	if color == "w":
+		battle_engine = null
 	active_color = color
 	selected_piece_id = ""
 	selected_moves.clear()
@@ -484,6 +489,7 @@ func _handle_completed_collision(result: String) -> void:
 		board_model = merged_board
 		setup_engine = null
 		battle_engine = BattleEngineScript.new(merged_board)
+		battle_engine.win_condition_type = match_config.win_condition_type
 		battle_engine.game_over.connect(_on_battle_game_over)
 		active_color = battle_engine.side_to_move
 		match_config.is_defender_visible = true
