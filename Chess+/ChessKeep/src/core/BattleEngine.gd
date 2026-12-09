@@ -39,7 +39,11 @@ var clock_remaining: Dictionary = {
 var _win_condition_evaluator = WinConditionEvaluatorScript.new()
 
 
-func _init(existing_board: BoardModel = null, initial_side_to_move: String = WHITE) -> void:
+func _init(
+	existing_board: BoardModel = null,
+	initial_side_to_move: String = WHITE,
+	refresh_initial_status: bool = true
+) -> void:
 	board_model = existing_board
 	if initial_side_to_move == WHITE or initial_side_to_move == BLACK:
 		side_to_move = initial_side_to_move
@@ -54,7 +58,8 @@ func _init(existing_board: BoardModel = null, initial_side_to_move: String = WHI
 		return
 
 	position_counts[_position_key()] = 1
-	_refresh_status()
+	if refresh_initial_status:
+		_refresh_status()
 
 
 ## Returns an isolated engine with every rule-relevant field copied.
@@ -65,7 +70,7 @@ func create_search_copy() -> BattleEngine:
 	var copied_board: BoardModel = _duplicate_board(board_model)
 	if copied_board == null:
 		return null
-	var duplicate: BattleEngine = BattleEngine.new(copied_board, side_to_move)
+	var duplicate: BattleEngine = BattleEngine.new(copied_board, side_to_move, false)
 	duplicate.en_passant_target = en_passant_target
 	duplicate.halfmove_clock = halfmove_clock
 	duplicate.fullmove_number = fullmove_number
