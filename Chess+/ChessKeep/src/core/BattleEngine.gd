@@ -84,6 +84,7 @@ func create_search_copy() -> BattleEngine:
 	duplicate.is_game_over = is_game_over
 	duplicate.game_over_result = game_over_result.duplicate(true)
 	duplicate.clock_remaining = clock_remaining.duplicate(true)
+	duplicate._is_search_snapshot = true
 	return duplicate
 
 
