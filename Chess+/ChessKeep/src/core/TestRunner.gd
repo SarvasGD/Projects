@@ -1281,7 +1281,6 @@ func _run_ai_thread_smoke_test() -> void:
 	else:
 		_expect(false, "AI thread completes within the test timeout.")
 
-	var exit_code: int = 0 if _failed == 0 else 1
 	ai.cancel_search()
 	ai = null
 	engine = null
@@ -1291,7 +1290,7 @@ func _run_ai_thread_smoke_test() -> void:
 	await _run_stage10_ui_smoke_test(false)
 	print("")
 	print("Chess Keep regression through Stage 10: %d passed, %d failed." % [_passed, _failed])
-	call_deferred("quit", 0 if _failed == 0 else exit_code)
+	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
 func _test_chess_ai_prefers_free_material() -> void:
