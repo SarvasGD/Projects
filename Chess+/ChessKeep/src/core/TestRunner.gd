@@ -12,6 +12,7 @@ const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 const WinConditionEvaluatorScript = preload("res://src/core/WinConditionEvaluator.gd")
 const ChessAIScript = preload("res://src/ai/ChessAI.gd")
+const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 
 var _passed: int = 0
 var _failed: int = 0
@@ -23,8 +24,25 @@ var _ai_test_elapsed_msec: int = 0
 
 
 func _initialize() -> void:
+	if OS.get_cmdline_user_args().has("--stage10-only"):
+		_run_stage10_tests()
+		call_deferred("_run_stage10_ui_smoke_test")
+		return
 	_run_all_tests()
 	call_deferred("_run_ai_thread_smoke_test")
+
+
+func _run_stage10_tests() -> void:
+	_test_bot_presets_validate_through_setup_engine()
+	_test_bot_director_builds_golden_and_intermediate_limits()
+	_test_bot_director_recon_counter_selection()
+	_test_bot_director_white_paradox_resolution()
+
+
+func _finish_stage10_tests() -> void:
+	print("")
+	print("Chess Keep Stage 10: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
 func _run_all_tests() -> void:
@@ -71,6 +89,10 @@ func _run_all_tests() -> void:
 	_test_battle_search_copy_preserves_rule_state()
 	_test_chess_ai_rating_profiles_and_custom_material()
 	_test_chess_ai_prefers_free_material()
+	_test_bot_presets_validate_through_setup_engine()
+	_test_bot_director_builds_golden_and_intermediate_limits()
+	_test_bot_director_recon_counter_selection()
+	_test_bot_director_white_paradox_resolution()
 	_test_battle_state_machine_completion()
 
 
@@ -1328,6 +1350,226 @@ func _run_ai_ui_smoke_test() -> void:
 
 	screen.queue_free()
 	await process_frame
+
+
+
+func _test_bot_presets_validate_through_setup_engine() -> void:
+	var director = BotDirectorScript.new()
+	_expect(director.load_presets(), "BotDirector loads the versioned bot preset registry.")
+	if director.presets.is_empty():
+		_expect(false, "Bot preset registry contains entries.")
+		return
+
+	var expected_archetypes: Array[String] = [
+		"monolithic_fortress",
+		"porous_artillery",
+		"quick_aggressive_thrust",
+		"flank_fist",
+		"fianchetto"
+	]
+	var seen_ids: Dictionary = {}
+	var seen_sequences: Dictionary = {}
+	var validated: int = 0
+
+	for preset in director.get_presets():
+		var preset_id: String = str(preset.get("id", ""))
+		var piece_color: String = str(preset.get("color", ""))
+		var plateau: int = int(preset.get("plateau", 0))
+		var archetype_id: String = str(preset.get("archetype", ""))
+		var sequence: Array[String] = []
+		for move_text in preset.get("moves_sequence", []):
+			sequence.append(str(move_text))
+
+		_expect(not seen_ids.has(preset_id), "Preset IDs are unique: %s." % preset_id)
+		seen_ids[preset_id] = true
+		var sequence_key: String = "%s:%s" % [piece_color, " ".join(sequence)]
+		_expect(not seen_sequences.has(sequence_key), "Preset sequences are not duplicated: %s." % preset_id)
+		seen_sequences[sequence_key] = true
+		_expect(sequence.size() == plateau, "Preset %s contains exactly %d authored tempos." % [preset_id, plateau])
+		_expect(expected_archetypes.has(archetype_id), "Preset %s uses a required archetype." % preset_id)
+
+		var engine = SetupEngineScript.new(piece_color, null, plateau)
+		var loaded: bool = engine.load_from_uci(sequence)
+		_expect(loaded, "SetupEngine accepts every move in preset %s." % preset_id)
+		if loaded:
+			_expect(engine.export_moves_uci() == sequence, "Preset %s replays without sequence drift." % preset_id)
+			_expect(engine.remaining_moves == 0, "Preset %s spends exactly its plateau pool." % preset_id)
+			validated += 1
+
+	for piece_color in ["w", "b"]:
+		for plateau in [4, 8, 16, 24, 28, 36]:
+			for archetype_id in expected_archetypes:
+				var expected_id: String = "%s_%d_%s" % [piece_color, plateau, archetype_id]
+				_expect(seen_ids.has(expected_id), "Registry covers %s." % expected_id)
+
+	_expect(director.get_preset_count() == 60, "Registry contains 60 presets (6 plateaus × 2 colors × 5 archetypes).")
+	_expect(validated == 60, "All 60 complete presets pass SetupEngine validation.")
+
+	var porous_white = SetupEngineScript.new("w", null, 4)
+	_expect(
+		porous_white.load_from_uci(["a2a3", "a1a2", "h2h3", "h1h2"]),
+		"White artillery preset is legal."
+	)
+	var white_a_rook = porous_white.board_model.get_piece("w_rook_a1")
+	var white_h_rook = porous_white.board_model.get_piece("w_rook_h1")
+	_expect(
+		white_a_rook != null and white_a_rook.origin_pos == Vector2i(0, 1)
+		and white_h_rook != null and white_h_rook.origin_pos == Vector2i(7, 1),
+		"Porous artillery explicitly retreats both White rooks to the second rank."
+	)
+	var porous_black = SetupEngineScript.new("b", null, 4)
+	_expect(
+		porous_black.load_from_uci(["a7a6", "a8a7", "h7h6", "h8h7"]),
+		"Black artillery preset is legal."
+	)
+	var black_a_rook = porous_black.board_model.get_piece("b_rook_a8")
+	var black_h_rook = porous_black.board_model.get_piece("b_rook_h8")
+	_expect(
+		black_a_rook != null and black_a_rook.origin_pos == Vector2i(0, 6)
+		and black_h_rook != null and black_h_rook.origin_pos == Vector2i(7, 6),
+		"Porous artillery explicitly retreats both Black rooks to the seventh rank."
+	)
+
+
+func _test_bot_director_builds_golden_and_intermediate_limits() -> void:
+	var director = BotDirectorScript.new()
+	for piece_color in ["w", "b"]:
+		for plateau in [4, 8, 16, 24, 28, 36]:
+			var result: Dictionary = director.build_setup(
+				piece_color,
+				plateau,
+				false,
+				null,
+				plateau * 100 + (0 if piece_color == "w" else 1)
+			)
+			_expect(bool(result.get("ok", false)), "BotDirector builds %s at Golden Plateau %d." % [piece_color, plateau])
+			if not bool(result.get("ok", false)):
+				continue
+			var setup = result.get("setup", null)
+			_expect(setup != null, "Golden Plateau result contains a SetupEngine.")
+			if setup == null:
+				continue
+			_expect(setup.export_moves_uci().size() == plateau, "Bot uses every tempo at plateau %d." % plateau)
+			_expect(setup.remaining_moves == 0, "Bot has no unspent tempos at plateau %d." % plateau)
+			_expect(int(result.get("added_moves", -1)) == 0, "Golden presets need no random filler.")
+
+	for limit in [5, 7, 9, 15, 20, 23, 27, 29, 35, 37, 54]:
+		var result: Dictionary = director.build_setup("w", limit, false, null, limit * 13)
+		_expect(bool(result.get("ok", false)), "BotDirector fills intermediate limit %d." % limit)
+		if not bool(result.get("ok", false)):
+			continue
+		var setup = result.get("setup", null)
+		if setup == null:
+			_expect(false, "Intermediate result contains a SetupEngine.")
+			continue
+		_expect(setup.export_moves_uci().size() == limit, "Intermediate bot position contains exactly %d moves." % limit)
+		_expect(setup.remaining_moves == 0, "Intermediate bot position spends the full %d-move pool." % limit)
+		var base_plateau: int = int(result.get("base_plateau", 0))
+		_expect(int(result.get("added_moves", -1)) == limit - base_plateau, "Filler count matches the intermediate handicap gap.")
+		var replay = SetupEngineScript.new("w", null, limit)
+		_expect(replay.load_from_uci(setup.export_moves_uci()), "Generated intermediate sequence remains legal on a clean SetupEngine.")
+
+
+func _test_bot_director_recon_counter_selection() -> void:
+	var director = BotDirectorScript.new()
+	var opponent_setup = SetupEngineScript.new("w", null, 16)
+	var artillery_preset: Dictionary = {}
+	for preset in director.get_presets():
+		if str(preset.get("id", "")) == "w_16_porous_artillery":
+			artillery_preset = preset
+			break
+	var artillery_moves: Array[String] = []
+	for move_text in artillery_preset.get("moves_sequence", []):
+		artillery_moves.append(str(move_text))
+	_expect(not artillery_moves.is_empty(), "Recon fixture finds the White artillery preset.")
+	_expect(opponent_setup.load_from_uci(artillery_moves), "Recon fixture builds a legal visible opponent setup.")
+	_expect(director.classify_setup(opponent_setup) == "porous_artillery", "Director classifies an actual artillery position.")
+
+	var recon_result: Dictionary = director.build_setup("b", 16, true, opponent_setup, 7716)
+	_expect(bool(recon_result.get("ok", false)), "Recon mode produces a complete bot setup.")
+	_expect(str(recon_result.get("selection_mode", "")) == "recon_counter", "Recon mode activates counter-archetype selection.")
+	_expect(str(recon_result.get("opponent_archetype", "")) == "porous_artillery", "Recon metadata records the classified opponent archetype.")
+	_expect(str(recon_result.get("family", "")) == "aggro", "Artillery is countered by the aggressive family.")
+
+	var blind_result: Dictionary = director.build_setup("b", 16, false, opponent_setup, 7716)
+	_expect(bool(blind_result.get("ok", false)), "Blind mode produces a bot setup even when a test opponent is supplied.")
+	_expect(str(blind_result.get("selection_mode", "")) == "blind_random", "Blind mode chooses a random preset without opponent analysis.")
+	_expect(str(blind_result.get("opponent_archetype", "")).is_empty(), "Blind mode does not record or expose the opponent archetype.")
+
+	var default_white_setup = SetupEngineScript.new("w")
+	_expect(director.classify_setup(default_white_setup) == "monolithic_fortress", "Unmoved compact setup defaults to the control archetype.")
+
+
+func _test_bot_director_white_paradox_resolution() -> void:
+	var white_setup = SetupEngineScript.new("w", null, 8)
+	var black_setup = SetupEngineScript.new("b", null, 4)
+	var white_sequence: Array[String] = [
+		"d2d4", "e2e4", "g1e2", "e2f4", "e1d2", "d2c3", "c3c4"
+	]
+	var black_sequence: Array[String] = ["d7d5", "e7e5", "e8e7", "e7e6"]
+	_expect(white_setup.load_from_uci(white_sequence), "White paradox fixture is a legal Phase 1 sequence.")
+	_expect(black_setup.load_from_uci(black_sequence), "Black paradox fixture is a legal Phase 1 sequence.")
+
+	var resolver = CollisionResolverScript.new()
+	_expect(
+		resolver.evaluate_collision(white_setup, black_setup) == CollisionResolverScript.MUTUAL_CHECK_PARADOX,
+		"Paradox fixture places both kings in check after the boards are joined."
+	)
+	var director = BotDirectorScript.new()
+	var result: Dictionary = director.resolve_white_paradox(white_setup, black_setup, resolver)
+	_expect(bool(result.get("resolved", false)), "White bot automatically resolves the mutual-check paradox.")
+	_expect(int(result.get("rolled_back", 0)) == 1, "Paradox resolver removes only the last offending White tempo.")
+	_expect(
+		str(result.get("result", "")) == CollisionResolverScript.BLACK_IN_CHECK_MATE,
+		"After rollback White is safe while Black remains in check: White wins at opening."
+	)
+	_expect(white_setup.export_moves_uci().size() == 6, "White move history is shortened atomically by the rollback.")
+
+
+
+func _run_stage10_ui_smoke_test() -> void:
+	get_root().set_meta("chess_keep_hotseat", true)
+	var packed_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
+	_expect(packed_scene != null, "MatchScreen scene loads for the Stage 10 bot setup flow.")
+	if packed_scene == null:
+		_finish_stage10_tests()
+		return
+
+	var screen = packed_scene.instantiate()
+	get_root().add_child(screen)
+	await process_frame
+
+	var ai_panel: PanelContainer = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel"
+	)
+	var ai_check: CheckBox = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIEnabledCheck"
+	)
+	var recon_check: CheckBox = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIReconCheck"
+	)
+	_expect(ai_panel != null and ai_panel.visible, "Hotseat displays the AI setup panel.")
+	_expect(ai_check != null, "Hotseat exposes the AI opponent toggle.")
+	_expect(recon_check != null, "Hotseat exposes the optional Recon mode.")
+	if ai_check != null and recon_check != null:
+		screen._on_ai_enabled_toggled(true)
+		_expect(not recon_check.disabled, "Recon becomes available when the AI opponent is enabled.")
+		recon_check.button_pressed = false
+		screen._on_ready_pressed()
+		_expect(screen.black_setup != null, "AI automatically creates the Black Phase 1 setup after White is ready.")
+		if screen.black_setup != null:
+			_expect(screen.black_setup.export_moves_uci().size() == 4, "AI setup uses the configured four-tempo pool.")
+		_expect(
+			screen.game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
+			or screen.game_state_machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER,
+			"AI setup proceeds automatically to the collision check and Phase 2."
+		)
+		_expect(screen.ai_controller != null, "The same AI opponent remains connected for Phase 2.")
+		_expect(not recon_check.disabled or not ai_panel.visible, "Recon control is disabled or hidden after setup is complete.")
+
+	screen.queue_free()
+	await process_frame
+	_finish_stage10_tests()
 
 
 func _test_battle_state_machine_completion() -> void:
