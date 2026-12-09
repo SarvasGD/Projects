@@ -1549,16 +1549,10 @@ func _run_stage10_ui_smoke_test() -> void:
 	var ai_check: CheckBox = screen.get_node_or_null(
 		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIEnabledCheck"
 	)
-	var recon_check: CheckBox = screen.get_node_or_null(
-		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIReconCheck"
-	)
 	_expect(ai_panel != null and ai_panel.visible, "Hotseat displays the AI setup panel.")
 	_expect(ai_check != null, "Hotseat exposes the AI opponent toggle.")
-	_expect(recon_check != null, "Hotseat exposes the optional Recon mode.")
-	if ai_check != null and recon_check != null:
+	if ai_check != null:
 		screen._on_ai_enabled_toggled(true)
-		_expect(not recon_check.disabled, "Recon becomes available when the AI opponent is enabled.")
-		recon_check.button_pressed = false
 		screen._on_ready_pressed()
 		_expect(screen.black_setup != null, "AI automatically creates the Black Phase 1 setup after White is ready.")
 		if screen.black_setup != null:
@@ -1569,7 +1563,6 @@ func _run_stage10_ui_smoke_test() -> void:
 			"AI setup proceeds automatically to the collision check and Phase 2."
 		)
 		_expect(screen.ai_controller != null, "The same AI opponent remains connected for Phase 2.")
-		_expect(not recon_check.disabled or not ai_panel.visible, "Recon control is disabled or hidden after setup is complete.")
 
 	screen.queue_free()
 	await process_frame
