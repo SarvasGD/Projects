@@ -1644,6 +1644,31 @@ func _test_deck_storage_roundtrip_and_slots() -> void:
 	)
 	_expect(capacity_ok, "Both sides enforce 15 slots and allow deletion to free a slot.")
 
+	# A malformed entry on one side must not leak the other side's partial list.
+	var corrupt_path: String = "user://chess_keep_stage11_corrupt.json"
+	var corrupt_payload: Dictionary = {
+		"schema_version": 1,
+		"decks": {
+			"w": [{"name": "Valid", "color": "w", "moves_limit": 4, "moves_sequence": ["e2e4"]}],
+			"b": [{"name": "Broken", "color": "b", "moves_limit": 4, "moves_sequence": ["e7e9"]}]
+		}
+	}
+	var corrupt_file := FileAccess.open(corrupt_path, FileAccess.WRITE)
+	if corrupt_file != null:
+		corrupt_file.store_string(JSON.stringify(corrupt_payload))
+		corrupt_file.close()
+	var corrupt_storage = DeckStorageScript.new(corrupt_path)
+	var atomic_load_ok: bool = (
+		not corrupt_storage.last_error.is_empty()
+		and corrupt_storage.get_slot_count("w") == 0
+		and corrupt_storage.get_slot_count("b") == 0
+		and corrupt_storage.list_decks("w").is_empty()
+		and not bool(corrupt_storage.save_deck("No overwrite", "w", 4, ["e2e4"]).get("ok", false))
+	)
+	_expect(atomic_load_ok, "Corrupt library loading is atomic and cannot expose or overwrite partial data.")
+	if FileAccess.file_exists(corrupt_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(corrupt_path))
+
 	if FileAccess.file_exists(STAGE11_TEST_STORAGE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE11_TEST_STORAGE_PATH))
 
