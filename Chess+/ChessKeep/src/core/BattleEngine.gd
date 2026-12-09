@@ -104,6 +104,29 @@ func get_legal_moves_for_color(piece_color: String) -> Array[Dictionary]:
 	return _get_legal_moves_for_color(piece_color)
 
 
+## Early-exit legality query used at minimax leaves to identify stalemate
+## without materializing every legal destination in a position.
+func has_any_legal_move() -> bool:
+	if is_game_over or board_model == null:
+		return false
+	var original_board: BoardModel = board_model
+	for piece in original_board.get_pieces_for_color(side_to_move):
+		var pseudo_moves: Array[Dictionary] = _generate_pseudo_legal_moves(piece)
+		for candidate in pseudo_moves:
+			if bool(candidate.get("is_castling", false)) and not _is_castling_path_safe(candidate):
+				continue
+			var simulated_board: BoardModel = _duplicate_board(original_board)
+			if simulated_board == null or not _apply_move_to_board(simulated_board, candidate, "queen"):
+				continue
+			board_model = simulated_board
+			var king_is_safe: bool = not is_king_attacked(side_to_move)
+			board_model = original_board
+			if king_is_safe:
+				return true
+	board_model = original_board
+	return false
+
+
 func get_legal_moves_for_piece(piece_id: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if is_game_over or board_model == null:
