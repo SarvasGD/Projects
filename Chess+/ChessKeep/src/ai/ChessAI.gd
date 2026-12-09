@@ -1,4 +1,4 @@
-extends Node
+extends RefCounted
 class_name ChessAI
 
 ## Self-contained, data-driven Phase 2 opponent.
@@ -31,6 +31,7 @@ var _thread: Thread
 var _busy: bool = false
 var _request_id: int = 0
 var _request_started_msec: int = 0
+var _scene_tree: SceneTree
 
 
 static func strength_profile_for_rating(rating: int) -> Dictionary:
@@ -66,7 +67,11 @@ func is_busy() -> bool:
 
 
 ## Starts a non-blocking request. The caller receives move_ready on the main thread.
-func request_move(engine: BattleEngine, rating: int = 1200) -> bool:
+func request_move(
+	engine: BattleEngine,
+	rating: int = 1200,
+	active_scene_tree: SceneTree = null
+) -> bool:
 	if _busy or engine == null or engine.is_game_over:
 		return false
 
@@ -79,9 +84,13 @@ func request_move(engine: BattleEngine, rating: int = 1200) -> bool:
 	var current_request: int = _request_id
 	_request_started_msec = Time.get_ticks_msec()
 	_busy = true
+	_scene_tree = active_scene_tree
 	search_started.emit(int(profile["rating"]), int(profile["maximum_depth"]))
 
 	if OS.has_feature("web"):
+		if _scene_tree == null:
+			_busy = false
+			return false
 		call_deferred("_begin_web_search", search_state, profile, current_request)
 		return true
 
@@ -113,12 +122,7 @@ func cancel_search() -> void:
 	if _thread != null and _thread.is_started():
 		_thread.wait_to_finish()
 	_thread = null
-
-
-func _exit_tree() -> void:
-	if _thread != null and _thread.is_started():
-		_thread.wait_to_finish()
-	_thread = null
+	_scene_tree = null
 
 
 func _run_thread_search(
@@ -160,6 +164,7 @@ func _complete_search(request_id: int, result: Dictionary) -> void:
 	var promotion_type: String = str(result.get("promotion_type", "queen"))
 	var stats: Dictionary = result.get("stats", {})
 	move_ready.emit(selected_move.duplicate(true), promotion_type, stats.duplicate(true))
+	_scene_tree = null
 
 
 func _find_best_move(engine: BattleEngine, profile: Dictionary) -> Dictionary:
@@ -416,7 +421,10 @@ func _minimax_async(
 	context["nodes"] = int(context["nodes"]) + 1
 	var interval: int = maxi(1, int(context.get("yield_interval", WEB_YIELD_INTERVAL)))
 	if int(context["nodes"]) % interval == 0:
-		await get_tree().process_frame
+		if _scene_tree == null:
+			context["aborted"] = true
+			return _evaluate_position(engine.board_model, ai_color)
+		await _scene_tree.process_frame
 	if _deadline_reached(context):
 		context["aborted"] = true
 		return _evaluate_position(engine.board_model, ai_color)
