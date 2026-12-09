@@ -373,15 +373,25 @@ func _minimax(
 		return _evaluate_position(engine.board_model, ai_color)
 	if engine.is_game_over:
 		return _terminal_score(engine, ai_color, ply)
+	var automatic_draw: Variant = _search_automatic_draw_score(engine)
+	if automatic_draw != null:
+		return float(automatic_draw)
 
-	# Search snapshots deliberately skip BattleEngine._refresh_status() after a move.
-	# Resolve mate, stalemate and automatic draws here from the one legal-move list.
-	var moves: Array[Dictionary] = engine.get_legal_moves()
-	var terminal_score: Variant = _search_terminal_score(engine, ai_color, ply, moves)
-	if terminal_score != null:
-		return float(terminal_score)
+	# At a quiet leaf we only need one legal move to disprove stalemate.
+	# In check, enumerate every evasion so a checkmate is never missed.
 	if depth <= 0:
+		if not engine.is_in_check:
+			if not engine.has_any_legal_move():
+				return 0.0
+			return _evaluate_position(engine.board_model, ai_color)
+		var leaf_moves: Array[Dictionary] = engine.get_legal_moves()
+		if leaf_moves.is_empty():
+			return _score_checkmate(engine, ai_color, ply)
 		return _evaluate_position(engine.board_model, ai_color)
+
+	var moves: Array[Dictionary] = engine.get_legal_moves()
+	if moves.is_empty():
+		return _score_no_legal_moves(engine, ai_color, ply)
 	var entries: Array[Dictionary] = _ordered_move_variants(engine, moves)
 	var maximizing: bool = engine.side_to_move == ai_color
 	var best_score: float = -INF if maximizing else INF
@@ -430,15 +440,25 @@ func _minimax_async(
 		return _evaluate_position(engine.board_model, ai_color)
 	if engine.is_game_over:
 		return _terminal_score(engine, ai_color, ply)
+	var automatic_draw: Variant = _search_automatic_draw_score(engine)
+	if automatic_draw != null:
+		return float(automatic_draw)
 
-	# Search snapshots deliberately skip BattleEngine._refresh_status() after a move.
-	# Resolve mate, stalemate and automatic draws here from the one legal-move list.
-	var moves: Array[Dictionary] = engine.get_legal_moves()
-	var terminal_score: Variant = _search_terminal_score(engine, ai_color, ply, moves)
-	if terminal_score != null:
-		return float(terminal_score)
+	# At a quiet leaf we only need one legal move to disprove stalemate.
+	# In check, enumerate every evasion so a checkmate is never missed.
 	if depth <= 0:
+		if not engine.is_in_check:
+			if not engine.has_any_legal_move():
+				return 0.0
+			return _evaluate_position(engine.board_model, ai_color)
+		var leaf_moves: Array[Dictionary] = engine.get_legal_moves()
+		if leaf_moves.is_empty():
+			return _score_checkmate(engine, ai_color, ply)
 		return _evaluate_position(engine.board_model, ai_color)
+
+	var moves: Array[Dictionary] = engine.get_legal_moves()
+	if moves.is_empty():
+		return _score_no_legal_moves(engine, ai_color, ply)
 	var entries: Array[Dictionary] = _ordered_move_variants(engine, moves)
 	var maximizing: bool = engine.side_to_move == ai_color
 	var best_score: float = -INF if maximizing else INF
@@ -466,17 +486,7 @@ func _minimax_async(
 	return best_score
 
 
-func _search_terminal_score(
-	engine: BattleEngine,
-	ai_color: String,
-	ply: int,
-	legal_moves: Array[Dictionary]
-) -> Variant:
-	if legal_moves.is_empty():
-		if engine.is_in_check:
-			return -MATE_SCORE + float(ply) if engine.side_to_move == ai_color else MATE_SCORE - float(ply)
-		return 0.0
-
+func _search_automatic_draw_score(engine: BattleEngine) -> Variant:
 	if engine.halfmove_clock >= 150:
 		return 0.0
 	if int(engine.position_counts.get(engine._position_key(), 1)) >= 5:
@@ -484,6 +494,16 @@ func _search_terminal_score(
 	if engine._win_condition_evaluator.has_insufficient_material(engine.board_model):
 		return 0.0
 	return null
+
+
+func _score_no_legal_moves(engine: BattleEngine, ai_color: String, ply: int) -> float:
+	if not engine.is_in_check:
+		return 0.0
+	return _score_checkmate(engine, ai_color, ply)
+
+
+func _score_checkmate(engine: BattleEngine, ai_color: String, ply: int) -> float:
+	return -MATE_SCORE + float(ply) if engine.side_to_move == ai_color else MATE_SCORE - float(ply)
 
 
 func _ordered_move_variants(engine: BattleEngine, moves: Array[Dictionary]) -> Array[Dictionary]:
