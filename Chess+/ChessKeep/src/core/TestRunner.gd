@@ -13,6 +13,8 @@ const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 const WinConditionEvaluatorScript = preload("res://src/core/WinConditionEvaluator.gd")
 const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
+const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
+const STAGE11_TEST_STORAGE_PATH: String = "user://chess_keep_stage11_test_decks.json"
 
 var _passed: int = 0
 var _failed: int = 0
@@ -24,7 +26,12 @@ var _ai_test_elapsed_msec: int = 0
 
 
 func _initialize() -> void:
-	if OS.get_cmdline_user_args().has("--stage10-only"):
+	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage11-only"):
+		_test_deck_storage_roundtrip_and_slots()
+		call_deferred("_run_stage11_ui_smoke_test")
+		return
+	if user_args.has("--stage10-only"):
 		_run_stage10_tests()
 		call_deferred("_run_stage10_ui_smoke_test")
 		return
@@ -37,6 +44,16 @@ func _run_stage10_tests() -> void:
 	_test_bot_director_builds_golden_and_intermediate_limits()
 	_test_bot_director_recon_counter_selection()
 	_test_bot_director_white_paradox_resolution()
+
+
+func _run_stage11_tests() -> void:
+	_test_deck_storage_roundtrip_and_slots()
+
+
+func _finish_stage11_tests() -> void:
+	print("")
+	print("Chess Keep Stage 11: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
 func _finish_stage10_tests() -> void:
@@ -93,6 +110,7 @@ func _run_all_tests() -> void:
 	_test_bot_director_builds_golden_and_intermediate_limits()
 	_test_bot_director_recon_counter_selection()
 	_test_bot_director_white_paradox_resolution()
+	_test_deck_storage_roundtrip_and_slots()
 	_test_battle_state_machine_completion()
 
 
@@ -1288,8 +1306,9 @@ func _run_ai_thread_smoke_test() -> void:
 	await process_frame
 	await _run_ai_ui_smoke_test()
 	await _run_stage10_ui_smoke_test(false)
+	await _run_stage11_ui_smoke_test(false)
 	print("")
-	print("Chess Keep regression through Stage 10: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep regression through Stage 11: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
@@ -1569,6 +1588,138 @@ func _run_stage10_ui_smoke_test(finish_stage10: bool = true) -> void:
 	await process_frame
 	if finish_stage10:
 		_finish_stage10_tests()
+
+
+func _test_deck_storage_roundtrip_and_slots() -> void:
+	if FileAccess.file_exists(STAGE11_TEST_STORAGE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE11_TEST_STORAGE_PATH))
+	var storage = DeckStorageScript.new(STAGE11_TEST_STORAGE_PATH)
+	var white_moves: Array[String] = ["e2e4", "d2d4", "g1f3", "b1c3"]
+	var black_moves: Array[String] = ["e7e5", "d7d5", "g8f6", "b8c6"]
+	var saved: Dictionary = storage.save_deck("Штурм", "w", 4, white_moves)
+	var code: Dictionary = storage.export_deck("w", int(saved.get("slot_index", -1)))
+	var deleted: bool = storage.delete_deck("w", int(saved.get("slot_index", -1)))
+	var imported: Dictionary = storage.import_code(str(code.get("code", "")))
+	var persisted = DeckStorageScript.new(STAGE11_TEST_STORAGE_PATH)
+	var imported_deck: Dictionary = persisted.get_deck("w", 0)
+	var roundtrip_ok: bool = (
+		bool(saved.get("ok", false))
+		and bool(code.get("ok", false))
+		and str(code.get("code", "")).begins_with("CK1:")
+		and deleted
+		and bool(imported.get("ok", false))
+		and imported_deck.get("moves_sequence", []) == white_moves
+		and imported_deck.get("name", "") == "Штурм"
+		and persisted.get_deck("w", 0).get("moves_limit", 0) == 4
+	)
+	_expect(roundtrip_ok, "Deck CRUD, CK1 export/import and disk reload preserve the UCI setup.")
+
+	var edited: Dictionary = storage.save_deck("Обновлённый штурм", "w", 4, white_moves, 0)
+	var illegal_code: String = _make_test_deck_code("Нелегальный", "w", 4, ["e2e5"])
+	var over_limit_code: String = _make_test_deck_code("Слишком длинный", "w", 4, [
+		"e2e4", "d2d4", "g1f3", "b1c3", "h2h3"
+	])
+	var slots_before_reject: int = storage.get_slot_count("w")
+	var rejected_inputs: bool = (
+		not bool(storage.import_code(illegal_code).get("ok", false))
+		and not bool(storage.import_code(over_limit_code).get("ok", false))
+		and storage.get_slot_count("w") == slots_before_reject
+	)
+	_expect(bool(edited.get("ok", false)) and rejected_inputs, "Edited slots persist; illegal and over-limit imports are rejected without writes.")
+
+	var capacity_ok: bool = true
+	for index in range(storage.get_slot_count("w"), DeckStorageScript.MAX_SLOTS_PER_SIDE):
+		if not bool(storage.save_deck("Белые %02d" % index, "w", 4, white_moves).get("ok", false)):
+			capacity_ok = false
+	for index in range(DeckStorageScript.MAX_SLOTS_PER_SIDE):
+		if not bool(storage.save_deck("Чёрные %02d" % index, "b", 4, black_moves).get("ok", false)):
+			capacity_ok = false
+	capacity_ok = (
+		capacity_ok
+		and storage.get_slot_count("w") == 15
+		and storage.get_slot_count("b") == 15
+		and not bool(storage.save_deck("Шестнадцатый", "w", 4, white_moves).get("ok", false))
+		and storage.delete_deck("w", 14)
+		and storage.get_slot_count("w") == 14
+	)
+	_expect(capacity_ok, "Both sides enforce 15 slots and allow deletion to free a slot.")
+
+	if FileAccess.file_exists(STAGE11_TEST_STORAGE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE11_TEST_STORAGE_PATH))
+
+
+func _make_test_deck_code(
+	deck_name: String,
+	color: String,
+	moves_limit: int,
+	moves_sequence: Array
+) -> String:
+	var payload: Dictionary = {
+		"schema_version": 1,
+		"name": deck_name,
+		"color": color,
+		"moves_limit": moves_limit,
+		"moves_sequence": moves_sequence
+	}
+	return "CK1:" + Marshalls.raw_to_base64(JSON.stringify(payload).to_utf8_buffer())
+
+
+func _run_stage11_ui_smoke_test(finish_stage11: bool = true) -> void:
+	if FileAccess.file_exists(STAGE11_TEST_STORAGE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE11_TEST_STORAGE_PATH))
+	var storage = DeckStorageScript.new(STAGE11_TEST_STORAGE_PATH)
+	var stored: Dictionary = storage.save_deck("Quick load", "w", 4, ["e2e4"])
+	get_root().set_meta("chess_keep_decks_path", STAGE11_TEST_STORAGE_PATH)
+	get_root().set_meta("chess_keep_hotseat", false)
+
+	var editor_scene: PackedScene = load("res://src/ui/DeckBuilderView.tscn")
+	var match_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
+	var menu_scene: PackedScene = load("res://src/ui/MainMenu.tscn")
+	var ui_ok: bool = (
+		bool(stored.get("ok", false))
+		and editor_scene != null
+		and match_scene != null
+		and menu_scene != null
+	)
+	if ui_ok:
+		var editor = editor_scene.instantiate()
+		get_root().add_child(editor)
+		await process_frame
+		ui_ok = (
+			editor.get_node_or_null("ContentScroll/MarginContainer/MainLayout/BoardView") != null
+			and editor.storage.get_slot_count("w") == 1
+			and editor.get_node_or_null("ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ImportButton") != null
+		)
+		editor.queue_free()
+		await process_frame
+
+	if ui_ok:
+		var screen = match_scene.instantiate()
+		get_root().add_child(screen)
+		await process_frame
+		ui_ok = (
+			screen.deck_quick_panel.visible
+			and screen.deck_quick_list.get_child_count() == 1
+		)
+		if ui_ok:
+			screen._on_quick_deck_selected(0)
+			ui_ok = (
+				screen.setup_engine.export_moves_uci() == ["e2e4"]
+				and screen.setup_engine.remaining_moves == 3
+				and screen.match_config.white_moves_limit == 4
+			)
+		screen.queue_free()
+		await process_frame
+
+	_expect(ui_ok, "Deckbuilder opens and a saved preset loads into an editable Phase 1 match.")
+	get_root().remove_meta("chess_keep_decks_path")
+	if get_root().has_meta("chess_keep_hotseat"):
+		get_root().remove_meta("chess_keep_hotseat")
+	if FileAccess.file_exists(STAGE11_TEST_STORAGE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE11_TEST_STORAGE_PATH))
+	if finish_stage11:
+		_finish_stage11_tests()
+
 
 func _test_battle_state_machine_completion() -> void:
 	var machine = GameStateMachineScript.new()
