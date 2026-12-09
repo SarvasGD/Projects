@@ -297,7 +297,7 @@ func _search_root(
 			context["aborted"] = true
 			break
 		var child: BattleEngine = engine.create_search_copy()
-		if child == null or not child.play_move(entry["move"], str(entry["promotion_type"])):
+		if child == null or not child.play_generated_move(entry["move"], str(entry["promotion_type"])):
 			continue
 		var score: float = _minimax(child, depth - 1, alpha, beta, ai_color, 1, context)
 		if bool(context["aborted"]):
@@ -333,7 +333,7 @@ func _search_root_async(
 			context["aborted"] = true
 			break
 		var child: BattleEngine = engine.create_search_copy()
-		if child == null or not child.play_move(entry["move"], str(entry["promotion_type"])):
+		if child == null or not child.play_generated_move(entry["move"], str(entry["promotion_type"])):
 			continue
 		var score: float = await _minimax_async(child, depth - 1, alpha, beta, ai_color, 1, context)
 		if bool(context["aborted"]):
@@ -383,7 +383,7 @@ func _minimax(
 			context["aborted"] = true
 			return _evaluate_position(engine.board_model, ai_color)
 		var child: BattleEngine = engine.create_search_copy()
-		if child == null or not child.play_move(entry["move"], str(entry["promotion_type"])):
+		if child == null or not child.play_generated_move(entry["move"], str(entry["promotion_type"])):
 			continue
 		var score: float = _minimax(child, depth - 1, alpha, beta, ai_color, ply + 1, context)
 		if bool(context["aborted"]):
@@ -434,7 +434,7 @@ func _minimax_async(
 			context["aborted"] = true
 			return _evaluate_position(engine.board_model, ai_color)
 		var child: BattleEngine = engine.create_search_copy()
-		if child == null or not child.play_move(entry["move"], str(entry["promotion_type"])):
+		if child == null or not child.play_generated_move(entry["move"], str(entry["promotion_type"])):
 			continue
 		var score: float = await _minimax_async(child, depth - 1, alpha, beta, ai_color, ply + 1, context)
 		if bool(context["aborted"]):
