@@ -952,11 +952,12 @@ func _test_battle_threefold_repetition_claim() -> void:
 	var board = BoardModelScript.new(8, 8)
 	board.initialize_standard_position()
 	var engine = BattleEngineScript.new(board)
+	# Piece IDs are stable across moves; only origin_pos changes.
 	for cycle in range(2):
 		_expect(engine.try_move("w_knight_g1", Vector2i(5, 2)), "Repetition cycle: White develops the king knight.")
 		_expect(engine.try_move("b_knight_g8", Vector2i(5, 5)), "Repetition cycle: Black develops the king knight.")
-		_expect(engine.try_move("w_knight_f3", Vector2i(6, 0)), "Repetition cycle: White returns the knight.")
-		_expect(engine.try_move("b_knight_f6", Vector2i(6, 7)), "Repetition cycle: Black returns the knight.")
+		_expect(engine.try_move("w_knight_g1", Vector2i(6, 0)), "Repetition cycle: White returns the knight.")
+		_expect(engine.try_move("b_knight_g8", Vector2i(6, 7)), "Repetition cycle: Black returns the knight.")
 	_expect(engine.can_claim_threefold_repetition(), "The initial position occurring for the third time is claimable.")
 	_expect(engine.claim_threefold_repetition(), "A valid threefold-repetition claim ends the game.")
 	_expect(engine.current_status == "DRAW_REPETITION", "Threefold repetition is recorded as a draw.")
