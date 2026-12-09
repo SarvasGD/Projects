@@ -239,7 +239,11 @@ func _validate_size(size_data: Variant, context: String) -> bool:
 		push_error("BoardModel: '%s' must be a two-value array." % context)
 		return false
 	for component in size_data:
-		if typeof(component) != TYPE_INT or int(component) < 1:
+		if typeof(component) != TYPE_INT and typeof(component) != TYPE_FLOAT:
+			push_error("BoardModel: '%s' values must be numeric positive integers." % context)
+			return false
+		var numeric_value: float = float(component)
+		if numeric_value < 1.0 or not is_equal_approx(numeric_value, float(roundi(numeric_value))):
 			push_error("BoardModel: '%s' values must be positive integers." % context)
 			return false
 	return true
