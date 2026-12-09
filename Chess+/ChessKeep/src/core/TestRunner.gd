@@ -60,6 +60,7 @@ func _run_all_tests() -> void:
 	_test_variant_win_condition_hook()
 	_test_battle_fifty_move_draw()
 	_test_battle_threefold_repetition_claim()
+	_test_battle_fivefold_repetition_auto_draw()
 	_test_battle_repetition_en_passant_key()
 	_test_battle_clocks_and_timeout()
 	_test_battle_timeout_material_uses_both_sides()
@@ -961,6 +962,24 @@ func _test_battle_threefold_repetition_claim() -> void:
 	_expect(engine.can_claim_threefold_repetition(), "The initial position occurring for the third time is claimable.")
 	_expect(engine.claim_threefold_repetition(), "A valid threefold-repetition claim ends the game.")
 	_expect(engine.current_status == "DRAW_REPETITION", "Threefold repetition is recorded as a draw.")
+
+
+func _test_battle_fivefold_repetition_auto_draw() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	for cycle in range(4):
+		if engine.is_game_over:
+			break
+		_expect(engine.try_move("w_knight_g1", Vector2i(5, 2)), "Fivefold repetition: White develops the king knight.")
+		_expect(engine.try_move("b_knight_g8", Vector2i(5, 5)), "Fivefold repetition: Black develops the king knight.")
+		_expect(engine.try_move("w_knight_g1", Vector2i(6, 0)), "Fivefold repetition: White returns the knight.")
+		_expect(engine.try_move("b_knight_g8", Vector2i(6, 7)), "Fivefold repetition: Black returns the knight.")
+	_expect(engine.is_game_over, "Five occurrences of the same position end the game automatically.")
+	_expect(
+		engine.current_status == "DRAW_REPETITION",
+		"Automatic fivefold repetition is distinguished from a claimable threefold draw."
+	)
 
 
 func _test_battle_repetition_en_passant_key() -> void:
