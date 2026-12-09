@@ -69,6 +69,8 @@ func _ready() -> void:
 	var deck_path: String = str(storage_root.get_meta("chess_keep_decks_path", DeckStorageScript.DEFAULT_PATH))
 	deck_storage = DeckStorageScript.new(deck_path)
 	game_state_machine = GameStateMachineScript.new()
+	if not deck_storage.last_error.is_empty():
+		status_label.text = deck_storage.last_error
 	collision_resolver = CollisionResolverScript.new()
 	game_state_machine.game_over.connect(_on_game_over)
 	game_state_machine.paradox_timer_updated.connect(_on_paradox_timer_updated)
@@ -268,7 +270,7 @@ func _on_quick_deck_selected(slot_index: int) -> void:
 		white_setup = replacement
 	else:
 		black_setup = replacement
-	moves_spin_box.value = deck_limit
+	moves_spin_box.set_value_no_signal(deck_limit)
 	selected_piece_id = ""
 	selected_moves.clear()
 	status_label.text = "Загружено: %s. Позицию можно продолжить редактировать." % str(deck.get("name", "Построение"))
