@@ -498,14 +498,14 @@ func _on_ready_pressed() -> void:
 
 
 func _build_ai_black_setup() -> void:
-	var scout_mode: bool = ai_recon_check.button_pressed
-	# In blind mode we do not even pass the human setup to the director.
-	var visible_opponent_setup = white_setup if scout_mode else null
+	var recon_enabled: bool = ai_recon_check.button_pressed
+	# The Black AI is the defender in this Hotseat flow: it builds blind.
+	# Recon is the human White attacker seeing the completed Black fortress.
 	var bot_result: Dictionary = bot_director.build_setup(
 		"b",
 		match_config.get_moves_limit_for("b"),
-		scout_mode,
-		visible_opponent_setup
+		false,
+		null
 	)
 	if not bool(bot_result.get("ok", false)):
 		status_label.text = "Не удалось построить позицию ИИ: %s" % str(bot_result.get("error", "неизвестная ошибка"))
@@ -517,18 +517,14 @@ func _build_ai_black_setup() -> void:
 	active_color = "b"
 	selected_piece_id = ""
 	selected_moves.clear()
-	match_config.is_defender_visible = scout_mode
-	var selection_text: String = (
-		"контр-пик в режиме Разведки"
-		if str(bot_result.get("selection_mode", "")) == "recon_counter"
-		else "случайный пресет"
-	)
+	match_config.is_defender_visible = recon_enabled
+	var selection_text: String = "слепой случайный пресет"
 	status_label.text = "ИИ построил Чёрных: %s (%d ходов, %s)." % [
 		str(bot_result.get("archetype", "")),
 		match_config.get_moves_limit_for("b"),
 		selection_text
 	]
-	board_view.set_board_state(board_model, active_color, scout_mode, "", [])
+	board_view.set_board_state(board_model, active_color, recon_enabled, "", [])
 	_refresh_history()
 	_refresh_controls()
 	_refresh_view()
@@ -544,8 +540,8 @@ func _activate_white_paradox_repair() -> void:
 	active_color = "w"
 	setup_engine = white_setup
 	board_model = white_setup.board_model
-	# Recon remains open only when the player explicitly enabled it.
-	match_config.is_defender_visible = ai_recon_check.button_pressed
+	# GDD requires the White side to repair the paradox without seeing Black.
+	match_config.is_defender_visible = false
 	selected_piece_id = ""
 	selected_moves.clear()
 	status_label.text = "Конфликт геометрии: снимите шах со своего короля!"
