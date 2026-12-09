@@ -27,6 +27,7 @@ var move_history: Array[Dictionary] = []
 var last_move: Dictionary = {}
 var position_counts: Dictionary = {}
 var current_status: String = WinConditionEvaluatorScript.ONGOING
+var win_condition_type: String = "CHECKMATE"
 var is_in_check: bool = false
 var is_game_over: bool = false
 var game_over_result: Dictionary = {}
@@ -302,6 +303,14 @@ func _commit_move(move: Dictionary, promotion_type: String) -> bool:
 func _refresh_status() -> void:
 	if board_model == null or is_game_over:
 		return
+	if win_condition_type != "CHECKMATE":
+		var variant_result: Dictionary = _win_condition_evaluator.evaluate_variant(win_condition_type, board_model)
+		if bool(variant_result.get("handled", false)):
+			var resolved_variant: Dictionary = variant_result.get("result", {})
+			if bool(resolved_variant.get("is_game_over", false)):
+				_finish_game(resolved_variant)
+				return
+
 	var legal_moves: Array[Dictionary] = _get_legal_moves_for_color(side_to_move)
 	is_in_check = is_king_attacked(side_to_move)
 	var repetition_count: int = int(position_counts.get(_position_key(), 1))
