@@ -80,9 +80,72 @@ func evaluate_variant(condition_type: String, board: BoardModel) -> Dictionary:
 
 
 func evaluate_timeout(board: BoardModel, losing_color: String) -> Dictionary:
-	if has_insufficient_material(board):
+	if board == null or (losing_color != "w" and losing_color != "b"):
+		return _result(TIMEOUT_DRAW, "")
+	if not _can_opponent_mate_after_timeout(board, losing_color):
 		return _result(TIMEOUT_DRAW, "")
 	return _result(TIMEOUT, _opposite_color(losing_color))
+
+
+## FIDE Article 6.9: a flag fall is a draw when the non-flagged side cannot
+## checkmate by any legal sequence. This evaluates both armies, not just the
+## total material on the board. The common arbiter-table edge cases are explicit.
+func _can_opponent_mate_after_timeout(board: BoardModel, losing_color: String) -> bool:
+	if has_insufficient_material(board):
+		return false
+
+	var winning_color: String = _opposite_color(losing_color)
+	var winning_material: Array = _get_non_royal_pieces(board, winning_color)
+	var losing_material: Array = _get_non_royal_pieces(board, losing_color)
+	if winning_material.is_empty():
+		return false
+
+	# A pawn can promote; a rook or queen can deliver mate without assistance.
+	for piece in winning_material:
+		if str(piece.type_id) == "pawn" or str(piece.type_id) == "rook" or str(piece.type_id) == "queen":
+			return true
+
+	# Two or more minor pieces can mate unless the entire position was already
+	# classified as dead by has_insufficient_material().
+	if winning_material.size() >= 2:
+		return true
+
+	# A lone bishop or knight cannot mate a bare king. It may mate with help
+	# from the flagged side's remaining pieces; apply the FIDE arbiter examples.
+	if losing_material.is_empty():
+		return false
+
+	for piece in losing_material:
+		if str(piece.type_id) == "pawn":
+			return true # A pawn may block escape squares or promote.
+	if losing_material.size() >= 2:
+		return true
+
+	var winning_minor: String = str(winning_material[0].type_id)
+	var flagged_piece = losing_material[0]
+	var flagged_type: String = str(flagged_piece.type_id)
+
+	if winning_minor == "bishop":
+		if flagged_type == "queen" or flagged_type == "rook":
+			return false
+		if flagged_type == "bishop":
+			var winning_bishop = winning_material[0]
+			var winning_square_color: int = (winning_bishop.origin_pos.x + winning_bishop.origin_pos.y) % 2
+			var flagged_square_color: int = (flagged_piece.origin_pos.x + flagged_piece.origin_pos.y) % 2
+			return winning_square_color != flagged_square_color
+		return true # K+B versus K+N can produce mate.
+	if winning_minor == "knight":
+		return flagged_type != "queen" # K+N cannot mate K+Q; it can mate K+R/B/N.
+	return false
+
+
+func _get_non_royal_pieces(board: BoardModel, piece_color: String) -> Array:
+	var result: Array = []
+	for piece in board.get_pieces_for_color(piece_color):
+		var definition: Dictionary = board.get_piece_definition(piece.type_id)
+		if not bool(definition.get("is_royal", false)):
+			result.append(piece)
+	return result
 
 
 func has_insufficient_material(board: BoardModel) -> bool:
