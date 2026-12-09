@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#081421"/><stop offset=".58" stop-color="#18293a"/><stop offset="1" stop-color="#090e18"/></linearGradient>
+ <linearGradient id="tileA" x2="0" y2="1"><stop stop-color="#d8c49b"/><stop offset="1" stop-color="#927c5d"/></linearGradient>
+ <linearGradient id="tileB" x2="0" y2="1"><stop stop-color="#304253"/><stop offset="1" stop-color="#172737"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffdf9a"/><stop offset="1" stop-color="#b98243"/></linearGradient>
+ <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#c1d1d2"/><stop offset="1" stop-color="#637988"/></linearGradient>
+ <radialGradient id="flare"><stop stop-color="#eabf77" stop-opacity=".42"/><stop offset="1" stop-color="#eabf77" stop-opacity="0"/></radialGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="20"/></filter>
+ <pattern id="grid" width="64" height="42" patternUnits="userSpaceOnUse"><path d="M64 0H0V42" fill="none" stroke="#f1d5a5" stroke-opacity=".22" stroke-width="1"/></pattern>
+</defs>
+<rect width="960" height="540" fill="url(#bg)"/>
+<circle cx="470" cy="250" r="290" fill="url(#flare)" filter="url(#glow)"/>
+<path d="M0 94H960M0 452H960" stroke="#8ba1af" stroke-opacity=".18"/>
+<text x="54" y="58" fill="#e7d5b3" font-family="Arial,sans-serif" font-size="12" letter-spacing="4">TACTICAL POSITION DESIGN</text>
+<text x="905" y="58" text-anchor="end" fill="#a5b5bf" font-family="Arial,sans-serif" font-size="10" letter-spacing="2">GODOT · CROSS-PLATFORM</text>
+<!-- The board is shown as two custom-built halves rather than a standard opening position. -->
+<g transform="translate(224 112)">
+ <path d="M24 0H488L512 26V294L488 320H24L0 294V26Z" fill="#0b121d" stroke="#b48b58" stroke-width="3"/>
+ <rect x="12" y="12" width="488" height="296" fill="#182532" stroke="#ead4ad" stroke-opacity=".45"/>
+ <g>
+  <rect x="12" y="12" width="488" height="296" fill="url(#tileA)" opacity=".18"/>
+  <g fill="url(#tileA)">
+   <rect x="12" y="12" width="61" height="37"/><rect x="134" y="12" width="61" height="37"/><rect x="256" y="12" width="61" height="37"/><rect x="378" y="12" width="61" height="37"/>
+   <rect x="73" y="49" width="61" height="37"/><rect x="195" y="49" width="61" height="37"/><rect x="317" y="49" width="61" height="37"/><rect x="439" y="49" width="61" height="37"/>
+   <rect x="12" y="86" width="61" height="37"/><rect x="134" y="86" width="61" height="37"/><rect x="256" y="86" width="61" height="37"/><rect x="378" y="86" width="61" height="37"/>
+   <rect x="73" y="123" width="61" height="37"/><rect x="195" y="123" width="61" height="37"/><rect x="317" y="123" width="61" height="37"/><rect x="439" y="123" width="61" height="37"/>
+   <rect x="12" y="160" width="61" height="37"/><rect x="134" y="160" width="61" height="37"/><rect x="256" y="160" width="61" height="37"/><rect x="378" y="160" width="61" height="37"/>
+   <rect x="73" y="197" width="61" height="37"/><rect x="195" y="197" width="61" height="37"/><rect x="317" y="197" width="61" height="37"/><rect x="439" y="197" width="61" height="37"/>
+   <rect x="12" y="234" width="61" height="37"/><rect x="134" y="234" width="61" height="37"/><rect x="256" y="234" width="61" height="37"/><rect x="378" y="234" width="61" height="37"/>
+   <rect x="73" y="271" width="61" height="37"/><rect x="195" y="271" width="61" height="37"/><rect x="317" y="271" width="61" height="37"/><rect x="439" y="271" width="61" height="37"/>
+  </g>
+  <rect x="12" y="12" width="488" height="296" fill="url(#grid)"/>
+  <!-- defensive half: walls, towers, and pieces in a deliberately non-standard formation -->
+  <g stroke="#f0d7ae" stroke-width="2">
+   <path d="M40 260V223H62V260M427 260V223H449V260M40 260H449" fill="none" stroke="#c4975d" stroke-width="5"/>
+   <path d="M38 223l13-16 13 16M425 223l13-16 13 16" fill="url(#gold)"/>
+   <path d="M103 252l13-36 13 36z" fill="url(#steel)"/>
+   <path d="M361 252l13-36 13 36z" fill="url(#steel)"/>
+  </g>
+  <g fill="url(#steel)" stroke="#eff0de" stroke-width="1.8">
+   <path d="M78 187h44l-5-9H83zM84 178l5-25h22l5 25zM86 153l3-10h22l3 10z"/>
+   <path d="M390 187h44l-5-9h-34zM396 178l5-25h22l5 25zM398 153l3-10h22l3 10z"/>
+   <path d="M217 251h46l-5-10h-36zM222 241l5-43h26l5 43zM228 198l7-15h12l7 15z"/>
+  </g>
+  <g fill="#e8c98e" stroke="#fff0d3" stroke-width="1.6">
+   <path d="M156 150l12-16 12 16-4 22h-16z"/><path d="M160 134v-14h16v14M156 124h24" fill="none" stroke-width="4"/>
+   <path d="M302 188l15-20 15 20-5 18h-20z"/><path d="M306 168l11-12 11 12" fill="none" stroke-width="3"/>
+  </g>
+  <g fill="#d2dfdf" stroke="#f0f3e5" stroke-width="1.4">
+   <circle cx="153" cy="230" r="10"/><path d="M143 240h20l-3 15h-14z"/>
+   <circle cx="320" cy="231" r="10"/><path d="M310 241h20l-3 15h-14z"/>
+   <circle cx="275" cy="116" r="9"/><path d="M266 125h18l-3 14h-12z"/>
+  </g>
+ </g>
+ <!-- opposing half, still under the fog of war -->
+ <path d="M236 112H700V266H236Z" fill="#07101b" opacity=".62"/>
+ <path d="M236 266H700" stroke="#f2c579" stroke-width="3" opacity=".85"/>
+ <path d="M236 258H700" stroke="#70b6cc" stroke-width="1" opacity=".8"/>
+ <g fill="#a8bdc7" opacity=".18">
+  <path d="M267 154q60-43 120 0t120 0t120 0v92H267z"/>
+  <circle cx="347" cy="192" r="37"/><circle cx="483" cy="180" r="54"/><circle cx="608" cy="204" r="42"/>
+ </g>
+ <g fill="#b9c9cf" font-family="Arial,sans-serif" font-size="10" letter-spacing="2">
+  <text x="254" y="141">OPPONENT'S HALF</text>
+  <text x="254" y="239">FOG OF WAR</text>
+ </g>
+</g>
+<!-- Center collision line and two tactical plans -->
+<path d="M480 116V428" stroke="#e9bd78" stroke-width="1.4" stroke-dasharray="4 7" opacity=".55"/>
+<circle cx="480" cy="276" r="36" fill="#0a1521" stroke="#e4b46e" stroke-width="2"/>
+<circle cx="480" cy="276" r="25" fill="none" stroke="#82bccc" stroke-width="1.5" stroke-dasharray="3 5"/>
+<path d="M467 276h26M480 263v26" stroke="#f4d7a3" stroke-width="2.4" stroke-linecap="round"/>
+<text x="480" y="333" text-anchor="middle" fill="#d8c39b" font-family="Arial,sans-serif" font-size="9" letter-spacing="2">REVEAL</text>
+<text x="480" y="480" text-anchor="middle" fill="#f3e5c7" font-family="Arial,sans-serif" font-size="29" font-weight="700" letter-spacing="4">CHESSKEEP</text>
+<text x="480" y="504" text-anchor="middle" fill="#a7bac5" font-family="Arial,sans-serif" font-size="10" letter-spacing="3">BUILD YOUR POSITION. TEST YOUR STRATEGY.</text>
+</svg>
