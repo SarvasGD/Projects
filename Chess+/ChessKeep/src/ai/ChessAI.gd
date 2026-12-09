@@ -146,8 +146,8 @@ func _begin_web_search(
 	var result: Dictionary = await _find_best_move_async(search_state, profile)
 	var elapsed: int = Time.get_ticks_msec() - _request_started_msec
 	var remaining_minimum: int = MIN_THINK_MSEC - elapsed
-	if remaining_minimum > 0 and is_inside_tree():
-		await get_tree().create_timer(float(remaining_minimum) / 1000.0).timeout
+	if remaining_minimum > 0 and _scene_tree != null:
+		await _scene_tree.create_timer(float(remaining_minimum) / 1000.0).timeout
 	_complete_search(request_id, result)
 
 
