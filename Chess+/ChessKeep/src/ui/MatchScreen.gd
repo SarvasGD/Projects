@@ -487,13 +487,11 @@ func _on_ready_pressed() -> void:
 		if ai_opponent_enabled:
 			_build_ai_black_setup()
 			return
-		var handover_text: String = (
-			"Белая расстановка сохранена. Создайте расстановку Чёрных; в Фазе 2 ими будет управлять ИИ."
-			if ai_opponent_enabled
-			else "Белая расстановка сохранена. Передайте устройство игроку за Чёрных."
+		_show_handover(
+			"Белая расстановка сохранена. Передайте устройство игроку за Чёрных.",
+			"Игрок за Чёрных — начать",
+			"BLACK_SETUP"
 		)
-		var handover_button_text: String = "Расставить Чёрных" if ai_opponent_enabled else "Игрок за Чёрных — начать"
-		_show_handover(handover_text, handover_button_text, "BLACK_SETUP")
 	else:
 		_run_hotseat_collision_check()
 
