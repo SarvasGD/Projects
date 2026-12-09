@@ -70,6 +70,7 @@ func _run_all_tests() -> void:
 	_test_battle_timeout_material_uses_both_sides()
 	_test_battle_search_copy_preserves_rule_state()
 	_test_chess_ai_rating_profiles_and_custom_material()
+	_test_chess_ai_prefers_free_material()
 	_test_battle_state_machine_completion()
 
 
@@ -1264,9 +1265,69 @@ func _run_ai_thread_smoke_test() -> void:
 	engine = null
 	board = null
 	await process_frame
+	await _run_ai_ui_smoke_test()
 	print("")
 	print("Chess Keep Stage 9: %d passed, %d failed." % [_passed, _failed])
-	call_deferred("quit", exit_code)
+	call_deferred("quit", 0 if _failed == 0 else exit_code)
+
+
+func _test_chess_ai_prefers_free_material() -> void:
+	var board = _make_battle_fixture(
+		[
+			{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)},
+			{"id": "w_queen_e4", "type_id": "queen", "position": Vector2i(4, 3)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_rook_e8", "type_id": "rook", "position": Vector2i(4, 7)}
+		]
+	)
+	var engine = BattleEngineScript.new(board)
+	var ai = ChessAIScript.new()
+	var decision: Dictionary = ai.find_best_move(engine, 600)
+	var move: Dictionary = decision.get("move", {})
+	_expect(
+		str(move.get("piece_id", "")) == "w_queen_e4"
+		and move.get("to", Vector2i(-1, -1)) == Vector2i(4, 7),
+		"Even the 600 Elo profile finds a free rook capture rather than making a quiet move."
+	)
+	_expect(engine.move_history.is_empty(), "Synchronous AI analysis also leaves the source match untouched.")
+	ai = null
+	engine = null
+	board = null
+
+
+func _run_ai_ui_smoke_test() -> void:
+	get_root().set_meta("chess_keep_hotseat", true)
+	var packed_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
+	_expect(packed_scene != null, "MatchScreen scene loads for Hotseat AI integration.")
+	if packed_scene == null:
+		return
+
+	var screen = packed_scene.instantiate()
+	get_root().add_child(screen)
+	await process_frame
+
+	var ai_panel: PanelContainer = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel"
+	)
+	var ai_check: CheckBox = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIEnabledCheck"
+	)
+	var rating_slider: HSlider = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIRatingSlider"
+	)
+	_expect(ai_panel != null and ai_panel.visible, "Hotseat displays the AI opponent setup panel.")
+	_expect(ai_check != null, "Hotseat exposes the AI opponent toggle.")
+	_expect(rating_slider != null, "Hotseat exposes the AI Elo slider.")
+	if ai_check != null and rating_slider != null:
+		screen._on_ai_enabled_toggled(true)
+		screen._on_ai_rating_changed(2400.0)
+		_expect(bool(screen.ai_opponent_enabled), "AI toggle enables the Phase 2 opponent.")
+		_expect(int(screen.ai_rating) == 2400, "AI strength slider updates the match Elo setting.")
+
+	screen.queue_free()
+	await process_frame
 
 
 func _test_battle_state_machine_completion() -> void:
