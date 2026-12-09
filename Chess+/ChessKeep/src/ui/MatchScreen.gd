@@ -23,7 +23,6 @@ const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 @onready var ai_enabled_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIEnabledCheck
 @onready var ai_rating_slider: HSlider = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIRatingSlider
 @onready var ai_rating_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIRatingLabel
-@onready var ai_recon_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIReconCheck
 @onready var move_list: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/HistoryScroll/MoveList
 @onready var reset_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ResetButton
 @onready var ready_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ReadyButton
@@ -89,7 +88,6 @@ func _ready() -> void:
 	ai_rating_slider.step = 100
 	ai_rating_slider.value = ai_rating
 	ai_rating_slider.value_changed.connect(_on_ai_rating_changed)
-	ai_recon_check.disabled = true
 	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
 	handover_button.pressed.connect(_on_handover_continue_pressed)
 	_create_battle_dialogs()
@@ -498,9 +496,7 @@ func _on_ready_pressed() -> void:
 
 
 func _build_ai_black_setup() -> void:
-	var recon_enabled: bool = ai_recon_check.button_pressed
-	# The Black AI is the defender in this Hotseat flow: it builds blind.
-	# Recon is the human White attacker seeing the completed Black fortress.
+	# The human attacks as White; the AI builds its Black defender blindly.
 	var bot_result: Dictionary = bot_director.build_setup(
 		"b",
 		match_config.get_moves_limit_for("b"),
@@ -517,14 +513,14 @@ func _build_ai_black_setup() -> void:
 	active_color = "b"
 	selected_piece_id = ""
 	selected_moves.clear()
-	match_config.is_defender_visible = recon_enabled
+	match_config.is_defender_visible = false
 	var selection_text: String = "слепой случайный пресет"
 	status_label.text = "ИИ построил Чёрных: %s (%d ходов, %s)." % [
 		str(bot_result.get("archetype", "")),
 		match_config.get_moves_limit_for("b"),
 		selection_text
 	]
-	board_view.set_board_state(board_model, active_color, recon_enabled, "", [])
+	board_view.set_board_state(board_model, active_color, false, "", [])
 	_refresh_history()
 	_refresh_controls()
 	_refresh_view()
@@ -898,11 +894,9 @@ func _on_ai_move_ready(move: Dictionary, promotion_type: String, stats: Dictiona
 func _on_ai_enabled_toggled(enabled: bool) -> void:
 	ai_opponent_enabled = enabled and hotseat_mode
 	ai_rating_slider.editable = ai_opponent_enabled
-	ai_recon_check.disabled = not ai_opponent_enabled
 	if ai_opponent_enabled:
 		status_label.text = "ИИ строит позицию Чёрных в Фазе 1 и играет за Чёрных в Фазе 2."
 	else:
-		ai_recon_check.button_pressed = false
 		status_label.text = "Локальная дуэль: обе стороны управляются игроками."
 	_refresh_view()
 
