@@ -182,6 +182,15 @@ func load_databases(
 		if definition.has("size") and not _validate_size(definition["size"], "%s.size" % definition_id):
 			return false
 
+		if definition.has("material_value"):
+			var material_value: Variant = definition["material_value"]
+			if (
+				(typeof(material_value) != TYPE_INT and typeof(material_value) != TYPE_FLOAT)
+				or float(material_value) < 0.0
+			):
+				push_error("BoardModel: piece '%s' material_value must be a non-negative number." % definition_id)
+				return false
+
 		if definition.has("double_step"):
 			var double_step: Variant = definition["double_step"]
 			if not double_step is Dictionary:
