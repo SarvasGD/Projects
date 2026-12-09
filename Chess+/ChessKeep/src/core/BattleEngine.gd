@@ -351,7 +351,12 @@ func _commit_move(move: Dictionary, promotion_type: String) -> bool:
 
 	var current_key: String = _position_key()
 	position_counts[current_key] = int(position_counts.get(current_key, 0)) + 1
-	_refresh_status()
+	if _is_search_snapshot:
+		# Search itself asks for the next legal move list; avoid generating it twice.
+		is_in_check = is_king_attacked(side_to_move)
+		current_status = WinConditionEvaluatorScript.CHECK if is_in_check else WinConditionEvaluatorScript.ONGOING
+	else:
+		_refresh_status()
 	time_updated.emit(
 		get_clock_seconds(WHITE),
 		get_clock_seconds(BLACK)
