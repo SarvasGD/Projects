@@ -39,6 +39,9 @@ func load_library() -> bool:
 		last_error = "В файле Книги отсутствует список построений."
 		return false
 
+	# Parse into a temporary structure: a bad Black entry must not expose
+	# a partially loaded White library.
+	var loaded_decks: Dictionary = {"w": [], "b": []}
 	for color in SIDES:
 		var entries: Variant = stored.get(color, [])
 		if not entries is Array or entries.size() > MAX_SLOTS_PER_SIDE:
@@ -55,14 +58,15 @@ func load_library() -> bool:
 				last_error = "Построение «%s» не прошло проверку SetupEngine." % str(entry.get("name", ""))
 				return false
 			validated.append(normalized)
-		_decks[color] = validated
+		loaded_decks[color] = validated
+
+	_decks = loaded_decks
 	_library_valid = true
 	return true
 
-
 func list_decks(color: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not SIDES.has(color):
+	if not _library_valid or not SIDES.has(color):
 		return result
 	for deck in _decks.get(color, []):
 		result.append(deck.duplicate(true))
