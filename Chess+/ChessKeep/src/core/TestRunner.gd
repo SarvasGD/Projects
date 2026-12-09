@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Stage 8 regression suite for setup, collision, Phase 2 rules, draws and clocks.
+## Regression suite for setup, collision, Phase 2 rules, draws, clocks and profile progression.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
@@ -19,7 +19,7 @@ var _failed: int = 0
 func _initialize() -> void:
 	_run_all_tests()
 	print("")
-	print("Chess Keep Stage 7: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep regression: %d passed, %d failed." % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
@@ -973,7 +973,6 @@ func _test_battle_en_passant_cannot_expose_king() -> void:
 	_expect(not engine.is_king_attacked("w"), "The pawns initially shield the White king from the a-file rook's rank attack.")
 	_expect(not engine.get_legal_moves("w_pawn_g5").has(Vector2i(5, 5)), "En passant is illegal when removing both pawns would expose the White king.")
 	_expect(not engine.try_move("w_pawn_g5", Vector2i(5, 5)), "The engine rejects en passant that reveals a rook attack on the king.")
-
 
 
 func _test_profile_progression_and_persistence() -> void:
