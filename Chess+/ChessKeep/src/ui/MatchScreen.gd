@@ -12,47 +12,40 @@ const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 @onready var color_option: OptionButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ColorOption
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/MovesRow/MovesSpinBox
 @onready var scout_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ScoutCheck
-@onready var subtitle_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/Subtitle
 @onready var tempo_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/TempoLabel
 @onready var blitz_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/BlitzPanel
 @onready var blitz_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/BlitzPanel/BlitzLabel
-@onready var turn_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/TurnLabel
-@onready var clock_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ClockLabel
-@onready var claim_draw_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ClaimDrawButton
 @onready var status_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/StatusLabel
-@onready var history_title: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/HistoryTitle
+@onready var subtitle_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/Subtitle
 @onready var move_list: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/HistoryScroll/MoveList
 @onready var reset_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ResetButton
 @onready var ready_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ReadyButton
+@onready var claim_draw_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ClaimDrawButton
 @onready var debug_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel
 @onready var handover_overlay: Control = $HandoverOverlay
 @onready var handover_title: Label = $HandoverOverlay/CenterContainer/HandoverCard/HandoverContents/HandoverTitle
 @onready var handover_button: Button = $HandoverOverlay/CenterContainer/HandoverCard/HandoverContents/HandoverButton
-@onready var promotion_overlay: Control = $PromotionOverlay
-@onready var promotion_queen_button: Button = $PromotionOverlay/CenterContainer/PromotionCard/PromotionContents/PromotionChoices/QueenButton
-@onready var promotion_rook_button: Button = $PromotionOverlay/CenterContainer/PromotionCard/PromotionContents/PromotionChoices/RookButton
-@onready var promotion_bishop_button: Button = $PromotionOverlay/CenterContainer/PromotionCard/PromotionContents/PromotionChoices/BishopButton
-@onready var promotion_knight_button: Button = $PromotionOverlay/CenterContainer/PromotionCard/PromotionContents/PromotionChoices/KnightButton
-@onready var game_over_overlay: Control = $GameOverOverlay
-@onready var game_over_title: Label = $GameOverOverlay/CenterContainer/GameOverCard/GameOverContents/GameOverTitle
-@onready var game_over_button: Button = $GameOverOverlay/CenterContainer/GameOverCard/GameOverContents/GameOverButton
 
 var match_config
 var game_state_machine
 var collision_resolver
-var battle_engine
 var board_model
 var setup_engine
 var white_setup
 var black_setup
 var merged_board
+var battle_engine
+var promotion_dialog: Window
+var promotion_option: OptionButton
+var result_dialog: AcceptDialog
+var pending_promotion_piece_id: String = ""
+var pending_promotion_move: Dictionary = {}
 
 var hotseat_mode: bool = false
 var active_color: String = "w"
 var selected_piece_id: String = ""
 var selected_moves: Array[Vector2i] = []
 var handover_action: String = ""
-var pending_promotion: Dictionary = {}
 
 
 func _ready() -> void:
@@ -77,22 +70,15 @@ func _ready() -> void:
 	scout_check.toggled.connect(_on_scout_toggled)
 	reset_button.pressed.connect(_on_reset_pressed)
 	ready_button.pressed.connect(_on_ready_pressed)
-	handover_button.pressed.connect(_on_handover_continue_pressed)
 	claim_draw_button.pressed.connect(_on_claim_draw_pressed)
-	promotion_queen_button.pressed.connect(_on_promotion_choice.bind("queen"))
-	promotion_rook_button.pressed.connect(_on_promotion_choice.bind("rook"))
-	promotion_bishop_button.pressed.connect(_on_promotion_choice.bind("bishop"))
-	promotion_knight_button.pressed.connect(_on_promotion_choice.bind("knight"))
-	game_over_button.pressed.connect(_on_game_over_button_pressed)
+	handover_button.pressed.connect(_on_handover_continue_pressed)
+	_create_battle_dialogs()
 
 	var root: Window = get_tree().root
 	hotseat_mode = bool(root.get_meta("chess_keep_hotseat", false))
 	if root.has_meta("chess_keep_hotseat"):
 		root.remove_meta("chess_keep_hotseat")
 
-	_set_battle_controls_visible(false)
-	promotion_overlay.visible = false
-	game_over_overlay.visible = false
 	if hotseat_mode:
 		match_config.is_defender_visible = false
 		debug_panel.visible = false
@@ -100,6 +86,7 @@ func _ready() -> void:
 		_start_hotseat_side_setup("w")
 	else:
 		_create_session()
+
 	_update_layout()
 
 
@@ -112,9 +99,8 @@ func _process(delta: float) -> void:
 		game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
 		and battle_engine != null
 	):
-		battle_engine.tick_clock(delta)
-		if battle_engine.is_finished:
-			game_state_machine.complete_battle(battle_engine.last_result)
+		battle_engine.tick(delta)
+		_refresh_battle_clock()
 
 
 func _notification(what: int) -> void:
@@ -139,27 +125,22 @@ func _create_session() -> void:
 	merged_board = null
 	setup_engine = null
 	battle_engine = null
-	pending_promotion.clear()
+	pending_promotion_piece_id = ""
+	pending_promotion_move.clear()
 	handover_overlay.visible = false
 	blitz_panel.visible = false
-	promotion_overlay.visible = false
-	game_over_overlay.visible = false
-	_set_battle_controls_visible(false)
-	subtitle_label.text = "Фаза 1 · Построение позиции"
-	history_title.text = "История расстановки"
-	reset_button.visible = true
-	ready_button.visible = true
-	tempo_label.visible = true
 
 	board_model = BoardModelScript.new(match_config.board_width, match_config.board_height)
 	if not board_model.initialize_standard_position():
 		status_label.text = "Для стандартной расстановки требуется доска 8×8."
 		return
+
 	var moves_limit: int = match_config.get_moves_limit_for(active_color)
 	setup_engine = SetupEngineScript.new(active_color, board_model, moves_limit)
 	if setup_engine.board_model == null:
 		status_label.text = "Не удалось инициализировать движок расстановки."
 		return
+
 	status_label.text = "Выберите свою фигуру, затем клетку назначения."
 	_refresh_view()
 	_refresh_history()
@@ -167,17 +148,12 @@ func _create_session() -> void:
 
 
 func _start_hotseat_side_setup(color: String) -> void:
+	if color == "w":
+		battle_engine = null
 	active_color = color
 	selected_piece_id = ""
 	selected_moves.clear()
 	match_config.is_defender_visible = false
-	battle_engine = null
-	_set_battle_controls_visible(false)
-	subtitle_label.text = "Фаза 1 · Построение позиции"
-	history_title.text = "История расстановки"
-	reset_button.visible = true
-	ready_button.visible = true
-	tempo_label.visible = true
 
 	var moves_limit: int = match_config.get_moves_limit_for(color)
 	setup_engine = SetupEngineScript.new(color, null, moves_limit)
@@ -186,6 +162,7 @@ func _start_hotseat_side_setup(color: String) -> void:
 		white_setup = setup_engine
 	else:
 		black_setup = setup_engine
+
 	status_label.text = "Расстановка за Белых." if color == "w" else "Расстановка за Чёрных."
 	board_view.set_board_state(board_model, active_color, false, "", [])
 	_refresh_history()
@@ -195,15 +172,16 @@ func _start_hotseat_side_setup(color: String) -> void:
 
 func _on_board_square_clicked(position: Vector2i) -> void:
 	if game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE:
-		_handle_battle_square_clicked(position)
+		_on_battle_square_clicked(position)
 		return
 	if setup_engine == null or not _is_setup_editable():
 		return
 
 	var clicked_piece = board_model.get_piece_at(position)
 	if not selected_piece_id.is_empty() and selected_moves.has(position):
-		_commit_setup_move(position)
+		_commit_move(position)
 		return
+
 	if clicked_piece != null and clicked_piece.color == active_color:
 		selected_piece_id = clicked_piece.id
 		selected_moves = setup_engine.get_legal_moves(selected_piece_id)
@@ -212,6 +190,7 @@ func _on_board_square_clicked(position: Vector2i) -> void:
 		selected_piece_id = ""
 		selected_moves.clear()
 		status_label.text = "Выберите свою фигуру."
+
 	_refresh_view()
 
 
@@ -225,12 +204,13 @@ func _is_setup_editable() -> bool:
 	)
 
 
-func _commit_setup_move(target: Vector2i) -> void:
+func _commit_move(target: Vector2i) -> void:
 	var before_positions: Dictionary = _capture_piece_positions()
 	var moving_id: String = selected_piece_id
 	if not setup_engine.try_move(moving_id, target):
 		status_label.text = "Ход отклонён движком."
 		return
+
 	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
 	selected_piece_id = ""
 	selected_moves.clear()
@@ -240,6 +220,7 @@ func _commit_setup_move(target: Vector2i) -> void:
 	_refresh_history()
 	_refresh_controls()
 	_refresh_view()
+
 	if game_state_machine.current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
 		_refresh_paradox_validation()
 
@@ -250,6 +231,7 @@ func _on_history_step_selected(step_index: int) -> void:
 	var before_positions: Dictionary = _capture_piece_positions()
 	if not setup_engine.undo_to_step(step_index):
 		return
+
 	selected_piece_id = ""
 	selected_moves.clear()
 	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
@@ -259,6 +241,7 @@ func _on_history_step_selected(step_index: int) -> void:
 	_refresh_view()
 	_refresh_history()
 	_refresh_controls()
+
 	if game_state_machine.current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
 		_refresh_paradox_validation()
 
@@ -300,25 +283,34 @@ func _refresh_history() -> void:
 	for child in move_list.get_children():
 		move_list.remove_child(child)
 		child.queue_free()
+
+	if battle_engine != null:
+		var start_label: Label = Label.new()
+		start_label.text = "Начальная позиция"
+		move_list.add_child(start_label)
+		for index in range(battle_engine.move_history.size()):
+			var record: Dictionary = battle_engine.move_history[index]
+			var move_label: Label = Label.new()
+			var move_number: int = int(record.get("fullmove_number", index + 1))
+			var color_prefix: String = " " if str(record.get("color", "w")) == "w" else "… "
+			var move_text: String = (
+				str(record.get("uci", ""))
+				+ (" = " + str(record.get("promotion", "")) if not str(record.get("promotion", "")).is_empty() else "")
+			)
+			move_label.text = ("%d.%s%s" % [move_number, color_prefix, move_text])
+			move_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			move_list.add_child(move_label)
+		return
+
 	if setup_engine == null:
 		return
+
 	var moves: Array[String] = setup_engine.export_moves_uci()
 	move_list.add_child(_make_history_button("Начальная позиция", 0))
-	for index in range(moves.size()):
-		move_list.add_child(_make_history_button("%02d. %s" % [index + 1, _format_uci_move(moves[index])], index + 1))
 
-
-func _refresh_battle_history() -> void:
-	for child in move_list.get_children():
-		move_list.remove_child(child)
-		child.queue_free()
-	move_list.add_child(_make_history_button("Начало боя", 0))
-	if battle_engine == null:
-		return
-	var moves: Array[Dictionary] = battle_engine.get_move_history()
 	for index in range(moves.size()):
-		var move_text: String = str(moves[index].get("notation", ""))
-		move_list.add_child(_make_history_button("%02d. %s" % [index + 1, _format_uci_move(move_text)], index + 1))
+		var move_text: String = _format_uci_move(moves[index])
+		move_list.add_child(_make_history_button("%02d. %s" % [index + 1, move_text], index + 1))
 
 
 func _make_history_button(label_text: String, step_index: int) -> Button:
@@ -327,23 +319,41 @@ func _make_history_button(label_text: String, step_index: int) -> Button:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size.y = 34.0
-	if game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE or battle_engine != null:
-		button.disabled = true
-	else:
-		button.pressed.connect(_on_history_step_selected.bind(step_index))
+	button.pressed.connect(_on_history_step_selected.bind(step_index))
 	return button
 
 
 func _refresh_controls() -> void:
+	var current_state: int = game_state_machine.current_state
+	var in_battle: bool = (
+		current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
+		or current_state == GameStateMachineScript.State.STATE_GAME_OVER
+	) and battle_engine != null
+	if in_battle:
+		ready_button.visible = false
+		reset_button.visible = false
+		claim_draw_button.visible = not battle_engine.is_game_over
+		claim_draw_button.disabled = not (
+			battle_engine.can_claim_fifty_move_draw()
+			or battle_engine.can_claim_threefold_repetition()
+		)
+		tempo_label.text = "Ход: %s" % ("Белые" if battle_engine.side_to_move == "w" else "Чёрные")
+		blitz_panel.visible = not battle_engine.is_game_over
+		return
+	claim_draw_button.visible = false
+
+	ready_button.visible = true
+	reset_button.visible = true
 	if setup_engine == null:
 		ready_button.disabled = true
 		reset_button.disabled = true
 		return
+
 	reset_button.disabled = not _is_setup_editable()
-	var current_state: int = game_state_machine.current_state
 	var is_paradox: bool = current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX
 	var is_setup: bool = current_state == GameStateMachineScript.State.STATE_SETUP_PHASE
 	var has_moves: bool = setup_engine.export_moves_uci().size() > 0
+
 	tempo_label.text = "Осталось: %d / %d" % [setup_engine.remaining_moves, setup_engine.moves_limit]
 	blitz_panel.visible = is_paradox
 	if is_paradox:
@@ -359,14 +369,34 @@ func _refresh_controls() -> void:
 
 
 func _refresh_view() -> void:
-	if board_view != null and board_model != null:
-		board_view.set_board_state(
-			board_model,
-			active_color,
-			match_config.is_defender_visible,
-			selected_piece_id,
-			selected_moves
+	if board_view == null or board_model == null:
+		return
+	var show_all_pieces: bool = (
+		match_config.is_defender_visible
+		or game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
+		or game_state_machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER
+	)
+	board_view.set_board_state(
+		board_model,
+		active_color,
+		show_all_pieces,
+		selected_piece_id,
+		selected_moves
+	)
+	if battle_engine != null:
+		var last_from: Vector2i = Vector2i(-1, -1)
+		var last_to: Vector2i = Vector2i(-1, -1)
+		if not battle_engine.last_move.is_empty():
+			last_from = battle_engine.last_move.get("from", Vector2i(-1, -1))
+			last_to = battle_engine.last_move.get("to", Vector2i(-1, -1))
+		var checked_king: Vector2i = (
+			battle_engine.get_king_position(battle_engine.side_to_move)
+			if battle_engine.is_in_check
+			else Vector2i(-1, -1)
 		)
+		board_view.set_battle_overlays(last_from, last_to, checked_king)
+	else:
+		board_view.set_battle_overlays(Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(-1, -1))
 
 
 func _on_color_selected(index: int) -> void:
@@ -417,13 +447,16 @@ func _on_ready_pressed() -> void:
 			status_label.text = "Сначала снимите шах со своего короля."
 		_refresh_controls()
 		return
+
 	if not hotseat_mode:
-		status_label.text = "Тестовая расстановка завершена. Для проверки боя выберите «Локальная дуэль (Hotseat)»."
+		status_label.text = "Тестовая расстановка завершена. Для проверки стыковки выберите «Локальная дуэль (Hotseat)»."
 		return
+
 	if current_state != GameStateMachineScript.State.STATE_SETUP_PHASE:
 		return
 	if not game_state_machine.complete_setup_phase(active_color):
 		return
+
 	if active_color == "w":
 		_show_handover(
 			"Белая расстановка сохранена. Передайте устройство игроку за Чёрных.",
@@ -452,241 +485,44 @@ func _handle_completed_collision(result: String) -> void:
 		)
 		_refresh_controls()
 		return
+
 	if current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE:
-		_start_battle_phase(result)
-		return
-	# GameStateMachine already emitted game_over synchronously.
-
-
-func _start_battle_phase(result: String) -> void:
-	merged_board = collision_resolver.last_merged_board
-	if merged_board == null:
-		status_label.text = "Стыковка не создала общую доску."
-		return
-	board_model = merged_board
-	setup_engine = null
-	active_color = "w"
-	match_config.is_defender_visible = true
-	selected_piece_id = ""
-	selected_moves.clear()
-	pending_promotion.clear()
-	battle_engine = BattleEngineScript.new(
-		merged_board,
-		match_config.win_condition_type,
-		BattleEngineScript.DEFAULT_CLOCK_SECONDS,
-		BattleEngineScript.DEFAULT_INCREMENT_SECONDS,
-		true
-	)
-	battle_engine.game_finished.connect(_on_battle_game_finished)
-	battle_engine.clock_updated.connect(_on_battle_clock_updated)
-	battle_engine.turn_changed.connect(_on_battle_turn_changed)
-	subtitle_label.text = "Фаза 2 · Боевая партия"
-	history_title.text = "История боя"
-	tempo_label.visible = false
-	blitz_panel.visible = false
-	reset_button.visible = false
-	ready_button.visible = false
-	debug_panel.visible = false
-	_set_battle_controls_visible(true)
-	board_view.set_board_state(board_model, active_color, true, "", [])
-	board_view.reveal_full_board(0.9)
-	board_view.set_phase_two_markers({}, _current_check_square())
-	status_label.text = (
-		"Чистый старт. Ход Белых."
-		if result == CollisionResolverScript.CLEAN_START
-		else "Белые под шахом. Необходимо ответить на шах."
-	)
-	_refresh_battle_history()
-	_refresh_battle_controls()
-	# The constructor checks the merged starting position before external signals
-	# can be connected. Forward an opening mate, stalemate or dead position now.
-	if battle_engine.is_finished:
-		game_state_machine.complete_battle(battle_engine.last_result)
-
-
-func _handle_battle_square_clicked(position: Vector2i) -> void:
-	if battle_engine == null or battle_engine.is_finished or promotion_overlay.visible:
-		return
-	var clicked_piece: BoardModel.PieceInstance = board_model.get_piece_at(position)
-	if not selected_piece_id.is_empty() and selected_moves.has(position):
-		var moving_piece: BoardModel.PieceInstance = board_model.get_piece(selected_piece_id)
-		if moving_piece != null and moving_piece.type_id == "pawn" and _is_promotion_rank(position.y, moving_piece.color):
-			pending_promotion = {"piece_id": selected_piece_id, "target": position}
-			promotion_overlay.visible = true
-			return
-		_commit_battle_move(position)
-		return
-	if clicked_piece != null and clicked_piece.color == battle_engine.active_color:
-		selected_piece_id = clicked_piece.id
-		selected_moves = battle_engine.get_legal_moves(selected_piece_id)
-		status_label.text = "Выбрано: %s. Легальных ходов: %d." % [_piece_name(clicked_piece), selected_moves.size()]
-	else:
-		selected_piece_id = ""
-		selected_moves.clear()
-		status_label.text = "Выберите фигуру стороны, чей сейчас ход."
-	_refresh_battle_view()
-
-
-func _commit_battle_move(target: Vector2i, promotion_type: String = "") -> void:
-	if battle_engine == null:
-		return
-	var before_positions: Dictionary = _capture_piece_positions()
-	var moving_id: String = selected_piece_id
-	if not battle_engine.try_move(moving_id, target, promotion_type):
-		status_label.text = "Недопустимый ход. Проверьте шах, правила хода и выбор превращения."
-		return
-	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
-	selected_piece_id = ""
-	selected_moves.clear()
-	active_color = battle_engine.active_color
-	board_view.set_board_state(board_model, active_color, true, "", [])
-	board_view.set_phase_two_markers(battle_engine.last_move_info, _current_check_square())
-	board_view.animate_piece_moves(animated_moves)
-	_refresh_battle_history()
-	_refresh_battle_controls()
-	if not battle_engine.is_finished:
-		status_label.text = "Шах! Необходимо защитить короля." if battle_engine.is_king_attacked(active_color) else "Ход выполнен."
-	if game_state_machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER:
-		return
-
-
-func _refresh_battle_view() -> void:
-	if board_view == null or battle_engine == null:
-		return
-	board_view.set_board_state(board_model, battle_engine.active_color, true, selected_piece_id, selected_moves)
-	board_view.set_phase_two_markers(battle_engine.last_move_info, _current_check_square())
-
-
-func _current_check_square() -> Vector2i:
-	if battle_engine == null or not battle_engine.is_king_attacked(battle_engine.active_color):
-		return Vector2i(-1, -1)
-	return battle_engine.get_king_square(battle_engine.active_color)
-
-
-func _refresh_battle_controls() -> void:
-	if battle_engine == null:
-		return
-	turn_label.text = "Ход: %s" % ("Белые" if battle_engine.active_color == "w" else "Чёрные")
-	clock_label.text = "Белые  %s\nЧёрные  %s" % [
-		battle_engine.get_clock_text("w"),
-		battle_engine.get_clock_text("b")
-	]
-	claim_draw_button.disabled = not battle_engine.can_claim_draw_by_rule()
-	if battle_engine.can_claim_fifty_move_draw():
-		claim_draw_button.text = "Заявить ничью · 50 ходов"
-	elif battle_engine.can_claim_threefold_repetition():
-		claim_draw_button.text = "Заявить ничью · повтор"
-	else:
-		claim_draw_button.text = "Заявить ничью"
-
-
-func _set_battle_controls_visible(visible_value: bool) -> void:
-	turn_label.visible = visible_value
-	clock_label.visible = visible_value
-	claim_draw_button.visible = visible_value
-
-
-func _on_battle_clock_updated(_white_seconds: float, _black_seconds: float, _side_to_move: String) -> void:
-	if battle_engine != null:
-		_refresh_battle_controls()
-
-
-func _on_battle_turn_changed(_side_to_move: String) -> void:
-	if battle_engine != null:
-		_refresh_battle_controls()
-
-
-func _on_claim_draw_pressed() -> void:
-	if battle_engine == null:
-		return
-	if not battle_engine.claim_draw_by_rule():
-		status_label.text = "Оснований для заявления ничьей пока нет."
-	_refresh_battle_controls()
-
-
-func _on_promotion_choice(piece_type: String) -> void:
-	if pending_promotion.is_empty():
-		return
-	var target: Vector2i = pending_promotion["target"]
-	promotion_overlay.visible = false
-	var promotion_piece_id: String = str(pending_promotion["piece_id"])
-	pending_promotion.clear()
-	selected_piece_id = promotion_piece_id
-	_commit_battle_move(target, piece_type)
-
-
-func _on_battle_game_finished(result: Dictionary) -> void:
-	game_state_machine.complete_battle(result)
-
-
-func _on_game_over(reason: String, winning_color: String) -> void:
-	handover_overlay.visible = false
-	blitz_panel.visible = false
-	promotion_overlay.visible = false
-	ready_button.disabled = true
-	reset_button.disabled = true
-	claim_draw_button.disabled = true
-	if battle_engine != null:
-		merged_board = battle_engine.board_model
-		board_model = merged_board
-		setup_engine = null
-	elif collision_resolver.last_merged_board != null:
 		merged_board = collision_resolver.last_merged_board
 		board_model = merged_board
 		setup_engine = null
-		active_color = "w"
-	selected_piece_id = ""
-	selected_moves.clear()
-	match_config.is_defender_visible = true
-	game_over_title.text = _game_over_message(reason, winning_color)
-	game_over_overlay.visible = true
-	status_label.text = game_over_title.text
-	if battle_engine == null:
+		battle_engine = BattleEngineScript.new(merged_board)
+		battle_engine.win_condition_type = match_config.win_condition_type
+		battle_engine.game_over.connect(_on_battle_game_over)
+		active_color = battle_engine.side_to_move
+		match_config.is_defender_visible = true
+		selected_piece_id = ""
+		selected_moves.clear()
+		subtitle_label.text = "Фаза 2 · Боевая партия"
+		tempo_label.text = "Ход: Белые"
+		board_view.set_board_state(board_model, active_color, true, "", [])
+		board_view.animate_fog_reveal()
+		blitz_panel.visible = true
+		_refresh_battle_clock()
+		if battle_engine.is_game_over:
+			_on_battle_game_over(battle_engine.game_over_result)
+		else:
+			status_label.text = (
+				"Шах! Белые должны ответить на угрозу."
+				if battle_engine.current_status == "CHECK"
+				else "Ход Белых. Выберите фигуру, затем клетку назначения."
+			)
 		_refresh_history()
-	else:
-		_refresh_battle_history()
-	_refresh_controls()
-	_refresh_view()
-	if battle_engine != null:
-		_refresh_battle_controls()
-		_refresh_battle_view()
+		_refresh_controls()
+		return
 
-
-func _game_over_message(reason: String, winning_color: String) -> String:
-	match reason:
-		"WHITE_TECHNICAL_LOSS":
-			return "Время исправления истекло.\nТехническая победа Чёрных."
-		"WHITE_OPENING_MATE":
-			return "Победа Белых!\nКороль Чёрных под шахом при вскрытии."
-		"CHECKMATE":
-			return "Мат!\nПобедили %s." % ("Белые" if winning_color == "w" else "Чёрные")
-		"STALEMATE":
-			return "Пат.\nНичья."
-		"INSUFFICIENT_MATERIAL":
-			return "Недостаточно материала для мата.\nНичья."
-		"FIFTY_MOVE_DRAW":
-			return "Заявлена ничья по правилу 50 ходов."
-		"SEVENTY_FIVE_MOVE_DRAW":
-			return "Автоматическая ничья: 75 ходов без взятия и хода пешкой."
-		"THREEFOLD_REPETITION":
-			return "Заявлена ничья троекратным повторением позиции."
-		"FIVEFOLD_REPETITION":
-			return "Автоматическая ничья: пятикратное повторение позиции."
-		"TIMEOUT_DRAW":
-			return "Время истекло, но у соперника недостаточно материала для мата.\nНичья."
-		"TIME_FORFEIT":
-			return "Время истекло.\nПобедили %s." % ("Белые" if winning_color == "w" else "Чёрные")
-		_:
-			return "Матч завершён.\n%s." % ("Ничья" if winning_color.is_empty() else ("Победили Белые" if winning_color == "w" else "Победили Чёрные"))
-
-
-func _on_game_over_button_pressed() -> void:
-	get_tree().change_scene_to_file("res://src/ui/MainMenu.tscn")
+	if current_state == GameStateMachineScript.State.STATE_GAME_OVER:
+		_on_game_over(game_state_machine.game_over_reason, game_state_machine.winner_color)
 
 
 func _refresh_paradox_validation() -> void:
 	if game_state_machine.current_state != GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
 		return
+
 	var result: String = collision_resolver.evaluate_collision(white_setup, black_setup)
 	var can_confirm: bool = game_state_machine.update_paradox_validation(result)
 	if can_confirm:
@@ -732,7 +568,55 @@ func _on_paradox_timer_updated(seconds_remaining: float) -> void:
 	blitz_label.text = "Блиц Белых: %.1f с" % seconds_remaining
 
 
-func _piece_name(piece: BoardModel.PieceInstance) -> String:
+func _on_game_over(reason: String, winning_color: String) -> void:
+	handover_overlay.visible = false
+	blitz_panel.visible = false
+	ready_button.disabled = true
+	reset_button.disabled = true
+	if collision_resolver.last_merged_board != null:
+		merged_board = collision_resolver.last_merged_board
+		board_model = merged_board
+		setup_engine = null
+		active_color = "w"
+	selected_piece_id = ""
+	selected_moves.clear()
+	match_config.is_defender_visible = true
+
+	var winner_name: String = "Белые" if winning_color == "w" else "Чёрные"
+	match reason:
+		"WHITE_TECHNICAL_LOSS":
+			status_label.text = "Время истекло. Техническое поражение Белых. Победа Чёрных."
+		"WHITE_OPENING_MATE":
+			status_label.text = "Победа Белых: король Чёрных под шахом при вскрытии позиции."
+		"CHECKMATE":
+			status_label.text = "Мат. Победили %s." % winner_name
+		"STALEMATE":
+			status_label.text = "Пат. Ничья."
+		"DRAW_INSUFFICIENT_MATERIAL":
+			status_label.text = "Ничья: недостаточно материала для мата."
+		"DRAW_FIFTY_MOVE":
+			status_label.text = "Ничья заявлена по правилу 50 ходов."
+		"DRAW_SEVENTY_FIVE_MOVE":
+			status_label.text = "Ничья по автоматическому правилу 75 ходов."
+		"DRAW_REPETITION":
+			status_label.text = "Ничья из-за повторения позиции."
+		"TIMEOUT":
+			status_label.text = "Время %s истекло. Победа %s." % [
+				"Белых" if battle_engine != null and str(battle_engine.game_over_result.get("flagged_color", "")) == "w" else "Чёрных",
+				winner_name
+			]
+		"TIMEOUT_DRAW":
+			status_label.text = "Время истекло, но соперник не может поставить мат. Ничья."
+		_:
+			status_label.text = "Матч завершён."
+	_refresh_history()
+	_refresh_controls()
+	_refresh_view()
+	result_dialog.dialog_text = status_label.text
+	result_dialog.popup_centered()
+
+
+func _piece_name(piece) -> String:
 	var names: Dictionary = {
 		"pawn": "пешка",
 		"knight": "конь",
@@ -744,15 +628,181 @@ func _piece_name(piece: BoardModel.PieceInstance) -> String:
 	return "%s (%s)" % [str(names.get(piece.type_id, piece.type_id)), piece.color.to_upper()]
 
 
-func _is_promotion_rank(rank: int, color: String) -> bool:
-	return rank == (board_model.board_height - 1 if color == "w" else 0)
-
-
 func _format_uci_move(uci_move: String) -> String:
-	if uci_move.length() < 4:
+	if uci_move.length() != 4:
 		return uci_move
-	var text: String = "%s → %s" % [uci_move.substr(0, 2), uci_move.substr(2, 2)]
-	if uci_move.length() > 4:
-		var names: Dictionary = {"q": "Ф", "r": "Л", "b": "С", "n": "К"}
-		text += " = %s" % str(names.get(uci_move.substr(4, 1), uci_move.substr(4, 1)))
-	return text
+	return "%s → %s" % [uci_move.substr(0, 2), uci_move.substr(2, 2)]
+
+
+func _on_claim_draw_pressed() -> void:
+	if battle_engine == null or battle_engine.is_game_over:
+		return
+	if battle_engine.can_claim_threefold_repetition():
+		battle_engine.claim_threefold_repetition()
+	elif battle_engine.can_claim_fifty_move_draw():
+		battle_engine.claim_fifty_move_draw()
+	else:
+		status_label.text = "Оснований для заявления ничьей пока нет."
+
+
+func _create_battle_dialogs() -> void:
+	promotion_dialog = Window.new()
+	promotion_dialog.title = "Превращение пешки"
+	promotion_dialog.size = Vector2i(340, 190)
+	promotion_dialog.min_size = Vector2i(340, 190)
+	promotion_dialog.close_requested.connect(_on_promotion_cancelled)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	promotion_dialog.add_child(margin)
+
+	var promotion_layout: VBoxContainer = VBoxContainer.new()
+	promotion_layout.add_theme_constant_override("separation", 14)
+	margin.add_child(promotion_layout)
+
+	var promotion_hint: Label = Label.new()
+	promotion_hint.text = "Выберите фигуру для превращения пешки:"
+	promotion_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	promotion_layout.add_child(promotion_hint)
+
+	promotion_option = OptionButton.new()
+	promotion_option.add_item("Ферзь", 0)
+	promotion_option.add_item("Ладья", 1)
+	promotion_option.add_item("Слон", 2)
+	promotion_option.add_item("Конь", 3)
+	promotion_option.select(0)
+	promotion_option.custom_minimum_size = Vector2(280, 38)
+	promotion_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	promotion_layout.add_child(promotion_option)
+
+	var actions: HBoxContainer = HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	promotion_layout.add_child(actions)
+
+	var cancel_button: Button = Button.new()
+	cancel_button.text = "Отмена"
+	cancel_button.pressed.connect(_on_promotion_cancelled)
+	actions.add_child(cancel_button)
+
+	var confirm_button: Button = Button.new()
+	confirm_button.text = "Превратить"
+	confirm_button.pressed.connect(_on_promotion_confirmed)
+	actions.add_child(confirm_button)
+
+	add_child(promotion_dialog)
+	promotion_dialog.hide()
+
+	result_dialog = AcceptDialog.new()
+	result_dialog.title = "Партия завершена"
+	add_child(result_dialog)
+
+
+func _on_battle_square_clicked(position: Vector2i) -> void:
+	if battle_engine == null or battle_engine.is_game_over:
+		return
+	var clicked_piece = board_model.get_piece_at(position)
+
+	if not selected_piece_id.is_empty() and selected_moves.has(position):
+		for move in battle_engine.get_legal_moves_for_piece(selected_piece_id):
+			if move["to"] != position:
+				continue
+			if bool(move.get("is_promotion", false)):
+				pending_promotion_piece_id = selected_piece_id
+				pending_promotion_move = move.duplicate(true)
+				promotion_option.select(0)
+				promotion_dialog.popup_centered(Vector2i(340, 190))
+			else:
+				_commit_battle_move(selected_piece_id, position, "queen")
+			return
+
+	if clicked_piece != null and clicked_piece.color == battle_engine.side_to_move:
+		selected_piece_id = clicked_piece.id
+		selected_moves = battle_engine.get_legal_destinations(selected_piece_id)
+		status_label.text = "Выбрано: %s. Легальных ходов: %d." % [
+			_piece_name(clicked_piece),
+			selected_moves.size()
+		]
+	else:
+		selected_piece_id = ""
+		selected_moves.clear()
+		status_label.text = "Выберите фигуру стороны, чей сейчас ход."
+	_refresh_view()
+
+
+func _on_promotion_cancelled() -> void:
+	promotion_dialog.hide()
+	pending_promotion_piece_id = ""
+	pending_promotion_move.clear()
+
+
+func _on_promotion_confirmed() -> void:
+	promotion_dialog.hide()
+	if battle_engine == null or pending_promotion_piece_id.is_empty():
+		return
+	var promotion_types: Array[String] = ["queen", "rook", "bishop", "knight"]
+	var selected_index: int = promotion_option.selected
+	var promotion_type: String = promotion_types[clampi(selected_index, 0, promotion_types.size() - 1)]
+	var target: Vector2i = pending_promotion_move.get("to", Vector2i(-1, -1))
+	_commit_battle_move(pending_promotion_piece_id, target, promotion_type)
+	pending_promotion_piece_id = ""
+	pending_promotion_move.clear()
+
+
+func _commit_battle_move(piece_id: String, target: Vector2i, promotion_type: String) -> void:
+	if battle_engine == null:
+		return
+	var before_positions: Dictionary = _capture_piece_positions()
+	if not battle_engine.try_move(piece_id, target, promotion_type):
+		status_label.text = "Ход отклонён: он нарушает правила шахмат."
+		return
+
+	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
+	active_color = battle_engine.side_to_move
+	selected_piece_id = ""
+	selected_moves.clear()
+	_refresh_view()
+	board_view.animate_piece_moves(animated_moves)
+	_refresh_history()
+	_refresh_controls()
+	_refresh_battle_clock()
+	# game_over is emitted synchronously by try_move(); don't overwrite the final result UI.
+	if battle_engine.is_game_over:
+		return
+
+	if battle_engine.current_status == "CHECK":
+		status_label.text = "Шах! %s должны ответить." % ("Белые" if active_color == "w" else "Чёрные")
+	else:
+		status_label.text = "Ход %s. Выберите фигуру." % ("Белых" if active_color == "w" else "Чёрных")
+
+
+func _on_battle_game_over(result: Dictionary) -> void:
+	if game_state_machine == null:
+		return
+	var reason: String = str(result.get("status", "GAME_OVER"))
+	var winner: String = str(result.get("winner_color", ""))
+	if not game_state_machine.complete_battle(reason, winner):
+		_on_game_over(reason, winner)
+
+
+func _refresh_battle_clock() -> void:
+	if battle_engine == null:
+		return
+	blitz_panel.visible = not battle_engine.is_game_over
+	blitz_label.text = "Белые %s  |  Чёрные %s  ·  +2 с/ход" % [
+		_format_clock(battle_engine.get_clock_seconds("w")),
+		_format_clock(battle_engine.get_clock_seconds("b"))
+	]
+	tempo_label.text = "Ход: %s" % (
+		"Белые" if battle_engine.side_to_move == "w" else "Чёрные"
+	)
+
+
+func _format_clock(seconds: float) -> String:
+	var total_seconds: int = maxi(0, int(ceil(seconds)))
+	var minutes: int = int(total_seconds / 60)
+	var remaining_seconds: int = total_seconds % 60
+	return "%02d:%02d" % [minutes, remaining_seconds]
