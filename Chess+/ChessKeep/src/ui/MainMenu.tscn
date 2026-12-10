@@ -88,3 +88,64 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_font_sizes/font_size = 17
 text = "Локальная дуэль (Hotseat)"
+
+[node name="ProfilePanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -270.0
+offset_top = 145.0
+offset_right = 270.0
+offset_bottom = 330.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ProfileMargin" type="MarginContainer" parent="ProfilePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="ProfileContent" type="VBoxContainer" parent="ProfilePanel/ProfileMargin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ProfileHeading" type="Label" parent="ProfilePanel/ProfileMargin/ProfileContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.91, 0.83, 1)
+theme_override_font_sizes/font_size = 17
+text = "Путь Фортификаций"
+
+[node name="RatingLabel" type="Label" parent="ProfilePanel/ProfileMargin/ProfileContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.91, 1)
+theme_override_font_sizes/font_size = 15
+text = "Рейтинг: 1000 Эло"
+
+[node name="PlateauLabel" type="Label" parent="ProfilePanel/ProfileMargin/ProfileContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.82, 0.82, 1)
+text = "Плато: Застава → Редут"
+
+[node name="MoveProgressBar" type="ProgressBar" parent="ProfilePanel/ProfileMargin/ProfileContent"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+min_value = 4.0
+max_value = 36.0
+value = 4.0
+show_percentage = false
+
+[node name="ProgressLabel" type="Label" parent="ProfilePanel/ProfileMargin/ProfileContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.82, 0.82, 1)
+text = "4 / 36 ходов · до следующего плато: 4 победы"
+
+[node name="StatsLabel" type="Label" parent="ProfilePanel/ProfileMargin/ProfileContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.63, 0.69, 0.71, 1)
+theme_override_font_sizes/font_size = 12
+text = "Рейтинговые матчи: 0 · Победы: 0 · Ничьи: 0 · Поражения: 0"
