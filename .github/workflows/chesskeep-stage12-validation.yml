@@ -1,0 +1,44 @@
+name: Chess Keep Stage 12 Profile Validation
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "Chess+/ChessKeep/src/storage/ProfileManager.gd"
+      - "Chess+/ChessKeep/src/core/TestRunner.gd"
+      - "Chess+/ChessKeep/src/core/Constants.gd"
+      - ".github/workflows/chesskeep-stage12-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Chess+/ChessKeep/src/storage/ProfileManager.gd"
+      - "Chess+/ChessKeep/src/core/TestRunner.gd"
+      - "Chess+/ChessKeep/src/core/Constants.gd"
+      - ".github/workflows/chesskeep-stage12-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-progression:
+    name: Godot import and focused Stage 12 profile tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Import and parse project
+        run: godot --headless --path "Chess+/ChessKeep" --editor --quit
+
+      - name: Run Stage 12 profile validation
+        run: godot --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage12-only
