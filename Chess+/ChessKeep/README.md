@@ -11,15 +11,15 @@
 3. [План реализации](docs/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md) — 19 этапов и порядок исполнения.
 4. [Баланс](docs/GAME_BALANCE.md) — параметры и математика.
 5. [Backlog](docs/PRODUCT_BACKLOG.md) — задачи после базового MVP.
-6. [Stage 10 validation](docs/STAGE10_VALIDATION.md) и [Stage 11 validation](docs/STAGE11_VALIDATION.md) — доказательства профильных проверок.
+6. [Stage 10 validation](docs/STAGE10_VALIDATION.md) и [Stage 11 validation](docs/STAGE11_VALIDATION.md) — доказательства профильных проверок; [Stage 12 Profile Validation](https://github.com/SarvasGD/Projects/actions/workflows/chesskeep-stage12-validation.yml) — отдельный запуск проверки профиля.
 
 ## Текущее состояние main
 
 - Этапы 8–11 интегрированы через PR #20–23.
 - В коде присутствуют боевое ядро, шахматный ИИ Фазы 2, BotDirector Фазы 1 и Книга Построений с CK1.
 - Основные каталоги: `src/core`, `src/ai`, `src/ui`, `src/storage`, `src/visual`, `data`, `assets`.
-- Последний main commit на момент аудита: `594f6e906a67` — фикс очистки тестовых узлов ProfileManager с пометкой о необходимости повторного прогона.
-- Последний документированный успешный профильный прогон Stage 11 — workflow #48311974806 на PR #23 head. На текущем main после последующего cleanup commit актуальные check runs отсутствуют; поэтому успешный старый прогон не выдаётся за проверку текущего HEAD.
+- Этап 12 реализован; отдельная профильная проверка добавлена в CI, но до первого успешного запуска на текущем HEAD автоматическая верификация не подтверждена.
+- Успешные CI Stage 10/11 относятся к указанным в roadmap commit/PR и не переносятся автоматически на более поздний `main`.
 
 ## Правила продолжения
 
