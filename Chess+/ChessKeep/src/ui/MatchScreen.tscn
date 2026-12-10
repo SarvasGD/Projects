@@ -82,6 +82,33 @@ theme_override_font_sizes/font_size = 23
 text = "Осталось: 4 / 4"
 horizontal_alignment = 1
 
+[node name="DeckQuickPanel" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+
+[node name="DeckQuickContents" type="VBoxContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="DeckQuickTitle" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel/DeckQuickContents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.91, 0.85, 1)
+text = "Книга Построений"
+
+[node name="DeckQuickHint" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel/DeckQuickContents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.61, 0.67, 0.7, 1)
+text = "Выберите сохранённую последовательность; её можно продолжить редактировать."
+autowrap_mode = 2
+
+[node name="DeckQuickScroll" type="ScrollContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel/DeckQuickContents"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="DeckQuickList" type="VBoxContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel/DeckQuickContents/DeckQuickScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
 [node name="AISetupPanel" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
 visible = false
 layout_mode = 2
