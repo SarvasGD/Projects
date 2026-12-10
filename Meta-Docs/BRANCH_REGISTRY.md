@@ -1,29 +1,35 @@
 # Реестр веток и Pull Request
 
-**Срез:** 10.12.2026. Репозиторий: `SarvasGD/Projects`, base: `main` (`594f6e906a67`). Ahead/behind указаны относительно текущего main на момент снимка. Сравнение не заменяет смысловой анализ diff.
+**Срез:** 10.12.2026. Репозиторий: `SarvasGD/Projects`, base: `main` (`594f6e906a67`, до организационных коммитов этой вехи). Ahead/behind указаны относительно этого снимка main; последующие коммиты с Meta-Docs увеличивают behind на число новых общих коммитов. Сравнение не заменяет смысловой анализ diff.
 
 ## Ветки
 
 | Ветка | HEAD (короткий SHA) | Ahead / behind | Связанный PR | Уникальное содержимое / наблюдение | Решение |
 |---|---:|---:|---|---|---|
 | `main` | `594f6e906a67` | — | — | Default branch; рабочая история монорепозитория | Сохранить |
-| `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 361 | Нет открытого PR | 14 файлов Organizer: код, тесты, README, архитектура и roadmap. Ветка разошлась с текущей веткой v0.6.0; содержимое нельзя считать автоматически интегрированным или ненужным | Сохранить до смыслового сравнения и извлечения решений |
+| `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 361 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | 14 файлов Organizer: код, тесты, README, архитектура и roadmap. Ветка diverged; содержимое не интегрировано автоматически | Сохранить до смыслового сравнения и извлечения решений |
 | `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 368 | Нет открытого PR | 13 файлов Organizer, включая отдельный Playwright E2E; diverged относительно v0.6.0 | Сохранить до смыслового сравнения; возможен исторический/поддерживающий статус |
 | `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 341 | Нет открытого PR | HEAD является предком main: уникальных коммитов поверх main нет | Полностью интегрирована; кандидат на удаление. Не удалена: доступный GitHub-инструментарий не предоставляет безопасную операцию удаления ветки |
 | `feature/rkms-stage-2-gdd` | `2044568af669` | 2 / 194 | [#24](https://github.com/SarvasGD/Projects/pull/24) | GDD и обновлённый план проекта | Сохранить; ждать подтверждения владельца на интеграцию |
 | `feature/rkms-stage-3-tdd` | `d65c34e883a4` | 3 / 194 | [#25](https://github.com/SarvasGD/Projects/pull/25) | На 1 коммит впереди Stage 2; добавляет TDD и обновляет план | Сохранить; stacked branch, интегрировать после Stage 2 |
 | `feature/rkms-stage-4-tz` | `827e5700f9e7` | 5 / 194 | [#27](https://github.com/SarvasGD/Projects/pull/27) | На 2 коммита впереди Stage 3; добавляет ТЗ кор-прототипа и обновляет план | Сохранить; stacked branch, интегрировать после Stage 3 |
 | `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 229 | [#19](https://github.com/SarvasGD/Projects/pull/19) | v0.6.0 Organizer: reconciliation sync, импорт, защита identity и обновлённые docs | Сохранить; требуется независимое ревью и актуальная проверка CI перед интеграцией |
-| `probe/edit-access-check` | `32132639cea5` | 3 / 199 | Нет | Сравнение не показало файлового diff относительно main; ветка содержит три коммита, назначение которых требует проверки по commit history | Сохранить до проверки коммитов; не считать автоматически пустой/ненужной |
+| `probe/edit-access-check` | `32132639cea5` | 3 / 199 | Нет | Три commit message прямо называют временные тесты доступа, обновления и удаления файла; последний probe удаляет тестовый файл. Сравнение не показывает итогового файлового diff | Кандидат на удаление: временная проверка завершена, итоговых изменений нет. Не удалена: инструмент удаления веток недоступен |
 
 ## PR
 
 | PR | Назначение | Состояние на срез | Проверки / ограничения | Решение |
 |---|---|---|---|---|
 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0 reconciliation sync | Open, mergeable по GitHub на момент чтения | Два GitHub Actions check runs успешны 08.12.2026; независимого review submission нет. В теле PR указано не сливать до устранения P0/P1 и фиксации review | Оставить открытым |
-| [#24](https://github.com/SarvasGD/Projects/pull/24) | Rival Knight Stage 2 — GDD | Open, mergeable | В описании прямо указано: merge только после подтверждения владельца | Оставить открытым |
-| [#25](https://github.com/SarvasGD/Projects/pull/25) | Rival Knight Stage 3 — TDD | Open, mergeable | Зависит от Stage 2; diff содержит предшествующий этап | Оставить открытым до интеграции #24 |
-| [#27](https://github.com/SarvasGD/Projects/pull/27) | Rival Knight Stage 4 — ТЗ | Open, mergeable | Зависит от Stage 3; diff содержит предыдущие этапы | Оставить открытым до интеграции #25 |
+| [#24](https://github.com/SarvasGD/Projects/pull/24) | Rival Knight Stage 2 — GDD | Open, mergeable | В описании прямо указано: merge только после подтверждения владельца. Check runs и commit statuses на текущем HEAD не обнаружены (combined status pending) | Оставить открытым |
+| [#25](https://github.com/SarvasGD/Projects/pull/25) | Rival Knight Stage 3 — TDD | Open, mergeable | Зависит от Stage 2; diff содержит предшествующий этап. Check runs и commit statuses на текущем HEAD не обнаружены (combined status pending) | Оставить открытым до интеграции #24 |
+| [#27](https://github.com/SarvasGD/Projects/pull/27) | Rival Knight Stage 4 — ТЗ | Open, mergeable | Зависит от Stage 3; diff содержит предыдущие этапы. Check runs и commit statuses на текущем HEAD не обнаружены (combined status pending) | Оставить открытым до интеграции #25 |
+
+## Закрытые PR и сохранённая история
+
+- **Слиты:** PR #1–14, #16–18, #20–23 и #26. В частности, #20–23 интегрировали этапы 8–11 ChessKeep; #26 — последующую очистку тестовых узлов ProfileManager.
+- **Закрыт без слияния:** PR #15 (Organizer v0.4.0). Его ветка всё ещё существует и содержит 51 коммит ahead относительно старого merge-base; она сохранена для сравнения, а не признана ненужной.
+- **Открыты:** #19, #24, #25, #27 — см. таблицу выше.
 
 ## Подтверждённые зависимости
 
@@ -41,5 +47,5 @@
 
 - Список веток и PR получен из GitHub на дату среза; новые изменения после неё требуют обновления реестра.
 - Список тегов не подтверждён: доступный GitHub endpoint для refs/tags вернул 404. Это не доказательство отсутствия тегов.
-- Для `probe/edit-access-check` необходимо отдельное чтение трёх коммитов, прежде чем менять статус.
+- `probe/edit-access-check` проверена по трём commit message: это завершённые временные проверки доступа/обновления/удаления, итогового файлового diff нет.
 - Удаление веток в рамках этой вехи не выполнялось.

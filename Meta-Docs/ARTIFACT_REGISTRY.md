@@ -7,6 +7,7 @@
 | Артефакт | Статус | Назначение |
 |---|---|---|
 | `README.md` (корень Projects) | Canonical | Новая общая точка входа и навигация |
+| `Meta-Docs/README.md` | Canonical | Индекс общих Meta-Docs и правило их применения |
 | `Meta-Docs/PROJECT_REGISTRY.md` | Canonical | Состав проектов, стадии, статусы и точки входа |
 | `Meta-Docs/BRANCH_REGISTRY.md` | Canonical | Снимок веток, PR и зависимостей |
 | `Meta-Docs/ARTIFACT_REGISTRY.md` | Canonical | Карта источников истины и классификация мета-артефактов |
