@@ -1,51 +1,52 @@
 # Реестр веток и Pull Request
 
-**Срез:** 10.12.2026. Репозиторий: `SarvasGD/Projects`, base: `main` (`594f6e906a67`, до организационных коммитов этой вехи). Ahead/behind указаны относительно этого снимка main; последующие коммиты с Meta-Docs увеличивают behind на число новых общих коммитов. Сравнение не заменяет смысловой анализ diff.
+**Срез:** 10.12.2026. **Репозиторий:** SarvasGD/Projects. **main:** `6c95596a2534a9d88cf7dd8a8bf0ef6f6cc64b9e`. Ниже ahead/behind посчитаны непосредственно относительно этого HEAD.
+
+## Текущее состояние
+
+- В списке GitHub: 6 веток всего — main и 5 рабочих.
+- Открыт только один PR: #19 (Google Search AI Chat Organizer v0.6.0).
+- Рабочих веток для завершённых этапов Rival Knight Stage 2–4 в текущем списке GitHub больше нет после последовательного merge #24 → #25 → #27.
+- Одна рабочая ветка активна; четыре ветки проверены и готовы к удалению.
+- Настройка репозитория `delete_branch_on_merge` возвращает `false`. Текущий набор GitHub-инструментов не предоставляет операцию DELETE для refs: физическое удаление четырёх кандидатов не выполнено и не должно обозначаться как завершённое.
 
 ## Ветки
 
-| Ветка | HEAD (короткий SHA) | Ahead / behind | Связанный PR | Уникальное содержимое / наблюдение | Решение |
-|---|---:|---:|---|---|---|
-| `main` | `594f6e906a67` | — | — | Default branch; рабочая история монорепозитория | Сохранить |
-| `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 361 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | 14 файлов Organizer: код, тесты, README, архитектура и roadmap. Ветка diverged; содержимое не интегрировано автоматически | Сохранить до смыслового сравнения и извлечения решений |
-| `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 368 | Нет открытого PR | 13 файлов Organizer, включая отдельный Playwright E2E; diverged относительно v0.6.0 | Сохранить до смыслового сравнения; возможен исторический/поддерживающий статус |
-| `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 341 | Нет открытого PR | HEAD является предком main: уникальных коммитов поверх main нет | Полностью интегрирована; кандидат на удаление. Не удалена: доступный GitHub-инструментарий не предоставляет безопасную операцию удаления ветки |
-| `feature/rkms-stage-2-gdd` | `2044568af669` | 2 / 194 | [#24](https://github.com/SarvasGD/Projects/pull/24) | GDD и обновлённый план проекта | Сохранить; ждать подтверждения владельца на интеграцию |
-| `feature/rkms-stage-3-tdd` | `d65c34e883a4` | 3 / 194 | [#25](https://github.com/SarvasGD/Projects/pull/25) | На 1 коммит впереди Stage 2; добавляет TDD и обновляет план | Сохранить; stacked branch, интегрировать после Stage 2 |
-| `feature/rkms-stage-4-tz` | `827e5700f9e7` | 5 / 194 | [#27](https://github.com/SarvasGD/Projects/pull/27) | На 2 коммита впереди Stage 3; добавляет ТЗ кор-прототипа и обновляет план | Сохранить; stacked branch, интегрировать после Stage 3 |
-| `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 229 | [#19](https://github.com/SarvasGD/Projects/pull/19) | v0.6.0 Organizer: reconciliation sync, импорт, защита identity и обновлённые docs | Сохранить; требуется независимое ревью и актуальная проверка CI перед интеграцией |
-| `probe/edit-access-check` | `32132639cea5` | 3 / 199 | Нет | Три commit message прямо называют временные тесты доступа, обновления и удаления файла; последний probe удаляет тестовый файл. Сравнение не показывает итогового файлового diff | Кандидат на удаление: временная проверка завершена, итоговых изменений нет. Не удалена: инструмент удаления веток недоступен |
+| Ветка | HEAD | Ahead / behind | Связанный PR | Содержимое / решение | Статус |
+|---|---|---:|---|---|---|
+| `main` | `6c95596a2534` | — | — | Основная ветка; документы этапов Rival Knight 2–4 и новый branch lifecycle включены | **active / canonical** |
+| `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 256 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0: reconciliation sync, импорт, identity hardening, tests/docs. CI на HEAD прошёл; независимого review submission нет. В проектном регламенте merge заблокирован до review и разбора P0/P1 | **active / review gate** |
+| `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 388 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. Владелец прямо зафиксировал, что PR #15 заменён PR #16 (v0.4.1), который был слит; затем появились v0.4.2/v0.4.3 и текущий PR v0.6.0. Не вливать старый код/документацию повторно | **superseded / ready for deletion** |
+| `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 395 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей. Старые Playwright config/E2E (3 сценария) и старый content.js заменены актуальными smoke/Chromium проверками и последующей реализацией. Не вливать повторно | **superseded / ready for deletion** |
+| `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 368 | Нет | HEAD полностью позади main; ahead=0, diff по файлам пустой. Уникальной работы нет | **merged/contained / ready for deletion** |
+| `probe/edit-access-check` | `32132639cea5` | 3 / 226 | Нет | Три временных probe-коммита для проверки доступа, update и delete. Итоговое дерево совпадает с main (diff по файлам пустой), активной задачи/PR нет | **temporary probe completed / ready for deletion** |
 
-## PR
+### Завершённые ветки Rival Knight
 
-| PR | Назначение | Состояние на срез | Проверки / ограничения | Решение |
-|---|---|---|---|---|
-| [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0 reconciliation sync | Open, mergeable по GitHub на момент чтения | Два GitHub Actions check runs успешны 08.12.2026; независимого review submission нет. В теле PR указано не сливать до устранения P0/P1 и фиксации review | Оставить открытым |
-| [#24](https://github.com/SarvasGD/Projects/pull/24) | Rival Knight Stage 2 — GDD | Open, mergeable | В описании прямо указано: merge только после подтверждения владельца. Check runs и commit statuses на текущем HEAD не обнаружены (combined status pending) | Оставить открытым |
-| [#25](https://github.com/SarvasGD/Projects/pull/25) | Rival Knight Stage 3 — TDD | Open, mergeable | Зависит от Stage 2; diff содержит предшествующий этап. Check runs и commit statuses на текущем HEAD не обнаружены (combined status pending) | Оставить открытым до интеграции #24 |
-| [#27](https://github.com/SarvasGD/Projects/pull/27) | Rival Knight Stage 4 — ТЗ | Open, mergeable | Зависит от Stage 3; diff содержит предыдущие этапы. Check runs и commit statuses на текущем HEAD не обнаружены (combined status pending) | Оставить открытым до интеграции #25 |
+| Ветка | PR | Merge SHA | Текущее состояние |
+|---|---:|---|---|
+| `feature/rkms-stage-2-gdd` | [#24](https://github.com/SarvasGD/Projects/pull/24) | `bea3d28669fa540718a6adc9ee7757e894edb1d3` | PR merged. В актуальном списке refs ветка отсутствует |
+| `feature/rkms-stage-3-tdd` | [#25](https://github.com/SarvasGD/Projects/pull/25) | `d341fcd92839a9f4b3f7c9759527d799c5b6d3d2` | PR merged после #24. В актуальном списке refs ветка отсутствует |
+| `feature/rkms-stage-4-tz` | [#27](https://github.com/SarvasGD/Projects/pull/27) | `5971bf7bc671e76c43360e3354c08be3a47128e6` | PR merged после #25. В актуальном списке refs ветка отсутствует |
 
-## Закрытые PR и сохранённая история
+## Pull Requests
 
-- **Слиты:** PR #1–14, #16–18, #20–23 и #26. В частности, #20–23 интегрировали этапы 8–11 ChessKeep; #26 — последующую очистку тестовых узлов ProfileManager.
-- **Закрыт без слияния:** PR #15 (Organizer v0.4.0). Его ветка всё ещё существует и содержит 51 коммит ahead относительно старого merge-base; она сохранена для сравнения, а не признана ненужной.
-- **Открыты:** #19, #24, #25, #27 — см. таблицу выше.
+| PR | Назначение | Состояние | Проверки / ограничения |
+|---|---|---|---|
+| [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0 reconciliation sync | **Open**; head `7ffe532a9479897082892eed5a6109e120a758ad` | Два CI check runs завершились success 08.12.2026: 66/66 DOM tests + Playwright Chromium. Review submissions и review threads отсутствуют. Проектный регламент запрещает merge до фактического независимого adversarial review и устранения P0/P1. Оставить активным |
+| [#24](https://github.com/SarvasGD/Projects/pull/24) | Rival Knight Stage 2 — GDD | **Merged** 10.12.2026 | Merge SHA `bea3d28669fa540718a6adc9ee7757e894edb1d3` |
+| [#25](https://github.com/SarvasGD/Projects/pull/25) | Rival Knight Stage 3 — TDD | **Merged** 10.12.2026 | Merge SHA `d341fcd92839a9f4b3f7c9759527d799c5b6d3d2`; после #24 |
+| [#27](https://github.com/SarvasGD/Projects/pull/27) | Rival Knight Stage 4 — ТЗ | **Merged** 10.12.2026 | Merge SHA `5971bf7bc671e76c43360e3354c08be3a47128e6`; после #25 |
 
-## Подтверждённые зависимости
+## Решение по cleanup
 
-- `feature/rkms-stage-3-tdd` построена непосредственно поверх `feature/rkms-stage-2-gdd`: сравнение показало +1 коммит и только TDD/план.
-- `feature/rkms-stage-4-tz` построена поверх `feature/rkms-stage-3-tdd`: сравнение показало +2 коммита и только ТЗ/план.
-- Порядок интеграции: **PR #24 → PR #25 → PR #27**. Не менять base и не объединять их в произвольном порядке.
-- Старые Organizer-ветки diverged относительно v0.6.0 и содержат самостоятельные изменения. Их нельзя удалять только по признаку большого behind.
-- `feature/prototype-v0.4.1-live-dom-audit` не содержит уникальных коммитов относительно main; удаление технически безопасно по содержимому, но сейчас недоступно через подключённый GitHub API.
+Четыре ветки со статусом ready for deletion проверены по текущему main, PR, commit graph и итоговому файловому diff. Ни одна не является открытой PR-веткой или заявленной активной зависимостью. Их удаление является следующим штатным шагом cleanup.
 
-## Остальные репозитории
+**Физически не удалены:** в подключённом GitHub toolset нет delete-branch/delete-ref действия. Чтение GitHub API подтверждает список веток, но доступный fetch — только GET; update_ref умеет перемещать ветку, а не удалять её, поэтому не используется как имитация удаления. Repository setting `delete_branch_on_merge=false`; изменить настройки репозитория через текущий toolset также нельзя. При появлении поддерживаемого удаления удалить четыре refs выше и обновить этот реестр. Не оставлять их как активные рабочие ветки и не создавать новые ветки взамен до реальной необходимости.
 
-В доступных отдельных репозиториях `CV`, `Hero_Defence`, `Pixel-Wars`, `Communication_module` обнаружена только ветка `main`; открытых PR на момент аудита нет.
+## Прочие сведения
 
-## Ограничения снимка
-
-- Список веток и PR получен из GitHub на дату среза; новые изменения после неё требуют обновления реестра.
-- Перечень тегов через GitHub matching-refs проверен: возвращён пустой список (`[]`), на момент снимка тегов нет.
-- `probe/edit-access-check` проверена по трём commit message: это завершённые временные проверки доступа/обновления/удаления, итогового файлового diff нет.
-- Удаление веток в рамках этой вехи не выполнялось.
+- PR #15 закрыт без merge и заменён PR #16; владелец оставил явное подтверждение superseded. PR #16, #17 и #18 слиты в main.
+- На merge PR #24/#25/#27 GitHub подтвердил `merged=true`; все три изменения документальные (Markdown). Для их HEAD workflow/check runs не найдено.
+- Иные доступные отдельные репозитории CV, Hero_Defence, Pixel-Wars и Communication_module ранее были проверены: только main, открытых PR не обнаружено. Эта запись относится к снимку предыдущего аудита и не утверждает свежую ревизию их веток.
+- Ahead/behind — вспомогательная метрика. Само по себе большое число behind не решает судьбу ветки; решение основано на актуальной задаче, PR/dependencies и судьбе уникального diff.
