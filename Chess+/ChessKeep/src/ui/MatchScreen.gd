@@ -7,6 +7,7 @@ const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const ChessAIScript = preload("res://src/ai/ChessAI.gd")
+const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
@@ -41,6 +42,7 @@ var black_setup
 var merged_board
 var battle_engine
 var ai_controller
+var bot_director
 var ai_opponent_enabled: bool = false
 var ai_rating: int = 1200
 var promotion_dialog: Window
@@ -58,6 +60,7 @@ var handover_action: String = ""
 
 func _ready() -> void:
 	match_config = MatchConfigScript.new()
+	bot_director = BotDirectorScript.new()
 	game_state_machine = GameStateMachineScript.new()
 	collision_resolver = CollisionResolverScript.new()
 	game_state_machine.game_over.connect(_on_game_over)
@@ -479,15 +482,69 @@ func _on_ready_pressed() -> void:
 		return
 
 	if active_color == "w":
-		var handover_text: String = (
-			"Белая расстановка сохранена. Создайте расстановку Чёрных; в Фазе 2 ими будет управлять ИИ."
-			if ai_opponent_enabled
-			else "Белая расстановка сохранена. Передайте устройство игроку за Чёрных."
+		if ai_opponent_enabled:
+			_build_ai_black_setup()
+			return
+		_show_handover(
+			"Белая расстановка сохранена. Передайте устройство игроку за Чёрных.",
+			"Игрок за Чёрных — начать",
+			"BLACK_SETUP"
 		)
-		var handover_button_text: String = "Расставить Чёрных" if ai_opponent_enabled else "Игрок за Чёрных — начать"
-		_show_handover(handover_text, handover_button_text, "BLACK_SETUP")
 	else:
 		_run_hotseat_collision_check()
+
+
+
+func _build_ai_black_setup() -> void:
+	# The human attacks as White; the AI builds its Black defender blindly.
+	var bot_result: Dictionary = bot_director.build_setup(
+		"b",
+		match_config.get_moves_limit_for("b"),
+		false,
+		null
+	)
+	if not bool(bot_result.get("ok", false)):
+		status_label.text = "Не удалось построить позицию ИИ: %s" % str(bot_result.get("error", "неизвестная ошибка"))
+		return
+
+	black_setup = bot_result["setup"]
+	setup_engine = black_setup
+	board_model = black_setup.board_model
+	active_color = "b"
+	selected_piece_id = ""
+	selected_moves.clear()
+	match_config.is_defender_visible = false
+	var selection_text: String = "слепой случайный пресет"
+	status_label.text = "ИИ построил Чёрных: %s (%d ходов, %s)." % [
+		str(bot_result.get("archetype", "")),
+		match_config.get_moves_limit_for("b"),
+		selection_text
+	]
+	board_view.set_board_state(board_model, active_color, false, "", [])
+	_refresh_history()
+	_refresh_controls()
+	_refresh_view()
+
+	if not game_state_machine.complete_setup_phase("b"):
+		status_label.text = "Не удалось завершить фазу расстановки ИИ."
+		return
+	_run_hotseat_collision_check()
+
+
+func _activate_white_paradox_repair() -> void:
+	handover_overlay.visible = false
+	active_color = "w"
+	setup_engine = white_setup
+	board_model = white_setup.board_model
+	# GDD requires the White side to repair the paradox without seeing Black.
+	match_config.is_defender_visible = false
+	selected_piece_id = ""
+	selected_moves.clear()
+	status_label.text = "Конфликт геометрии: снимите шах со своего короля!"
+	_refresh_view()
+	_refresh_history()
+	_refresh_controls()
+	_refresh_paradox_validation()
 
 
 func _run_hotseat_collision_check() -> void:
@@ -501,11 +558,14 @@ func _run_hotseat_collision_check() -> void:
 func _handle_completed_collision(result: String) -> void:
 	var current_state: int = game_state_machine.current_state
 	if current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
-		_show_handover(
-			"Конфликт геометрии: взаимный шах. Передайте устройство игроку за Белых для исправления позиции.",
-			"Вернуться к исправлению Белым",
-			"WHITE_REPAIR"
-		)
+		if ai_opponent_enabled:
+			_activate_white_paradox_repair()
+		else:
+			_show_handover(
+				"Конфликт геометрии: взаимный шах. Передайте устройство игроку за Белых для исправления позиции.",
+				"Вернуться к исправлению Белым",
+				"WHITE_REPAIR"
+			)
 		_refresh_controls()
 		return
 
@@ -578,18 +638,7 @@ func _on_handover_continue_pressed() -> void:
 	elif handover_action == "WHITE_REPAIR":
 		if game_state_machine.current_state != GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
 			return
-		handover_overlay.visible = false
-		active_color = "w"
-		setup_engine = white_setup
-		board_model = white_setup.board_model
-		match_config.is_defender_visible = false
-		selected_piece_id = ""
-		selected_moves.clear()
-		status_label.text = "Конфликт геометрии: снимите шах со своего короля!"
-		_refresh_view()
-		_refresh_history()
-		_refresh_controls()
-		_refresh_paradox_validation()
+		_activate_white_paradox_repair()
 	handover_action = ""
 
 
@@ -846,7 +895,7 @@ func _on_ai_enabled_toggled(enabled: bool) -> void:
 	ai_opponent_enabled = enabled and hotseat_mode
 	ai_rating_slider.editable = ai_opponent_enabled
 	if ai_opponent_enabled:
-		status_label.text = "ИИ будет играть за Чёрных в Фазе 2. Расстановка обеих сторон пока ручная."
+		status_label.text = "ИИ строит позицию Чёрных в Фазе 1 и играет за Чёрных в Фазе 2."
 	else:
 		status_label.text = "Локальная дуэль: обе стороны управляются игроками."
 	_refresh_view()

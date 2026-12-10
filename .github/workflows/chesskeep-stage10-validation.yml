@@ -1,0 +1,39 @@
+name: Chess Keep Stage 10 Validation
+
+on:
+  push:
+    branches:
+      - feature/chesskeep-stage-10-bot-director
+    paths:
+      - "Chess+/ChessKeep/**"
+      - ".github/workflows/chesskeep-stage10-validation.yml"
+  pull_request:
+    branches:
+      - feature/chesskeep-stage-9-ai
+    paths:
+      - "Chess+/ChessKeep/**"
+      - ".github/workflows/chesskeep-stage10-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  godot-stage10:
+    name: Godot import and focused Phase 1 bot validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Import and parse project
+        run: godot --headless --path "Chess+/ChessKeep" --editor --quit
+
+      - name: Validate Phase 1 bot presets, selection and paradox handling
+        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage10-only
