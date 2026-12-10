@@ -14,7 +14,7 @@
 
 | Ветка | HEAD | Ahead / behind | Связанный PR | Содержимое / решение | Статус |
 |---|---|---:|---|---|---|
-| `main` | `6c95596a2534` | — | — | Основная ветка; документы этапов Rival Knight 2–4 и новый branch lifecycle включены | **active / canonical** |
+| `main` | `6931d853ee3d` | — | — | Основная ветка; документы этапов Rival Knight 2–4, общий lifecycle веток и правило прямой работы закреплённых исполнителей включены | **active / canonical** |
 | `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 256 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0: reconciliation sync, импорт, identity hardening, tests/docs. CI на HEAD прошёл; независимого review submission нет. В проектном регламенте merge заблокирован до review и разбора P0/P1 | **active / review gate** |
 | `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 388 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. Владелец прямо зафиксировал, что PR #15 заменён PR #16 (v0.4.1), который был слит; затем появились v0.4.2/v0.4.3 и текущий PR v0.6.0. Не вливать старый код/документацию повторно | **superseded / ready for deletion** |
 | `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 395 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей. Старые Playwright config/E2E (3 сценария) и старый content.js заменены актуальными smoke/Chromium проверками и последующей реализацией. Не вливать повторно | **superseded / ready for deletion** |
