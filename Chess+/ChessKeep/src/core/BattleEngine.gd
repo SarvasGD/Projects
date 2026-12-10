@@ -1,237 +1,210 @@
 extends RefCounted
 class_name BattleEngine
 
-## Standard chess rules for Phase 2. Movement geometry is read from pieces_db.json;
-## this engine owns turn order, legal-move filtering, special moves, draw rules and clocks.
+## Phase 2 rules engine. Move generation is data-driven; classic special rules are
+## applied only to the six standard chess piece IDs.
 
+const BoardModelScript = preload("res://src/core/BoardModel.gd")
 const WinConditionEvaluatorScript = preload("res://src/core/WinConditionEvaluator.gd")
 
 const WHITE: String = "w"
 const BLACK: String = "b"
+const STARTING_CLOCK_SECONDS: float = 180.0
+const CLOCK_INCREMENT_SECONDS: float = 2.0
+const NO_SQUARE: Vector2i = Vector2i(-1, -1)
 const PROMOTION_TYPES: Array[String] = ["queen", "rook", "bishop", "knight"]
-const DEFAULT_CLOCK_SECONDS: float = 180.0
-const DEFAULT_INCREMENT_SECONDS: float = 2.0
 
-signal clock_updated(white_seconds: float, black_seconds: float, active_color: String)
-signal turn_changed(active_color: String)
-signal game_finished(result: Dictionary)
+signal turn_management_phase(color: String)
+signal time_updated(white_seconds: float, black_seconds: float)
+signal game_over(result: Dictionary)
 
 var board_model: BoardModel
-var active_color: String = WHITE
-var win_condition_type: String = "CHECKMATE"
-var win_condition_evaluator: WinConditionEvaluator
-var initial_clock_seconds: float = DEFAULT_CLOCK_SECONDS
-var increment_seconds: float = DEFAULT_INCREMENT_SECONDS
-var clock_seconds: Dictionary = {"w": DEFAULT_CLOCK_SECONDS, "b": DEFAULT_CLOCK_SECONDS}
-var clock_running: bool = true
-
-var en_passant_target: Vector2i = Vector2i(-1, -1)
-var en_passant_pawn_id: String = ""
+var side_to_move: String = WHITE
+var en_passant_target: Vector2i = NO_SQUARE
 var halfmove_clock: int = 0
 var fullmove_number: int = 1
-var last_move_info: Dictionary = {}
 var move_history: Array[Dictionary] = []
-var repetition_counts: Dictionary = {}
-var is_finished: bool = false
-var last_result: Dictionary = {}
+var last_move: Dictionary = {}
+var position_counts: Dictionary = {}
+var current_status: String = WinConditionEvaluatorScript.ONGOING
+var win_condition_type: String = "CHECKMATE"
+var is_in_check: bool = false
+var is_game_over: bool = false
+var game_over_result: Dictionary = {}
+var clock_remaining: Dictionary = {
+	WHITE: STARTING_CLOCK_SECONDS,
+	BLACK: STARTING_CLOCK_SECONDS
+}
+
+var _win_condition_evaluator = WinConditionEvaluatorScript.new()
 
 
-func _init(
-	existing_board: BoardModel = null,
-	condition_type: String = "CHECKMATE",
-	clock_seconds_per_side: float = DEFAULT_CLOCK_SECONDS,
-	increment_per_move: float = DEFAULT_INCREMENT_SECONDS,
-	evaluate_initial_position: bool = true
-) -> void:
+func _init(existing_board: BoardModel = null, initial_side_to_move: String = WHITE) -> void:
 	board_model = existing_board
-	win_condition_type = condition_type
-	initial_clock_seconds = maxf(1.0, clock_seconds_per_side)
-	increment_seconds = maxf(0.0, increment_per_move)
-	clock_seconds = {"w": initial_clock_seconds, "b": initial_clock_seconds}
-	win_condition_evaluator = WinConditionEvaluatorScript.new()
-	if board_model != null:
-		_record_current_position()
-		on_turn_management_phase(active_color)
-		clock_updated.emit(clock_seconds[WHITE], clock_seconds[BLACK], active_color)
-		if evaluate_initial_position:
-			var initial_outcome: Dictionary = win_condition_evaluator.evaluate(self, win_condition_type)
-			if bool(initial_outcome.get("finished", false)):
-				_finish(initial_outcome)
+	if initial_side_to_move == WHITE or initial_side_to_move == BLACK:
+		side_to_move = initial_side_to_move
+	if board_model == null or not board_model.databases_loaded:
+		current_status = "INVALID_POSITION"
+		is_game_over = true
+		game_over_result = {
+			"status": current_status,
+			"winner_color": "",
+			"is_game_over": true
+		}
+		return
+
+	position_counts[_position_key()] = 1
+	_refresh_status()
 
 
-## Required turn-management extension point. Stage 8 deliberately leaves it empty.
-func on_turn_management_phase(_side: String) -> void:
-	pass
+## Returns all legal moves for the side to move, or the legal moves of one piece.
+## Every move contains Vector2i values in "from" and "to" and a stable "piece_id".
+func get_legal_moves(piece_id: String = "") -> Array[Dictionary]:
+	if is_game_over:
+		return []
+	if not piece_id.is_empty():
+		return get_legal_moves_for_piece(piece_id)
+	return _get_legal_moves_for_color(side_to_move)
 
 
-func get_legal_moves(piece_id: String) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	if board_model == null or is_finished:
-		return result
-	var piece: BoardModel.PieceInstance = board_model.get_piece(piece_id)
-	if piece == null or piece.color != active_color:
-		return result
-	for move in _get_legal_moves_for_piece(piece, active_color):
-		result.append(move["to"])
-	return result
+func get_legal_moves_for_color(piece_color: String) -> Array[Dictionary]:
+	if is_game_over or piece_color != side_to_move:
+		return []
+	return _get_legal_moves_for_color(piece_color)
 
 
-func get_legal_move_records(piece_id: String) -> Array[Dictionary]:
+func get_legal_moves_for_piece(piece_id: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if board_model == null or is_finished:
+	if is_game_over or board_model == null:
 		return result
-	var piece: BoardModel.PieceInstance = board_model.get_piece(piece_id)
-	if piece == null or piece.color != active_color:
+
+	var piece = board_model.get_piece(piece_id)
+	if piece == null or piece.color != side_to_move:
 		return result
-	return _expand_promotion_choices(_get_legal_moves_for_piece(piece, active_color))
 
+	var pseudo_moves: Array[Dictionary] = _generate_pseudo_legal_moves(piece)
+	for candidate in pseudo_moves:
+		if bool(candidate.get("is_castling", false)) and not _is_castling_path_safe(candidate):
+			continue
 
-## Full move records preserve all four promotion choices for clients such as ChessAI.
-func get_all_legal_moves(color: String) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if board_model == null or is_finished or (color != WHITE and color != BLACK):
-		return result
-	for piece in board_model.get_pieces_for_color(color):
-		result.append_array(_expand_promotion_choices(_get_legal_moves_for_piece(piece, color)))
-	return result
+		var simulated_board: BoardModel = _duplicate_board(board_model)
+		if simulated_board == null:
+			continue
+		if not _apply_move_to_board(simulated_board, candidate, "queen"):
+			continue
 
+		var original_board: BoardModel = board_model
+		board_model = simulated_board
+		var king_is_safe: bool = not is_king_attacked(piece.color)
+		board_model = original_board
 
-func _expand_promotion_choices(moves: Array[Dictionary]) -> Array[Dictionary]:
-	var expanded: Array[Dictionary] = []
-	for move in moves:
-		if _is_promotion_move(move):
-			for promotion_type in PROMOTION_TYPES:
-				var promoted_move: Dictionary = move.duplicate(true)
-				promoted_move["promotion_type"] = promotion_type
-				expanded.append(promoted_move)
-		else:
-			var ordinary_move: Dictionary = move.duplicate(true)
-			ordinary_move["promotion_type"] = ""
-			expanded.append(ordinary_move)
-	return expanded
-
-
-func _get_legal_moves_for_piece(piece: BoardModel.PieceInstance, color: String) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if piece == null or piece.color != color:
-		return result
-	for candidate in _get_pseudo_legal_moves(piece):
-		if _leaves_king_safe(candidate, color):
+		if king_is_safe:
 			result.append(candidate)
 	return result
 
 
-## Commits one fully legal move. Promotion must be explicitly selected by the UI.
-func try_move(piece_id: String, target: Vector2i, promotion_type: String = "") -> bool:
-	if board_model == null or is_finished or not clock_running:
+func get_legal_destinations(piece_id: String) -> Array[Vector2i]:
+	var destinations: Array[Vector2i] = []
+	for move in get_legal_moves_for_piece(piece_id):
+		var target: Vector2i = move["to"]
+		if not destinations.has(target):
+			destinations.append(target)
+	return destinations
+
+
+## Commits a move by piece ID and destination. Promotion defaults to a queen.
+func try_move(piece_id: String, target: Vector2i, promotion_type: String = "queen") -> bool:
+	if is_game_over:
 		return false
-	var piece: BoardModel.PieceInstance = board_model.get_piece(piece_id)
-	if piece == null or piece.color != active_color:
-		return false
-
-	var selected_move: Dictionary = {}
-	for candidate in _get_legal_moves_for_piece(piece, active_color):
-		if candidate["to"] == target:
-			selected_move = candidate
-			break
-	if selected_move.is_empty():
-		return false
-
-	var is_promotion: bool = piece.type_id == "pawn" and _is_promotion_rank(target.y, piece.color)
-	if is_promotion and not PROMOTION_TYPES.has(promotion_type):
-		return false
-	if not is_promotion:
-		promotion_type = ""
-
-	var mover_color: String = active_color
-	var mover_was_pawn: bool = piece.type_id == "pawn"
-	var was_capture: bool = not str(selected_move.get("capture_piece_id", "")).is_empty()
-	var move_record: Dictionary = selected_move.duplicate(true)
-	move_record["promotion_type"] = promotion_type
-	move_record["notation"] = _move_to_uci(selected_move, promotion_type)
-
-	if not _apply_move_to_board(selected_move, promotion_type):
-		return false
-
-	if mover_was_pawn or was_capture:
-		halfmove_clock = 0
-	else:
-		halfmove_clock += 1
-	if mover_color == BLACK:
-		fullmove_number += 1
-
-	clock_seconds[mover_color] = float(clock_seconds[mover_color]) + increment_seconds
-	active_color = _opposite(mover_color)
-	last_move_info = move_record
-	move_history.append(move_record)
-	_record_current_position()
-	on_turn_management_phase(active_color)
-	turn_changed.emit(active_color)
-	clock_updated.emit(clock_seconds[WHITE], clock_seconds[BLACK], active_color)
-
-	var outcome: Dictionary = win_condition_evaluator.evaluate(self, win_condition_type)
-	if bool(outcome.get("finished", false)):
-		_finish(outcome)
-	return true
-
-
-## Advances the active player's clock. Called by MatchScreen._process(delta).
-func tick_clock(delta: float) -> void:
-	if not clock_running or is_finished or delta <= 0.0:
-		return
-	clock_seconds[active_color] = maxf(0.0, float(clock_seconds[active_color]) - delta)
-	clock_updated.emit(clock_seconds[WHITE], clock_seconds[BLACK], active_color)
-	if float(clock_seconds[active_color]) <= 0.0:
-		var timeout_result: Dictionary = win_condition_evaluator.evaluate_timeout(self, active_color)
-		_finish(timeout_result)
-
-
-func can_claim_fifty_move_draw() -> bool:
-	return not is_finished and halfmove_clock >= 100
-
-
-func can_claim_threefold_repetition() -> bool:
-	return not is_finished and get_current_position_repetition_count() >= 3
-
-
-func can_claim_draw_by_rule() -> bool:
-	return can_claim_fifty_move_draw() or can_claim_threefold_repetition()
-
-
-func claim_draw_by_rule() -> bool:
-	if is_finished:
-		return false
-	if can_claim_fifty_move_draw():
-		_finish({"finished": true, "draw": true, "reason": "FIFTY_MOVE_DRAW", "winner_color": ""})
-		return true
-	if can_claim_threefold_repetition():
-		_finish({"finished": true, "draw": true, "reason": "THREEFOLD_REPETITION", "winner_color": ""})
-		return true
+	for move in get_legal_moves_for_piece(piece_id):
+		if move["to"] != target:
+			continue
+		if bool(move.get("is_promotion", false)) and not PROMOTION_TYPES.has(promotion_type):
+			return false
+		return _commit_move(move, promotion_type)
 	return false
 
 
-func is_king_attacked(color: String) -> bool:
-	if board_model == null or (color != WHITE and color != BLACK):
+## Commits a previously generated move after revalidating it against the current board.
+## This is the stable entry point intended for ChessAI and future controllers.
+func play_move(move: Dictionary, promotion_type: String = "queen") -> bool:
+	var piece_id: String = str(move.get("piece_id", ""))
+	var target: Variant = move.get("to", NO_SQUARE)
+	if typeof(target) != TYPE_VECTOR2I:
 		return false
-	for royal_piece in board_model.get_pieces_for_color(color):
+	return try_move(piece_id, target, promotion_type)
+
+
+func on_turn_management_phase(_color: String) -> void:
+	# Intentionally empty in the classic ruleset. Future variants hook economy here.
+	pass
+
+
+func tick(delta: float) -> void:
+	if is_game_over or delta <= 0.0:
+		return
+	var remaining: float = maxf(0.0, get_clock_seconds(side_to_move) - delta)
+	clock_remaining[side_to_move] = remaining
+	time_updated.emit(
+		get_clock_seconds(WHITE),
+		get_clock_seconds(BLACK)
+	)
+	if remaining <= 0.0:
+		var timeout_result: Dictionary = _win_condition_evaluator.evaluate_timeout(board_model, side_to_move)
+		timeout_result["flagged_color"] = side_to_move
+		_finish_game(timeout_result)
+
+
+func get_clock_seconds(piece_color: String) -> float:
+	return float(clock_remaining.get(piece_color, 0.0))
+
+
+func can_claim_threefold_repetition() -> bool:
+	return not is_game_over and int(position_counts.get(_position_key(), 0)) >= 3
+
+
+func claim_threefold_repetition() -> bool:
+	if not can_claim_threefold_repetition():
+		return false
+	_finish_game({
+		"status": WinConditionEvaluatorScript.DRAW_REPETITION,
+		"winner_color": "",
+		"is_game_over": true
+	})
+	return true
+
+
+func can_claim_fifty_move_draw() -> bool:
+	return not is_game_over and halfmove_clock >= 100
+
+
+func claim_fifty_move_draw() -> bool:
+	if not can_claim_fifty_move_draw():
+		return false
+	_finish_game({
+		"status": WinConditionEvaluatorScript.DRAW_FIFTY_MOVE,
+		"winner_color": "",
+		"is_game_over": true
+	})
+	return true
+
+
+## Returns true when any royal footprint cell belonging to color is attacked.
+func is_king_attacked(piece_color: String) -> bool:
+	if board_model == null or (piece_color != WHITE and piece_color != BLACK):
+		return false
+
+	var attacking_color: String = BLACK if piece_color == WHITE else WHITE
+	for royal_piece in board_model.get_pieces_for_color(piece_color):
 		var definition: Dictionary = board_model.get_piece_definition(royal_piece.type_id)
 		if not bool(definition.get("is_royal", false)):
 			continue
 		for offset_y in range(royal_piece.size.y):
 			for offset_x in range(royal_piece.size.x):
 				var royal_cell: Vector2i = royal_piece.origin_pos + Vector2i(offset_x, offset_y)
-				if is_square_attacked(royal_cell, _opposite(color)):
+				if is_square_attacked(royal_cell, attacking_color):
 					return true
 	return false
-
-
-func get_king_square(color: String) -> Vector2i:
-	if board_model == null:
-		return Vector2i(-1, -1)
-	for piece in board_model.get_pieces_for_color(color):
-		if bool(board_model.get_piece_definition(piece.type_id).get("is_royal", false)):
-			return piece.origin_pos
-	return Vector2i(-1, -1)
 
 
 func is_square_attacked(target: Vector2i, attacking_color: String) -> bool:
@@ -245,19 +218,461 @@ func is_square_attacked(target: Vector2i, attacking_color: String) -> bool:
 	return false
 
 
-func _piece_attacks_square(attacker: BoardModel.PieceInstance, target: Vector2i) -> bool:
+func get_king_position(piece_color: String) -> Vector2i:
+	if board_model == null:
+		return NO_SQUARE
+	for piece in board_model.get_pieces_for_color(piece_color):
+		var definition: Dictionary = board_model.get_piece_definition(piece.type_id)
+		if bool(definition.get("is_royal", false)):
+			return piece.origin_pos
+	return NO_SQUARE
+
+
+func _commit_move(move: Dictionary, promotion_type: String) -> bool:
+	var piece_id: String = str(move.get("piece_id", ""))
+	var moving_piece = board_model.get_piece(piece_id)
+	if moving_piece == null:
+		return false
+
+	var moving_color: String = moving_piece.color
+	var moving_type: String = moving_piece.type_id
+	var from_position: Vector2i = moving_piece.origin_pos
+	var to_position: Vector2i = move["to"]
+	var captured_position: Vector2i = (
+		move.get("en_passant_capture_position", to_position)
+		if bool(move.get("is_en_passant", false))
+		else to_position
+	)
+	var captured_piece = board_model.get_piece_at(captured_position)
+	var captured_type: String = "" if captured_piece == null else captured_piece.type_id
+
+	turn_management_phase.emit(moving_color)
+	on_turn_management_phase(moving_color)
+
+	if not _apply_move_to_board(board_model, move, promotion_type):
+		return false
+
+	var next_en_passant_target: Vector2i = NO_SQUARE
+	if moving_type == "pawn" and absi(to_position.y - from_position.y) == 2:
+		next_en_passant_target = Vector2i(from_position.x, int((from_position.y + to_position.y) / 2))
+	en_passant_target = next_en_passant_target
+
+	if moving_type == "pawn" or captured_piece != null:
+		halfmove_clock = 0
+	else:
+		halfmove_clock += 1
+
+	var committed_promotion: String = promotion_type if bool(move.get("is_promotion", false)) else ""
+	var uci: String = _square_to_name(from_position) + _square_to_name(to_position)
+	if not committed_promotion.is_empty():
+		var promotion_suffixes: Dictionary = {
+			"queen": "q",
+			"rook": "r",
+			"bishop": "b",
+			"knight": "n"
+		}
+		uci += str(promotion_suffixes.get(committed_promotion, ""))
+
+	var record: Dictionary = {
+		"color": moving_color,
+		"piece_type": moving_type,
+		"from": from_position,
+		"to": to_position,
+		"captured_type": captured_type,
+		"promotion": committed_promotion,
+		"is_en_passant": bool(move.get("is_en_passant", false)),
+		"is_castling": bool(move.get("is_castling", false)),
+		"fullmove_number": fullmove_number,
+		"uci": uci
+	}
+	move_history.append(record)
+	last_move = move.duplicate(true)
+	last_move["from"] = from_position
+	last_move["to"] = to_position
+	last_move["promotion"] = committed_promotion
+
+	if moving_color == BLACK:
+		fullmove_number += 1
+	side_to_move = BLACK if moving_color == WHITE else WHITE
+	clock_remaining[moving_color] = get_clock_seconds(moving_color) + CLOCK_INCREMENT_SECONDS
+
+	var current_key: String = _position_key()
+	position_counts[current_key] = int(position_counts.get(current_key, 0)) + 1
+	_refresh_status()
+	time_updated.emit(
+		get_clock_seconds(WHITE),
+		get_clock_seconds(BLACK)
+	)
+	return true
+
+
+func _refresh_status() -> void:
+	if board_model == null or is_game_over:
+		return
+	if win_condition_type != "CHECKMATE":
+		var variant_result: Dictionary = _win_condition_evaluator.evaluate_variant(win_condition_type, board_model)
+		if bool(variant_result.get("handled", false)):
+			var resolved_variant: Dictionary = variant_result.get("result", {})
+			if bool(resolved_variant.get("is_game_over", false)):
+				_finish_game(resolved_variant)
+				return
+
+	var legal_moves: Array[Dictionary] = _get_legal_moves_for_color(side_to_move)
+	is_in_check = is_king_attacked(side_to_move)
+	var repetition_count: int = int(position_counts.get(_position_key(), 1))
+	var result: Dictionary = _win_condition_evaluator.evaluate_position(
+		board_model,
+		side_to_move,
+		not legal_moves.is_empty(),
+		is_in_check,
+		halfmove_clock,
+		repetition_count
+	)
+	current_status = str(result.get("status", WinConditionEvaluatorScript.ONGOING))
+	if bool(result.get("is_game_over", false)):
+		_finish_game(result)
+
+
+func _finish_game(result: Dictionary) -> void:
+	if is_game_over:
+		return
+	game_over_result = result.duplicate(true)
+	current_status = str(game_over_result.get("status", "GAME_OVER"))
+	is_game_over = true
+	game_over.emit(game_over_result.duplicate(true))
+
+
+func _get_legal_moves_for_color(piece_color: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if board_model == null:
+		return result
+	for piece in board_model.get_pieces_for_color(piece_color):
+		var piece_moves: Array[Dictionary] = get_legal_moves_for_piece(piece.id)
+		for move in piece_moves:
+			result.append(move)
+	return result
+
+
+func _generate_pseudo_legal_moves(piece) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var definition: Dictionary = board_model.get_piece_definition(piece.type_id)
+	if definition.is_empty():
+		return result
+
+	if piece.type_id == "pawn":
+		return _generate_pawn_moves(piece, definition)
+
+	var directional: bool = bool(definition.get("directional_by_color", false))
+	var can_jump: bool = bool(definition.get("can_jump", false))
+	var step_vectors: Variant = definition.get("step_vectors", [])
+	if step_vectors is Array:
+		for vector_data in step_vectors:
+			var offset: Vector2i = _read_vector(vector_data)
+			if directional and piece.color == BLACK:
+				offset.y = -offset.y
+			var target: Vector2i = piece.origin_pos + offset
+			if not board_model.is_inside(target) or not board_model.is_cell_passable(target):
+				continue
+			var occupant = board_model.get_piece_at(target)
+			if occupant != null and (
+				occupant.color == piece.color or _is_royal_piece(occupant)
+			):
+				continue
+			result.append(_make_move(piece, target, occupant != null))
+
+	var slide_vectors: Variant = definition.get("slide_vectors", [])
+	if slide_vectors is Array:
+		for vector_data in slide_vectors:
+			var direction: Vector2i = _read_vector(vector_data)
+			if directional and piece.color == BLACK:
+				direction.y = -direction.y
+			if direction == Vector2i.ZERO:
+				continue
+			var target: Vector2i = piece.origin_pos + direction
+			while board_model.is_inside(target) and board_model.is_cell_passable(target):
+				var occupant = board_model.get_piece_at(target)
+				if occupant == null:
+					result.append(_make_move(piece, target, false))
+				else:
+					if occupant.color != piece.color and not _is_royal_piece(occupant):
+						result.append(_make_move(piece, target, true))
+					if not can_jump:
+						break
+				target += direction
+
+	if piece.type_id == "king":
+		var castling_moves: Array[Dictionary] = _generate_castling_moves(piece)
+		for castling_move in castling_moves:
+			result.append(castling_move)
+	return result
+
+
+func _generate_pawn_moves(piece, definition: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var direction: int = 1 if piece.color == WHITE else -1
+	var step_vectors: Variant = definition.get("step_vectors", [])
+	if step_vectors is Array and not step_vectors.is_empty():
+		var forward: Vector2i = _read_vector(step_vectors[0])
+		if bool(definition.get("directional_by_color", false)) and piece.color == BLACK:
+			forward.y = -forward.y
+		var one_step: Vector2i = piece.origin_pos + forward
+		if board_model.is_inside(one_step) and board_model.is_cell_passable(one_step):
+			if board_model.get_piece_at(one_step) == null:
+				result.append(_make_pawn_move(piece, one_step, false, false, NO_SQUARE))
+
+				var double_step: Variant = definition.get("double_step", {})
+				if double_step is Dictionary and bool(double_step.get("enabled", false)):
+					var start_rows: Variant = double_step.get("starting_rows_by_color", {})
+					var start_row: int = int(start_rows.get(piece.color, -1))
+					var multiplier: int = int(double_step.get("vector_multiplier", 2))
+					var double_target: Vector2i = piece.origin_pos + forward * multiplier
+					if (
+						not piece.has_moved
+						and piece.origin_pos.y == start_row
+						and board_model.is_inside(double_target)
+						and board_model.is_cell_passable(double_target)
+						and board_model.get_piece_at(double_target) == null
+					):
+						result.append(_make_pawn_move(piece, double_target, false, false, NO_SQUARE))
+
+	var capture_vectors: Variant = definition.get("capture_vectors", [])
+	if capture_vectors is Array:
+		for vector_data in capture_vectors:
+			var offset: Vector2i = _read_vector(vector_data)
+			if bool(definition.get("directional_by_color", false)) and piece.color == BLACK:
+				offset.y = -offset.y
+			var target: Vector2i = piece.origin_pos + offset
+			if not board_model.is_inside(target):
+				continue
+			var occupant = board_model.get_piece_at(target)
+			if occupant != null and occupant.color != piece.color and not _is_royal_piece(occupant):
+				result.append(_make_pawn_move(piece, target, true, false, NO_SQUARE))
+			elif (
+				occupant == null
+				and target == en_passant_target
+				and en_passant_target != NO_SQUARE
+			):
+				var captured_position: Vector2i = target - Vector2i(0, direction)
+				var captured_piece = board_model.get_piece_at(captured_position)
+				if (
+					captured_piece != null
+					and captured_piece.color != piece.color
+					and captured_piece.type_id == "pawn"
+				):
+					result.append(_make_pawn_move(piece, target, true, true, captured_position))
+	return result
+
+
+func _make_pawn_move(
+	piece,
+	target: Vector2i,
+	is_capture: bool,
+	is_en_passant: bool,
+	en_passant_capture_position: Vector2i
+) -> Dictionary:
+	var move: Dictionary = _make_move(piece, target, is_capture)
+	move["is_en_passant"] = is_en_passant
+	if is_en_passant:
+		move["en_passant_capture_position"] = en_passant_capture_position
+	var promotion_rank: int = board_model.board_height - 1 if piece.color == WHITE else 0
+	if target.y == promotion_rank:
+		move["is_promotion"] = true
+		move["promotion_options"] = PROMOTION_TYPES.duplicate()
+	return move
+
+
+func _make_move(piece, target: Vector2i, is_capture: bool) -> Dictionary:
+	return {
+		"piece_id": piece.id,
+		"piece_type": piece.type_id,
+		"color": piece.color,
+		"from": piece.origin_pos,
+		"to": target,
+		"is_capture": is_capture,
+		"is_en_passant": false,
+		"is_castling": false,
+		"is_promotion": false
+	}
+
+
+func _generate_castling_moves(king) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if board_model.board_width != 8 or board_model.board_height != 8 or king.has_moved:
+		return result
+	var home_rank: int = 0 if king.color == WHITE else 7
+	if king.origin_pos != Vector2i(4, home_rank):
+		return result
+
+	for castle_side in ["king", "queen"]:
+		var rook_file: int = 7 if castle_side == "king" else 0
+		var rook = board_model.get_piece_at(Vector2i(rook_file, home_rank))
+		if (
+			rook == null
+			or rook.type_id != "rook"
+			or rook.color != king.color
+			or rook.has_moved
+		):
+			continue
+
+		# Build a typed array explicitly; Godot 4.7 does not implicitly
+		# convert an untyped Array literal into Array[int].
+		var path_files: Array[int] = []
+		if castle_side == "king":
+			path_files.append(5)
+			path_files.append(6)
+		else:
+			path_files.append(3)
+			path_files.append(2)
+			path_files.append(1)
+		var path_clear: bool = true
+		for file_index in path_files:
+			var path_position: Vector2i = Vector2i(file_index, home_rank)
+			if not board_model.is_cell_passable(path_position) or board_model.get_piece_at(path_position) != null:
+				path_clear = false
+				break
+		if not path_clear:
+			continue
+
+		var target_file: int = 6 if castle_side == "king" else 2
+		var rook_target_file: int = 5 if castle_side == "king" else 3
+		var move: Dictionary = _make_move(king, Vector2i(target_file, home_rank), false)
+		move["is_castling"] = true
+		move["rook_piece_id"] = rook.id
+		move["rook_from"] = rook.origin_pos
+		move["rook_to"] = Vector2i(rook_target_file, home_rank)
+		result.append(move)
+	return result
+
+
+func _is_castling_path_safe(move: Dictionary) -> bool:
+	var color: String = str(move["color"])
+	if is_king_attacked(color):
+		return false
+	var from_position: Vector2i = move["from"]
+	var to_position: Vector2i = move["to"]
+	var step: int = 1 if to_position.x > from_position.x else -1
+	var attacking_color: String = BLACK if color == WHITE else WHITE
+	var file_index: int = from_position.x + step
+	while true:
+		if is_square_attacked(Vector2i(file_index, from_position.y), attacking_color):
+			return false
+		if file_index == to_position.x:
+			break
+		file_index += step
+	return true
+
+
+func _apply_move_to_board(target_board: BoardModel, move: Dictionary, promotion_type: String) -> bool:
+	var piece_id: String = str(move.get("piece_id", ""))
+	var moving_piece = target_board.get_piece(piece_id)
+	if moving_piece == null:
+		return false
+	var target: Vector2i = move["to"]
+
+	if bool(move.get("is_en_passant", false)):
+		var capture_position: Vector2i = move.get("en_passant_capture_position", NO_SQUARE)
+		var en_passant_piece = target_board.get_piece_at(capture_position)
+		if (
+			en_passant_piece == null
+			or en_passant_piece.color == moving_piece.color
+			or en_passant_piece.type_id != "pawn"
+		):
+			return false
+		target_board.remove_piece(en_passant_piece.id)
+	else:
+		var target_piece = target_board.get_piece_at(target)
+		if target_piece != null and target_piece.id != moving_piece.id:
+			if target_piece.color == moving_piece.color or _is_royal_piece(target_piece):
+				return false
+			target_board.remove_piece(target_piece.id)
+
+	if not target_board.move_piece(piece_id, target):
+		return false
+
+	if bool(move.get("is_castling", false)):
+		var rook_id: String = str(move.get("rook_piece_id", ""))
+		var rook_target: Vector2i = move.get("rook_to", NO_SQUARE)
+		if target_board.get_piece(rook_id) == null or not target_board.move_piece(rook_id, rook_target):
+			return false
+
+	if bool(move.get("is_promotion", false)):
+		if not PROMOTION_TYPES.has(promotion_type):
+			return false
+		var pawn_after_move = target_board.get_piece(piece_id)
+		if pawn_after_move == null:
+			return false
+		var promotion_definition: Dictionary = target_board.get_piece_definition(promotion_type)
+		if promotion_definition.is_empty():
+			return false
+		var size_data: Array = promotion_definition.get("size", [1, 1])
+		var promoted_size: Vector2i = Vector2i.ONE
+		if size_data.size() == 2:
+			promoted_size = Vector2i(int(size_data[0]), int(size_data[1]))
+		var promoted_id: String = "%s_promoted_%s_%d" % [
+			piece_id,
+			promotion_type,
+			move_history.size() + 1
+		]
+		var promoted_color: String = pawn_after_move.color
+		var promoted_position: Vector2i = pawn_after_move.origin_pos
+		target_board.remove_piece(piece_id)
+		var promoted_piece = BoardModelScript.PieceInstance.new(
+			promoted_id,
+			promotion_type,
+			promoted_color,
+			promoted_position,
+			promoted_size
+		)
+		promoted_piece.has_moved = true
+		if not target_board.add_piece(promoted_piece):
+			return false
+	return true
+
+
+func _duplicate_board(source: BoardModel) -> BoardModel:
+	var duplicate: BoardModel = BoardModelScript.new(source.board_width, source.board_height)
+	if not duplicate.databases_loaded:
+		return null
+	duplicate.piece_definitions = source.piece_definitions.duplicate(true)
+	duplicate.terrain_definitions = source.terrain_definitions.duplicate(true)
+	duplicate.standard_setup = source.standard_setup.duplicate(true)
+	for y in range(source.board_height):
+		for x in range(source.board_width):
+			var position: Vector2i = Vector2i(x, y)
+			var source_cell = source.get_cell(position)
+			var duplicate_cell = duplicate.get_cell(position)
+			duplicate_cell.terrain_id = source_cell.terrain_id
+			duplicate_cell.zone_tags = source_cell.zone_tags.duplicate()
+	for source_piece in source.pieces.values():
+		var duplicate_piece = BoardModelScript.PieceInstance.new(
+			source_piece.id,
+			source_piece.type_id,
+			source_piece.color,
+			source_piece.origin_pos,
+			source_piece.size
+		)
+		duplicate_piece.has_moved = source_piece.has_moved
+		duplicate_piece.modifiers = source_piece.modifiers.duplicate()
+		if not duplicate.add_piece(duplicate_piece):
+			return null
+	return duplicate
+
+
+func _is_royal_piece(piece) -> bool:
+	var definition: Dictionary = board_model.get_piece_definition(piece.type_id)
+	return bool(definition.get("is_royal", false))
+
+
+func _piece_attacks_square(attacker, target: Vector2i) -> bool:
 	var definition: Dictionary = board_model.get_piece_definition(attacker.type_id)
 	if definition.is_empty():
 		return false
+
 	var directional: bool = bool(definition.get("directional_by_color", false))
 	var can_jump: bool = bool(definition.get("can_jump", false))
-	var vectors: Variant = (
-		definition.get("capture_vectors", definition.get("step_vectors", []))
-		if attacker.type_id == "pawn"
-		else definition.get("step_vectors", [])
-	)
-	if vectors is Array:
-		for vector_data in vectors:
+	var step_vectors: Variant = definition.get("capture_vectors", definition.get("step_vectors", []))
+	if step_vectors is Array:
+		for vector_data in step_vectors:
 			var offset: Vector2i = _read_vector(vector_data)
 			if directional and attacker.color == BLACK:
 				offset.y = -offset.y
@@ -273,352 +688,14 @@ func _piece_attacks_square(attacker: BoardModel.PieceInstance, target: Vector2i)
 			if direction == Vector2i.ZERO:
 				continue
 			var cursor: Vector2i = attacker.origin_pos + direction
-			while board_model.is_inside(cursor):
+			while board_model.is_inside(cursor) and board_model.is_cell_passable(cursor):
 				if cursor == target:
 					return true
-				var blocker: BoardModel.PieceInstance = board_model.get_piece_at(cursor)
+				var blocker = board_model.get_piece_at(cursor)
 				if blocker != null and blocker.id != attacker.id and not can_jump:
 					break
 				cursor += direction
 	return false
-
-
-func is_insufficient_material() -> bool:
-	if board_model == null:
-		return false
-	var non_royal: Array[BoardModel.PieceInstance] = []
-	for piece_variant in board_model.pieces.values():
-		var piece: BoardModel.PieceInstance = piece_variant as BoardModel.PieceInstance
-		if not bool(board_model.get_piece_definition(piece.type_id).get("is_royal", false)):
-			non_royal.append(piece)
-
-	for piece in non_royal:
-		if piece.type_id == "pawn" or piece.type_id == "rook" or piece.type_id == "queen":
-			return false
-
-	if non_royal.size() <= 1:
-		return true
-
-	var white_minors: Array[BoardModel.PieceInstance] = []
-	var black_minors: Array[BoardModel.PieceInstance] = []
-	for minor in non_royal:
-		if minor.color == WHITE:
-			white_minors.append(minor)
-		else:
-			black_minors.append(minor)
-
-	# K+NN versus K is also a dead position when the defender has no material.
-	if non_royal.size() == 2:
-		if (white_minors.size() == 2 and black_minors.is_empty()) or (black_minors.size() == 2 and white_minors.is_empty()):
-			if non_royal[0].type_id == "knight" and non_royal[1].type_id == "knight":
-				return true
-
-	var all_bishops: bool = true
-	var square_colors: Dictionary = {}
-	for minor in non_royal:
-		if minor.type_id != "bishop":
-			all_bishops = false
-			break
-		square_colors[(minor.origin_pos.x + minor.origin_pos.y) % 2] = true
-	if all_bishops and square_colors.size() <= 1:
-		return true
-	return false
-
-
-func has_mating_material(color: String) -> bool:
-	if board_model == null:
-		return false
-	var minor_count: int = 0
-	var bishop_count: int = 0
-	var knight_count: int = 0
-	var opponent_has_non_king: bool = false
-	for enemy_piece in board_model.get_pieces_for_color(_opposite(color)):
-		if not bool(board_model.get_piece_definition(enemy_piece.type_id).get("is_royal", false)):
-			opponent_has_non_king = true
-
-	for piece in board_model.get_pieces_for_color(color):
-		if bool(board_model.get_piece_definition(piece.type_id).get("is_royal", false)):
-			continue
-		match piece.type_id:
-			"pawn", "rook", "queen":
-				return true
-			"bishop":
-				minor_count += 1
-				bishop_count += 1
-			"knight":
-				minor_count += 1
-				knight_count += 1
-
-	# A lone minor piece cannot mate a bare king, but the opponent's own
-	# material may make a mating position possible by blocking escape squares.
-	if minor_count == 1:
-		return opponent_has_non_king
-	if minor_count >= 2:
-		if bishop_count == 2:
-			var square_colors: Dictionary = {}
-			for piece in board_model.get_pieces_for_color(color):
-				if piece.type_id == "bishop":
-					square_colors[(piece.origin_pos.x + piece.origin_pos.y) % 2] = true
-			return square_colors.size() > 1 or opponent_has_non_king
-		if knight_count == 2 and not opponent_has_non_king:
-			return false
-		return true
-	return false
-
-
-func get_current_position_repetition_count() -> int:
-	return int(repetition_counts.get(_position_key(), 0))
-
-
-func get_clock_text(color: String) -> String:
-	var seconds: float = maxf(0.0, float(clock_seconds.get(color, 0.0)))
-	var total_tenths: int = int(ceil(seconds * 10.0))
-	var whole_seconds: int = int(total_tenths / 10)
-	var tenths: int = total_tenths % 10
-	return "%d:%02d.%d" % [int(whole_seconds / 60), whole_seconds % 60, tenths]
-
-
-func get_move_history() -> Array[Dictionary]:
-	return move_history.duplicate(true)
-
-
-func _get_pseudo_legal_moves(piece: BoardModel.PieceInstance) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var definition: Dictionary = board_model.get_piece_definition(piece.type_id)
-	if definition.is_empty():
-		return result
-	if piece.type_id == "pawn":
-		_append_pawn_moves(result, piece, definition)
-	else:
-		_append_step_moves(result, piece, definition)
-		_append_slide_moves(result, piece, definition)
-		if piece.type_id == "king":
-			_append_castling_moves(result, piece)
-	return result
-
-
-func _append_pawn_moves(result: Array[Dictionary], pawn: BoardModel.PieceInstance, definition: Dictionary) -> void:
-	var direction: int = 1 if pawn.color == WHITE else -1
-	var one_step: Vector2i = pawn.origin_pos + Vector2i(0, direction)
-	if _is_empty_passable(one_step):
-		result.append(_make_move(pawn, one_step))
-		var double_step: Dictionary = definition.get("double_step", {})
-		var starts: Dictionary = double_step.get("starting_rows_by_color", {})
-		var start_row: int = int(starts.get(pawn.color, -99))
-		var multiplier: int = int(double_step.get("vector_multiplier", 2))
-		var two_step: Vector2i = pawn.origin_pos + Vector2i(0, direction * multiplier)
-		if bool(double_step.get("enabled", false)) and not pawn.has_moved and pawn.origin_pos.y == start_row and _is_empty_passable(two_step):
-			result.append(_make_move(pawn, two_step))
-
-	var captures: Variant = definition.get("capture_vectors", [])
-	if captures is Array:
-		for vector_data in captures:
-			var offset: Vector2i = _read_vector(vector_data)
-			if pawn.color == BLACK:
-				offset.y = -offset.y
-			var target: Vector2i = pawn.origin_pos + offset
-			if not board_model.is_inside(target) or not board_model.is_cell_passable(target):
-				continue
-			var victim: BoardModel.PieceInstance = board_model.get_piece_at(target)
-			if victim != null and victim.color != pawn.color and not _is_royal(victim):
-				result.append(_make_move(pawn, target, victim.id))
-			elif target == en_passant_target and not en_passant_pawn_id.is_empty():
-				var ep_victim: BoardModel.PieceInstance = board_model.get_piece(en_passant_pawn_id)
-				if ep_victim != null and ep_victim.type_id == "pawn" and ep_victim.color != pawn.color:
-					var ep_move: Dictionary = _make_move(pawn, target, ep_victim.id)
-					ep_move["en_passant"] = true
-					result.append(ep_move)
-
-
-func _append_step_moves(result: Array[Dictionary], piece: BoardModel.PieceInstance, definition: Dictionary) -> void:
-	var vectors: Variant = definition.get("step_vectors", [])
-	if not vectors is Array:
-		return
-	for vector_data in vectors:
-		var offset: Vector2i = _read_vector(vector_data)
-		if bool(definition.get("directional_by_color", false)) and piece.color == BLACK:
-			offset.y = -offset.y
-		var target: Vector2i = piece.origin_pos + offset
-		if not board_model.is_inside(target) or not board_model.is_cell_passable(target):
-			continue
-		var occupant: BoardModel.PieceInstance = board_model.get_piece_at(target)
-		if occupant == null:
-			result.append(_make_move(piece, target))
-		elif occupant.color != piece.color and not _is_royal(occupant):
-			result.append(_make_move(piece, target, occupant.id))
-
-
-func _append_slide_moves(result: Array[Dictionary], piece: BoardModel.PieceInstance, definition: Dictionary) -> void:
-	var vectors: Variant = definition.get("slide_vectors", [])
-	if not vectors is Array:
-		return
-	for vector_data in vectors:
-		var direction: Vector2i = _read_vector(vector_data)
-		if bool(definition.get("directional_by_color", false)) and piece.color == BLACK:
-			direction.y = -direction.y
-		if direction == Vector2i.ZERO:
-			continue
-		var target: Vector2i = piece.origin_pos + direction
-		while board_model.is_inside(target) and board_model.is_cell_passable(target):
-			var occupant: BoardModel.PieceInstance = board_model.get_piece_at(target)
-			if occupant == null:
-				result.append(_make_move(piece, target))
-			else:
-				if occupant.color != piece.color and not _is_royal(occupant):
-					result.append(_make_move(piece, target, occupant.id))
-				break
-			target += direction
-
-
-func _append_castling_moves(result: Array[Dictionary], king: BoardModel.PieceInstance) -> void:
-	if king.has_moved or king.size != Vector2i.ONE:
-		return
-	var home_rank: int = 0 if king.color == WHITE else 7
-	if king.origin_pos != Vector2i(4, home_rank) or is_king_attacked(king.color):
-		return
-	for side in ["short", "long"]:
-		var rook_file: int = 7 if side == "short" else 0
-		var rook: BoardModel.PieceInstance = board_model.get_piece_at(Vector2i(rook_file, home_rank))
-		if rook == null or rook.type_id != "rook" or rook.color != king.color or rook.has_moved:
-			continue
-		var empty_files: Array[int] = [5, 6] if side == "short" else [1, 2, 3]
-		var clear_path: bool = true
-		for file_index in empty_files:
-			var square: Vector2i = Vector2i(file_index, home_rank)
-			if board_model.get_piece_at(square) != null or not board_model.is_cell_passable(square):
-				clear_path = false
-				break
-		if not clear_path:
-			continue
-		var transit_file: int = 5 if side == "short" else 3
-		var destination_file: int = 6 if side == "short" else 2
-		if is_square_attacked(Vector2i(transit_file, home_rank), _opposite(king.color)):
-			continue
-		if is_square_attacked(Vector2i(destination_file, home_rank), _opposite(king.color)):
-			continue
-		var move: Dictionary = _make_move(king, Vector2i(destination_file, home_rank))
-		move["castling"] = side
-		result.append(move)
-
-
-func _make_move(piece: BoardModel.PieceInstance, target: Vector2i, capture_piece_id: String = "") -> Dictionary:
-	return {
-		"piece_id": piece.id,
-		"from": piece.origin_pos,
-		"to": target,
-		"capture_piece_id": capture_piece_id,
-		"en_passant": false,
-		"castling": ""
-	}
-
-
-func _leaves_king_safe(move: Dictionary, color: String) -> bool:
-	var clone: BoardModel = _clone_board()
-	if clone == null:
-		return false
-	var simulation: BattleEngine = BattleEngine.new(
-		clone,
-		win_condition_type,
-		initial_clock_seconds,
-		increment_seconds,
-		false
-	)
-	simulation.en_passant_target = en_passant_target
-	simulation.en_passant_pawn_id = en_passant_pawn_id
-	var promotion: String = "queen" if _is_promotion_move(move) else ""
-	if not simulation._apply_move_to_board(move, promotion):
-		return false
-	return not simulation.is_king_attacked(color)
-
-
-func _apply_move_to_board(move: Dictionary, promotion_type: String) -> bool:
-	var piece_id: String = str(move.get("piece_id", ""))
-	var mover: BoardModel.PieceInstance = board_model.get_piece(piece_id)
-	if mover == null:
-		return false
-	var target: Vector2i = move.get("to", Vector2i(-1, -1))
-	if not board_model.is_inside(target):
-		return false
-
-	var capture_id: String = str(move.get("capture_piece_id", ""))
-	if not capture_id.is_empty():
-		var victim: BoardModel.PieceInstance = board_model.get_piece(capture_id)
-		if victim == null or victim.color == mover.color or _is_royal(victim):
-			return false
-		if not board_model.remove_piece(capture_id):
-			return false
-
-	var from: Vector2i = mover.origin_pos
-	var was_pawn: bool = mover.type_id == "pawn"
-	en_passant_target = Vector2i(-1, -1)
-	en_passant_pawn_id = ""
-	if not board_model.move_piece(piece_id, target):
-		return false
-
-	var castling: String = str(move.get("castling", ""))
-	if not castling.is_empty():
-		var home_rank: int = 0 if mover.color == WHITE else 7
-		var rook_from: Vector2i = Vector2i(7 if castling == "short" else 0, home_rank)
-		var rook_to: Vector2i = Vector2i(5 if castling == "short" else 3, home_rank)
-		var rook: BoardModel.PieceInstance = board_model.get_piece_at(rook_from)
-		if rook == null or rook.type_id != "rook" or rook.color != mover.color or rook.has_moved:
-			return false
-		if not board_model.move_piece(rook.id, rook_to):
-			return false
-
-	if was_pawn and abs(target.y - from.y) == 2:
-		en_passant_target = Vector2i(from.x, int((from.y + target.y) / 2))
-		en_passant_pawn_id = piece_id
-	if was_pawn and _is_promotion_rank(target.y, mover.color):
-		if not PROMOTION_TYPES.has(promotion_type):
-			return false
-		mover.type_id = promotion_type
-	return true
-
-
-func _clone_board() -> BoardModel:
-	if board_model == null:
-		return null
-	var clone: BoardModel = BoardModel.new(board_model.board_width, board_model.board_height)
-	for y in range(board_model.board_height):
-		for x in range(board_model.board_width):
-			var coords: Vector2i = Vector2i(x, y)
-			var source_cell: BoardModel.BoardCell = board_model.get_cell(coords)
-			var target_cell: BoardModel.BoardCell = clone.get_cell(coords)
-			target_cell.terrain_id = source_cell.terrain_id
-			target_cell.zone_tags = source_cell.zone_tags.duplicate()
-	for source_piece in board_model.pieces.values():
-		var copy: BoardModel.PieceInstance = BoardModel.PieceInstance.new(
-			source_piece.id,
-			source_piece.type_id,
-			source_piece.color,
-			source_piece.origin_pos,
-			source_piece.size
-		)
-		copy.has_moved = source_piece.has_moved
-		copy.modifiers = source_piece.modifiers.duplicate()
-		if not clone.add_piece(copy):
-			return null
-	return clone
-
-
-func _is_empty_passable(coords: Vector2i) -> bool:
-	return board_model.is_inside(coords) and board_model.is_cell_passable(coords) and board_model.get_piece_at(coords) == null
-
-
-func _is_royal(piece: BoardModel.PieceInstance) -> bool:
-	return bool(board_model.get_piece_definition(piece.type_id).get("is_royal", false))
-
-
-func _is_promotion_move(move: Dictionary) -> bool:
-	var piece: BoardModel.PieceInstance = board_model.get_piece(str(move.get("piece_id", "")))
-	var target: Vector2i = move.get("to", Vector2i(-1, -1))
-	return piece != null and piece.type_id == "pawn" and _is_promotion_rank(target.y, piece.color)
-
-
-func _is_promotion_rank(rank: int, color: String) -> bool:
-	var last_rank: int = board_model.board_height - 1 if color == WHITE else 0
-	return rank == last_rank
 
 
 func _read_vector(vector_data: Variant) -> Vector2i:
@@ -630,84 +707,66 @@ func _read_vector(vector_data: Variant) -> Vector2i:
 func _position_key() -> String:
 	if board_model == null:
 		return ""
-	var tokens: Array[String] = []
-	for piece_variant in board_model.pieces.values():
-		var piece: BoardModel.PieceInstance = piece_variant as BoardModel.PieceInstance
-		tokens.append("%s:%s:%d:%d" % [
-			piece.color,
-			piece.type_id,
-			piece.origin_pos.x,
-			piece.origin_pos.y
-		])
-	tokens.sort()
-	var castling_key: String = _castling_rights_key()
-	var en_passant_key: String = _effective_en_passant_key()
-	return "%s|%s|%s|%s" % [",".join(tokens), active_color, castling_key, en_passant_key]
+	var placement: String = ""
+	for rank_text in board_model.get_position_matrix():
+		if not placement.is_empty():
+			placement += "/"
+		placement += rank_text
+	var castling: String = _get_castling_rights_key()
+	var en_passant: String = _square_to_name(en_passant_target) if _has_legal_en_passant_capture() else "-"
+	return "%s %s %s %s" % [placement, side_to_move, castling, en_passant]
 
 
-func _castling_rights_key() -> String:
+## FIDE repetition identity includes an en-passant target only when the side
+## to move has at least one legal en-passant capture (including king safety).
+func _has_legal_en_passant_capture() -> bool:
+	if board_model == null or en_passant_target == NO_SQUARE:
+		return false
+	var original_board: BoardModel = board_model
+	for pawn in original_board.get_pieces_for_color(side_to_move):
+		if pawn.type_id != "pawn":
+			continue
+		var definition: Dictionary = original_board.get_piece_definition(pawn.type_id)
+		for candidate in _generate_pawn_moves(pawn, definition):
+			if not bool(candidate.get("is_en_passant", false)):
+				continue
+			var simulated_board: BoardModel = _duplicate_board(original_board)
+			if simulated_board == null or not _apply_move_to_board(simulated_board, candidate, "queen"):
+				continue
+			board_model = simulated_board
+			var king_is_safe: bool = not is_king_attacked(side_to_move)
+			board_model = original_board
+			if king_is_safe:
+				return true
+	board_model = original_board
+	return false
+
+
+func _get_castling_rights_key() -> String:
+	if board_model == null or board_model.board_width != 8 or board_model.board_height != 8:
+		return "-"
 	var rights: String = ""
 	for color in [WHITE, BLACK]:
-		var rank: int = 0 if color == WHITE else board_model.board_height - 1
-		var king: BoardModel.PieceInstance = board_model.get_piece_at(Vector2i(4, rank))
+		var home_rank: int = 0 if color == WHITE else 7
+		var king = board_model.get_piece_at(Vector2i(4, home_rank))
 		if king == null or king.type_id != "king" or king.color != color or king.has_moved:
 			continue
-		for rook_file in [7, 0]:
-			var rook: BoardModel.PieceInstance = board_model.get_piece_at(Vector2i(rook_file, rank))
-			if rook != null and rook.type_id == "rook" and rook.color == color and not rook.has_moved:
-				rights += color + ("k" if rook_file == 7 else "q")
+		var short_rook = board_model.get_piece_at(Vector2i(7, home_rank))
+		var long_rook = board_model.get_piece_at(Vector2i(0, home_rank))
+		if short_rook != null and short_rook.type_id == "rook" and short_rook.color == color and not short_rook.has_moved:
+			rights += "K" if color == WHITE else "k"
+		if long_rook != null and long_rook.type_id == "rook" and long_rook.color == color and not long_rook.has_moved:
+			rights += "Q" if color == WHITE else "q"
 	return rights if not rights.is_empty() else "-"
 
 
-func _effective_en_passant_key() -> String:
-	if en_passant_target.x < 0 or board_model == null:
+func _square_to_name(position: Vector2i) -> String:
+	if position == NO_SQUARE:
 		return "-"
-	for pawn in board_model.get_pieces_for_color(active_color):
-		if pawn.type_id != "pawn":
-			continue
-		var direction: int = 1 if active_color == WHITE else -1
-		if pawn.origin_pos.y + direction != en_passant_target.y:
-			continue
-		if abs(pawn.origin_pos.x - en_passant_target.x) != 1:
-			continue
-		if en_passant_pawn_id.is_empty() or board_model.get_piece(en_passant_pawn_id) == null:
-			continue
-		var candidate: Dictionary = _make_move(pawn, en_passant_target, en_passant_pawn_id)
-		candidate["en_passant"] = true
-		if _leaves_king_safe(candidate, active_color):
-			return "%d,%d" % [en_passant_target.x, en_passant_target.y]
-	return "-"
-
-
-func _record_current_position() -> void:
-	var key: String = _position_key()
-	repetition_counts[key] = int(repetition_counts.get(key, 0)) + 1
-
-
-func _move_to_uci(move: Dictionary, promotion_type: String) -> String:
-	var from_text: String = _square_to_algebraic(move["from"])
-	var to_text: String = _square_to_algebraic(move["to"])
-	var suffix: String = ""
-	match promotion_type:
-		"queen": suffix = "q"
-		"rook": suffix = "r"
-		"bishop": suffix = "b"
-		"knight": suffix = "n"
-	return from_text + to_text + suffix
-
-
-func _square_to_algebraic(square: Vector2i) -> String:
-	return "%s%d" % [String.chr(97 + square.x), square.y + 1]
-
-
-func _opposite(color: String) -> String:
-	return BLACK if color == WHITE else WHITE
-
-
-func _finish(result: Dictionary) -> void:
-	if is_finished:
-		return
-	is_finished = true
-	clock_running = false
-	last_result = result.duplicate(true)
-	game_finished.emit(last_result)
+	var file_label: String = ""
+	var file_index: int = position.x + 1
+	while file_index > 0:
+		file_index -= 1
+		file_label = String.chr(97 + file_index % 26) + file_label
+		file_index = int(file_index / 26)
+	return "%s%d" % [file_label, position.y + 1]
