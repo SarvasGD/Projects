@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Full regression suite for setup, collision, legal chess moves and match-state transitions.
+## Regression suite for setup, collision, Phase 2 rules, draws, clocks and profile progression.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
@@ -20,7 +20,7 @@ var _failed: int = 0
 func _initialize() -> void:
 	_run_all_tests()
 	print("")
-	print("Chess Keep Stage 8: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep regression: %d passed, %d failed." % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
 
