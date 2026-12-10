@@ -1,6 +1,6 @@
 # Реестр документации и артефактов
 
-**Срез:** 11.12.2026. Реестр указывает, где находится источник истины, и не дублирует содержимое проектных документов.
+**Срез:** 11.12.2026 (обновление после merge PR #28 и выдачи инкрементов ТЗ-1/ТЗ-6). Реестр указывает, где находится источник истины, и не дублирует содержимое проектных документов.
 
 ## Общая документация экосистемы
 
@@ -12,7 +12,7 @@
 | `Meta-Docs/BRANCH_REGISTRY.md` | Canonical | Снимок веток, PR и зависимостей |
 | `Meta-Docs/BRANCH_WORKFLOW.md` | Canonical | Обязательный жизненный цикл рабочих веток и правила merge/cleanup |
 | `Meta-Docs/ARTIFACT_REGISTRY.md` | Canonical | Карта источников истины и классификация мета-артефактов |
-| `Meta-Docs/REPOSITORY_GOVERNANCE.md` | Canonical | Общие правила Git, границ и удаления |
+| `Meta-Docs/REPOSITORY_GOVERNANCE.md` | Canonical | Общие правила Git, границы и удаления |
 | `Meta-Docs/AI_WORKFLOW.md` | Canonical | Роли и сквозной процесс работы ИИ |
 | `Meta-Docs/QA_AND_REVIEW.md` | Canonical | Принципы тестирования, ревью и доказательств |
 | `Meta-Docs/Правило ведения внешней памяти.md` | Canonical | Триггеры записи, структура памяти, компактность и маркер синхронизации |
@@ -26,7 +26,7 @@
 | Google Organizer | `README.md`, функциональная дорожная карта, архитектура данных/синхронизации, критерии приёмки, инструментарий проверки | `Meta/BRANCH_WORKFLOW.md` — Supporting, проектная ссылка на общий branch lifecycle и обязательные review gates; `Meta/Наработки-диалога.md` — Supporting/Historical. `Org - Claude/` — отдельная историческая v0.3.0, не активная сборка. Документы v0.6.0 и регламент в PR #19 ещё не в main |
 | Gravity Breach | `README.md`, `docs/GDD.md`, `docs/TECHNICAL_OVERVIEW.md` | `docs/RESEARCH_INDEX.md` — Supporting. README и технический обзор должны обновляться совместно с кодом |
 | HDMS | `docs/START_HERE.md`, `docs/PROJECT_GOVERNANCE.md`, `docs/09_roadmap.md`, `docs/04_tech_spec.md`; активный код — `hdms-mvp/` | `08_mcp_workflow.md` — Supporting: краткий workflow исследования/разработки и ссылка на единый lifecycle веток; `05_task_pack.md` — Historical (первоначальный пакет задач); `hdms-prototype/` — не текущая реализация |
-| Rival Knight | `README.md`; `Docs/план-проекта.md`, концепт, деконструкция, бриф конкурентов, `Docs/ГДД.md`, `Docs/ТДД.md`, `Docs/ТЗ-прототип.md` | Этапы 2–4 интегрированы в main PR #24/#25/#27 последовательно 10.12.2026; ревизия 2 ГДД/ТДД/ТЗ — визуальная планка «не ниже Rival Knights» и графический стенд ТЗ-6 — в открытом PR #28, ожидает merge; игровые прототипные изменения ещё впереди |
+| Rival Knight | `README.md`; `Docs/план-проекта.md`, концепт, деконструкция, бриф конкурентов, `Docs/ГДД.md`, `Docs/ТДД.md`, `Docs/ТЗ-прототип.md` | Этапы 2–4 интегрированы в main PR #24/#25/#27 последовательно 10.12.2026; ревизия 2 (визуальная планка «не ниже Rival Knights», стенд ТЗ-6) слита PR #28 11.12.2026 (squash `0e4a7f9d7d22`). Инкремент-спеки `Docs/ТЗ-1-Каркас-и-симуляция.md`, `Docs/ТЗ-6-Графический-стенд.md` — Active: выданы исполнителю 11.12.2026 (PR #29); рабочие задания «рукам», не источник истины (источник — ТЗ-прототип §4). Игровые прототипные изменения ещё впереди |
 | Roach Rush | Корневой README; `roach-rush.html`; `docs/Матрица-разработки.md` — единственный план; GDD; `Мета/Правила-работы-с-проектом.md`; `Мета/Реестр-проекта.md` | `roach-arcade/index.html` — старый резервный файл; workspace-архивы ожидают проверки. Проектный реестр прямо запрещает удаление неразобранных файлов |
 | CV | Собственный README, `docs/PROJECT_STATE.md`, ROADMAP, ARTIFACT_REGISTER, QA_CHECKLIST, RETROSPECTIVE | Отдельный репозиторий с собственными правилами. В этой работе только read-only аудит |
 | Communication Module | README, `content/content.md`, `index.html`, `js/`, parser tests | README описывает только Task 1; будущие функции не считать реализованными |

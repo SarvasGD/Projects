@@ -1,22 +1,22 @@
 # Реестр веток и Pull Request
 
-**Срез:** 11.12.2026. **Репозиторий:** SarvasGD/Projects. **Снимок main для этого реестра:** `461194acbe9ac380db4f5c8ce5c33c64b0f38db6` (main не двигался при создании PR #28; обновление реестра выполняется коммитом в ветке `feature/rkms-visual-bar`). Метрики ahead/behind относятся к выполненному сравнению и не пересчитаны после мета-коммитов.
+**Срез:** 11.12.2026 (обновление после squash-merge PR #28 и выдачи инкрементов ТЗ-1/ТЗ-6). **Репозиторий:** SarvasGD/Projects. **Снимок main для этого реестра:** `0e4a7f9d7d22bf8173e3de87b8b41e4d8884eb5a` (squash PR #28; предыдущий снимок — `461194acbe9a`, на нём PR #28 был открыт). Метрики ahead/behind — от указанных сравнений и не пересчитаны после мета-коммитов.
 
 ## Текущее состояние
 
-- В списке GitHub: 7 веток всего — main и 6 рабочих.
-- Открыты два PR: #19 (Google Search AI Chat Organizer v0.6.0) и #28 (Rival Knight — визуальная планка, ревизия 2 документов).
-- Рабочих веток для завершённых этапов Rival Knight Stage 2–4 в текущем списке GitHub нет после последовательного merge #24 → #25 → #27; новая активная ветка проекта — `feature/rkms-visual-bar`.
-- Две рабочих ветки активны: `organizer-ui-workflow-0.4.4` (PR #19) и `feature/rkms-visual-bar` (PR #28). Четыре ветки проверены и готовы к удалению. **Все четыре кандидата на удаление относятся к одному проекту — Google Search AI Chat Organizer (`Google-Search-AI-Chat-Organizer/`). Это не четыре проекта и не четыре отдельных направления разработки.**
+- В списке GitHub: 7 веток всего — main и 6 рабочих. Ветка `feature/rkms-visual-bar` после squash-merge PR #28 из refs исчезла (в списке отсутствует, как и stage-2/3/4 после своих merge); механизм её исчезновения не устанавливался — фиксирован только факт сверки списка 11.12.2026.
+- Открыты два PR: #19 (Google Search AI Chat Organizer v0.6.0) и #29 (Rival Knight — выдача инкрементов ТЗ-1/ТЗ-6 исполнителю).
+- Рабочих веток для завершённых этапов Rival Knight (Stage 2–4, ревизия 2) в списке нет после последовательного merge #24 → #25 → #27 → #28.
+- Две рабочих ветки активны: `organizer-ui-workflow-0.4.4` (PR #19) и `feature/rkms-tz-specs` (PR #29). Четыре ветки готовы к удалению — четыре исторические Organizer (см. группировку); слитые ветки Rival Knight в refs отсутствуют и в cleanup не нуждаются.
 - Настройка репозитория `delete_branch_on_merge` возвращает `false`. Текущий набор GitHub-инструментов не предоставляет операцию DELETE для refs: физическое удаление четырёх кандидатов не выполнено и не должно обозначаться как завершённое.
 
 ## Ветки
 
 | Ветка | HEAD | Ahead / behind | Связанный PR | Содержимое / решение | Статус |
 |---|---|---:|---|---|---|
-| `main` | `461194acbe9a` | — | — | Основная ветка; документы этапов Rival Knight 2–4, общий lifecycle веток и правило прямой работы закреплённых исполнителей включены | **active / canonical** |
+| `main` | `0e4a7f9d7d22` | — | — | Основная ветка; документы этапов Rival Knight 2–4, ревизия 2 (визуальная планка), общий lifecycle веток и правило прямой работы закреплённых исполнителей включены | **active / canonical** |
 | `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 256 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0: reconciliation sync, импорт, identity hardening, tests/docs. CI на HEAD прошёл; независимого review submission нет. В проектном регламенте merge заблокирован до review и разбора P0/P1 | **active / review gate** |
-| `feature/rkms-visual-bar` | `02eb15c7785617` (+ коммит синхронизации реестров) | 2 / 0 | [#28](https://github.com/SarvasGD/Projects/pull/28) | Rival Knight: ревизия 2 ГДД/ТДД/ТЗ — визуальная планка «не ниже Rival Knights», графический стенд (ТЗ-6) в скоупе прототипа; реестры синхронизированы в этой же ветке | **active / review gate** |
+| `feature/rkms-tz-specs` | `db94e0ac1a3d` (+ коммиты синхронизации реестров/плана и фикс снимка refs) | 3 / 0 | [#29](https://github.com/SarvasGD/Projects/pull/29) | Rival Knight: выдача инкрементов — спеки ТЗ-1 «Каркас и симуляция» и ТЗ-6 «Графический стенд планки» (Docs/), обновление план-проекта, синхронизация реестров и фикс снимка refs той же партией | **active / review gate** |
 | `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 388 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. Владелец прямо зафиксировал, что PR #15 заменён PR #16 (v0.4.1), который был слит; затем появились v0.4.2/v0.4.3 и текущий PR v0.6.0. Не вливать старый код/документацию повторно | **superseded / ready for deletion** |
 | `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 395 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей. Старые Playwright config/E2E (3 сценария) и старый content.js заменены актуальными smoke/Chromium проверками и последующей реализацией. Не вливать повторно | **superseded / ready for deletion** |
 | `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 368 | Нет | HEAD полностью позади main; ahead=0, diff по файлам пустой. Уникальной работы нет | **already contained in main / ready for deletion** |
@@ -26,11 +26,12 @@
 
 | Ветка | PR | Merge SHA | Текущее состояние |
 |---|---:|---|---|
-| `feature/rkms-stage-2-gdd` | [#24](https://github.com/SarvasGD/Projects/pull/24) | `bea3d28669fa540718a6adc9ee7757e894edb1d3` | PR merged. В актуальном списке refs ветка отсутствует |
-| `feature/rkms-stage-3-tdd` | [#25](https://github.com/SarvasGD/Projects/pull/25) | `d341fcd92839a9f4b3f7c9759527d799c5b6d3d2` | PR merged после #24. В актуальном списке refs ветка отсутствует |
-| `feature/rkms-stage-4-tz` | [#27](https://github.com/SarvasGD/Projects/pull/27) | `5971bf7bc671e76c43360e3354c08be3a47128e6` | PR merged после #25. В актуальном списке refs ветка отсутствует |
+| `feature/rkms-stage-2-gdd` | [#24](https://github.com/SarvasGD/Projects/pull/24) | `bea3d28669fa540718a6adc9ee7757e894edb1d3` | PR merged 10.12.2026. В актуальном списке refs ветка отсутствует |
+| `feature/rkms-stage-3-tdd` | [#25](https://github.com/SarvasGD/Projects/pull/25) | `d341fcd92839a9f4b3f7c9759527d799c5b6d3d2` | PR merged 10.12.2026 после #24. В актуальном списке refs ветка отсутствует |
+| `feature/rkms-stage-4-tz` | [#27](https://github.com/SarvasGD/Projects/pull/27) | `5971bf7bc671e76c43360e3354c08be3a47128e6` | PR merged 10.12.2026 после #25. В актуальном списке refs ветка отсутствует |
+| `feature/rkms-visual-bar` | [#28](https://github.com/SarvasGD/Projects/pull/28) | `0e4a7f9d7d22bf8173e3de87b8b41e4d8884eb5a` | PR merged (squash) 11.12.2026 по явному подтверждению владельца. В актуальном списке refs ветка отсутствует (проверено 11.12.2026) |
 
-Активная ветка проекта: `feature/rkms-visual-bar` — PR #28 (ревизия 2 документов по визуальной планке); в cleanup не входит, удаляется только после merge по подтверждению владельца.
+Активная ветка проекта: `feature/rkms-tz-specs` — PR #29 (выдача инкрементов ТЗ-1/ТЗ-6 + синхронизация реестров); в cleanup не входит.
 
 ## Pull Requests
 
@@ -40,7 +41,8 @@
 | [#24](https://github.com/SarvasGD/Projects/pull/24) | Rival Knight Stage 2 — GDD | **Merged** 10.12.2026 | Merge SHA `bea3d28669fa540718a6adc9ee7757e894edb1d3` |
 | [#25](https://github.com/SarvasGD/Projects/pull/25) | Rival Knight Stage 3 — TDD | **Merged** 10.12.2026 | Merge SHA `d341fcd92839a9f4b3f7c9759527d799c5b6d3d2`; после #24 |
 | [#27](https://github.com/SarvasGD/Projects/pull/27) | Rival Knight Stage 4 — ТЗ | **Merged** 10.12.2026 | Merge SHA `5971bf7bc671e76c43360e3354c08be3a47128e6`; после #25 |
-| [#28](https://github.com/SarvasGD/Projects/pull/28) | Rival Knight — визуальная планка, ревизия 2 ГДД/ТДД/ТЗ | **Open**; head `02eb15c77856173829ce90c768a3684d78a1c65a` (+ коммит реестров) | Изменения документальные (3 файла, +37/−21) + синхронизация реестров тем же PR. Для HEAD workflow/check runs не выполнялись. Merge — только после явного подтверждения владельца |
+| [#28](https://github.com/SarvasGD/Projects/pull/28) | Rival Knight — визуальная планка, ревизия 2 ГДД/ТДД/ТЗ | **Merged** 11.12.2026 | Squash-merge SHA `0e4a7f9d7d22bf8173e3de87b8b41e4d8884eb5a`; по явному подтверждению владельца («вливай»). Изменения документальные (3 файла, +37/−21) + синхронизация реестров тем же PR |
+| [#29](https://github.com/SarvasGD/Projects/pull/29) | Rival Knight — выдача инкрементов ТЗ-1/ТЗ-6 исполнителю | **Open**; 3 коммита: спеки → синк реестров/плана → фикс снимка refs | Два новых инкремент-спека (Docs/), обновление план-проекта, синхронизация трёх реестров — той же партией. Изменения документальные; для HEAD workflow/check runs не выполнялись. Влитие — рутинное по регламенту план-проекта либо по слову владельца |
 
 ## Группировка по проектам
 
@@ -57,11 +59,11 @@
 
 ### Rival Knight (`Rival Knight Might and Shield/`)
 
-Активная ветка — `feature/rkms-visual-bar` (PR #28): ревизия 2 ГДД/ТДД/ТЗ — визуальная планка «не ниже Rival Knights» и графический стенд ТЗ-6 в скоупе прототипа, плюс синхронизация реестров. Ветки этапов stage-2/3/4 слиты и удалены. Вливание PR #28 — только по подтверждению владельца.
+Активная ветка — `feature/rkms-tz-specs` (PR #29): выдача исполнителю (рекомендация Kimi K3.1 Pro) инкрементов ТЗ-1 «Каркас и симуляция» и ТЗ-6 «Графический стенд планки» — Этап 4 (реализация кор-прототипа) в работе. Ревизия 2 слита PR #28 11.12.2026 по подтверждению владельца; ветка `feature/rkms-visual-bar` после merge из refs исчезла. Ветки stage-2/3/4 также в refs отсутствуют. Ожидаются ветки исполнителя `feature/proto-1` и `feature/proto-6` с PR на приёмку Продюсеру по чек-листам ТЗ-прототип §4.
 
 ## Решение по cleanup
 
-Четыре ветки со статусом ready for deletion проверены по текущему main, PR, commit graph и итоговому файловому diff. Ни одна не является открытой PR-веткой или заявленной активной зависимостью. Их удаление является следующим штатным шагом cleanup.
+Четыре ветки со статусом ready for deletion проверены по текущему main, PR, commit graph и итоговому файловому diff. Ни одна не является открытой PR-веткой или заявленной активной зависимостью. Их удаление является следующим штатным шагом cleanup. Слитые ветки Rival Knight (stage-2/3/4, visual-bar) в refs отсутствуют и в cleanup не нуждаются.
 
 **Физически не удалены:** в подключённом GitHub toolset нет delete-branch/delete-ref действия. Чтение GitHub API подтверждает список веток, но доступный fetch — только GET; update_ref умеет перемещать ветку, а не удалять её, поэтому не используется как имитация удаления. Repository setting `delete_branch_on_merge=false`; изменить настройки репозитория через текущий toolset также нельзя. При появлении поддерживаемого удаления удалить четыре refs выше и обновить этот реестр. Не оставлять их как активные рабочие ветки и не создавать новые ветки взамен до реальной необходимости.
 
@@ -69,6 +71,7 @@
 
 - PR #15 закрыт без merge и заменён PR #16; владелец оставил явное подтверждение superseded. PR #16, #17 и #18 слиты в main.
 - На merge PR #24/#25/#27 GitHub подтвердил `merged=true`; все три изменения документальные (Markdown). Для их HEAD workflow/check runs не найдено.
-- PR #28 открыт 11.12.2026 из ветки `feature/rkms-visual-bar`: 3 документа ревизии 2 (+37/−21) и синхронизация трёх реестров; для HEAD workflow/check runs не выполнялись. Создание PR потребовало повторных попыток из-за 500 на POST /pulls — при повторении ошибки проверить формат head (`owner:branch`).
+- PR #28 влит 11.12.2026 squash-merge (`0e4a7f9d7d22bf8173e3de87b8b41e4d8884eb5a`) по явному подтверждению владельца («вливай»). До влития содержал 3 документа ревизии 2 (+37/−21) и синхронизацию трёх реестров; создание PR потребовало повторных попыток из-за 500 на POST /pulls — при повторении ошибки проверить формат head (`owner:branch`). После merge ветка `feature/rkms-visual-bar` из refs исчезла (в сверке списка веток 11.12.2026 не значится).
+- PR #29 создан 11.12.2026 с head в формате `owner:branch` — создан с первой попытки; практика подтверждена.
 - Иные доступные отдельные репозитории CV, Hero_Defence, Pixel-Wars и Communication_module ранее были проверены: только main, открытых PR не обнаружено. Эта запись относится к снимку предыдущего аудита и не утверждает свежую ревизию их веток.
 - Ahead/behind — вспомогательная метрика. Само по себе большое число behind не решает судьбу ветки; решение основано на актуальной задаче, PR/dependencies и судьбе уникального diff.
