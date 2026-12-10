@@ -28,6 +28,10 @@ var _ai_test_elapsed_msec: int = 0
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage12-only"):
+		_test_profile_progression_and_persistence()
+		call_deferred("_finish_stage12_tests")
+		return
 	if user_args.has("--stage11-only"):
 		_test_deck_storage_roundtrip_and_slots()
 		call_deferred("_run_stage11_ui_smoke_test")
@@ -49,6 +53,12 @@ func _run_stage10_tests() -> void:
 
 func _run_stage11_tests() -> void:
 	_test_deck_storage_roundtrip_and_slots()
+
+
+func _finish_stage12_tests() -> void:
+	print("")
+	print("Chess Keep Stage 12: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
 func _finish_stage11_tests() -> void:
