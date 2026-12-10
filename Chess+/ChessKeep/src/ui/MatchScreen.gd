@@ -8,6 +8,7 @@ const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
+const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
@@ -15,6 +16,8 @@ const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/MovesRow/MovesSpinBox
 @onready var scout_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ScoutCheck
 @onready var tempo_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/TempoLabel
+@onready var deck_quick_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel
+@onready var deck_quick_list: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel/DeckQuickContents/DeckQuickScroll/DeckQuickList
 @onready var blitz_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/BlitzPanel
 @onready var blitz_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/BlitzPanel/BlitzLabel
 @onready var status_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/StatusLabel
@@ -43,6 +46,7 @@ var merged_board
 var battle_engine
 var ai_controller
 var bot_director
+var deck_storage
 var ai_opponent_enabled: bool = false
 var ai_rating: int = 1200
 var promotion_dialog: Window
@@ -61,7 +65,12 @@ var handover_action: String = ""
 func _ready() -> void:
 	match_config = MatchConfigScript.new()
 	bot_director = BotDirectorScript.new()
+	var storage_root: Window = get_tree().root
+	var deck_path: String = str(storage_root.get_meta("chess_keep_decks_path", DeckStorageScript.DEFAULT_PATH))
+	deck_storage = DeckStorageScript.new(deck_path)
 	game_state_machine = GameStateMachineScript.new()
+	if not deck_storage.last_error.is_empty():
+		status_label.text = deck_storage.last_error
 	collision_resolver = CollisionResolverScript.new()
 	game_state_machine.game_over.connect(_on_game_over)
 	game_state_machine.paradox_timer_updated.connect(_on_paradox_timer_updated)
@@ -169,6 +178,7 @@ func _create_session() -> void:
 	_refresh_view()
 	_refresh_history()
 	_refresh_controls()
+	_refresh_deck_quick_panel()
 
 
 func _start_hotseat_side_setup(color: String) -> void:
@@ -192,6 +202,82 @@ func _start_hotseat_side_setup(color: String) -> void:
 	_refresh_history()
 	_refresh_controls()
 	_refresh_view()
+	_refresh_deck_quick_panel()
+
+
+func _refresh_deck_quick_panel() -> void:
+	if deck_storage == null or deck_quick_list == null:
+		return
+	for child in deck_quick_list.get_children():
+		deck_quick_list.remove_child(child)
+		child.queue_free()
+	var decks: Array[Dictionary] = deck_storage.list_decks(active_color)
+	if decks.is_empty():
+		var empty_label := Label.new()
+		empty_label.text = "Нет сохранённых построений для этой стороны."
+		empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		deck_quick_list.add_child(empty_label)
+	else:
+		for index in range(decks.size()):
+			var deck: Dictionary = decks[index]
+			var button := Button.new()
+			button.text = "%s · %d темпов" % [
+				str(deck.get("name", "Построение")),
+				int(deck.get("moves_limit", 0))
+			]
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.pressed.connect(_on_quick_deck_selected.bind(index))
+			deck_quick_list.add_child(button)
+
+
+func _on_quick_deck_selected(slot_index: int) -> void:
+	if (
+		setup_engine == null
+		or game_state_machine.current_state != GameStateMachineScript.State.STATE_SETUP_PHASE
+	):
+		return
+	var deck: Dictionary = deck_storage.get_deck(active_color, slot_index)
+	if deck.is_empty():
+		status_label.text = "Выбранный слот Книги больше не существует."
+		_refresh_deck_quick_panel()
+		return
+
+	var deck_limit: int = int(deck.get("moves_limit", 0))
+	var replacement_board = null
+	if not hotseat_mode:
+		replacement_board = BoardModelScript.new(
+			match_config.board_width,
+			match_config.board_height
+		)
+		if not replacement_board.initialize_standard_position():
+			status_label.text = "Не удалось создать доску для загружаемого построения."
+			return
+	var replacement = SetupEngineScript.new(active_color, replacement_board, deck_limit)
+	var moves: Array[String] = []
+	for move_value in deck.get("moves_sequence", []):
+		moves.append(str(move_value))
+	if not replacement.load_from_uci(moves):
+		status_label.text = "Построение отклонено: последовательность не проходит SetupEngine."
+		return
+	if not match_config.set_moves_limit_for(active_color, deck_limit):
+		status_label.text = "Сохранённый лимит ходов недопустим."
+		return
+
+	setup_engine = replacement
+	board_model = replacement.board_model
+	if active_color == "w":
+		white_setup = replacement
+	else:
+		black_setup = replacement
+	moves_spin_box.set_value_no_signal(deck_limit)
+	selected_piece_id = ""
+	selected_moves.clear()
+	status_label.text = "Загружено: %s. Позицию можно продолжить редактировать." % str(deck.get("name", "Построение"))
+	_refresh_view()
+	_refresh_history()
+	_refresh_controls()
+	_refresh_deck_quick_panel()
 
 
 func _on_board_square_clicked(position: Vector2i) -> void:
@@ -354,6 +440,7 @@ func _refresh_controls() -> void:
 		or current_state == GameStateMachineScript.State.STATE_GAME_OVER
 	) and battle_engine != null
 	if in_battle:
+		deck_quick_panel.visible = false
 		ready_button.visible = false
 		reset_button.visible = false
 		claim_draw_button.visible = not battle_engine.is_game_over
@@ -377,6 +464,7 @@ func _refresh_controls() -> void:
 	var is_paradox: bool = current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX
 	var is_setup: bool = current_state == GameStateMachineScript.State.STATE_SETUP_PHASE
 	var has_moves: bool = setup_engine.export_moves_uci().size() > 0
+	deck_quick_panel.visible = is_setup
 
 	tempo_label.text = "Осталось: %d / %d" % [setup_engine.remaining_moves, setup_engine.moves_limit]
 	blitz_panel.visible = is_paradox

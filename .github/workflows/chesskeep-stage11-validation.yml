@@ -1,0 +1,42 @@
+name: Chess Keep Stage 11 Validation
+
+on:
+  push:
+    branches:
+      - feature/chesskeep-stage-11-deck-storage
+    paths:
+      - "Chess+/ChessKeep/**"
+      - ".github/workflows/chesskeep-stage11-validation.yml"
+  pull_request:
+    branches:
+      - feature/chesskeep-stage-10-bot-director
+    paths:
+      - "Chess+/ChessKeep/**"
+      - ".github/workflows/chesskeep-stage11-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  godot-stage11:
+    name: Godot import and focused DeckStorage validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Import and parse project
+        run: godot --headless --path "Chess+/ChessKeep" --editor --quit
+
+      - name: Verify the reduced Stage 10 bot contracts
+        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage10-only
+
+      - name: Validate DeckStorage, CK1 and Phase 1 quick-load
+        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage11-only

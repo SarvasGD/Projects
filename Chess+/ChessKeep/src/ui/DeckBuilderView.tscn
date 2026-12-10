@@ -1,0 +1,167 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/DeckBuilderView.gd" id="1_deck_builder"]
+[ext_resource type="Script" path="res://src/visual/BoardView2D.gd" id="2_board_view"]
+
+[node name="DeckBuilderView" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_deck_builder")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.075, 0.09, 0.11, 1)
+
+[node name="ContentScroll" type="ScrollContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = -12.0
+horizontal_scroll_mode = 0
+
+[node name="MarginContainer" type="MarginContainer" parent="ContentScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="MainLayout" type="HBoxContainer" parent="ContentScroll/MarginContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="BoardView" type="Control" parent="ContentScroll/MarginContainer/MainLayout"]
+custom_minimum_size = Vector2(360, 420)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_board_view")
+
+[node name="Sidebar" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout"]
+custom_minimum_size = Vector2(340, 620)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SidebarContents" type="VBoxContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.91, 0.85, 1)
+theme_override_font_sizes/font_size = 24
+text = "Книга Построений"
+horizontal_alignment = 1
+
+[node name="NameEdit" type="LineEdit" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+placeholder_text = "Название построения"
+max_length = 40
+
+[node name="ColorOption" type="OptionButton" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MovesRow" type="HBoxContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MovesLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/MovesRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Лимит темпов"
+
+[node name="MovesSpinBox" type="SpinBox" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/MovesRow"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+min_value = 4.0
+max_value = 54.0
+value = 8.0
+
+[node name="TempoLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.79, 0.48, 1)
+text = "Осталось темпов: 8 / 8"
+horizontal_alignment = 1
+
+[node name="EditActions" type="HBoxContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="UndoButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/EditActions"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Отменить ход"
+
+[node name="ResetButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/EditActions"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Новое"
+
+[node name="SaveButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+text = "Сохранить построение"
+
+[node name="DeleteButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+text = "Удалить выбранное"
+
+[node name="SlotsTitle" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.91, 0.85, 1)
+text = "Сохранённые построения · 0 / 15"
+
+[node name="SlotsScroll" type="ScrollContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+custom_minimum_size = Vector2(0, 130)
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="SlotList" type="VBoxContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/SlotsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CodeInput" type="TextEdit" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+custom_minimum_size = Vector2(0, 86)
+layout_mode = 2
+placeholder_text = "Код CK1: для обмена"
+wrap_mode = 2
+
+[node name="CodeActions" type="HBoxContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ExportButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/CodeActions"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Экспорт CK1:"
+
+[node name="ImportButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/CodeActions"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Импорт CK1:"
+
+[node name="StatusLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.83, 0.84, 1)
+autowrap_mode = 2
+text = "Выберите фигуру на доске и переместите её."
+
+[node name="BackButton" type="Button" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+layout_mode = 2
+text = "В главное меню"
