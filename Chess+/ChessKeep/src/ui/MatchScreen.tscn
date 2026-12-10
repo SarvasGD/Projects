@@ -109,7 +109,7 @@ value = 1200.0
 [node name="AISetupHint" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.61, 0.67, 0.7, 1)
-text = "ИИ играет за Чёрных в Фазе 2. На этапе 9 расстановка обеих сторон пока ручная; ИИ Фазы 1 появится на этапе 10."
+text = "ИИ вслепую строит крепость за Чёрных в Фазе 1, затем играет ими в Фазе 2."
 autowrap_mode = 2
 
 [node name="BlitzPanel" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
