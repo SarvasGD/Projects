@@ -1799,6 +1799,8 @@ func _test_profile_progression_and_persistence() -> void:
 	var test_path: String = "user://profile_stage12_test.json"
 	if FileAccess.file_exists(test_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+	reloaded.free()
+	profile.free()
 	var profile = ProfileManagerScript.new(test_path)
 	var progress: Dictionary = profile.get_progress_summary()
 	_expect(
