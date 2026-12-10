@@ -10,6 +10,7 @@ const MatchConfigScript = preload("res://src/core/MatchConfig.gd")
 const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
+const ProfileManagerScript = preload("res://src/storage/ProfileManager.gd")
 const WinConditionEvaluatorScript = preload("res://src/core/WinConditionEvaluator.gd")
 
 var _passed: int = 0
@@ -65,6 +66,7 @@ func _run_all_tests() -> void:
 	_test_battle_clocks_and_timeout()
 	_test_battle_timeout_material_uses_both_sides()
 	_test_battle_state_machine_completion()
+	_test_profile_progression_and_persistence()
 
 
 func _test_data_registries_and_standard_position() -> void:
@@ -1177,3 +1179,51 @@ func _make_battle_fixture(
 			push_error("TestRunner: failed to place Black battle fixture '%s'." % piece.id)
 			return null
 	return board
+
+
+
+func _test_profile_progression_and_persistence() -> void:
+	var test_path: String = "user://profile_stage12_test.json"
+	if FileAccess.file_exists(test_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+	var profile = ProfileManagerScript.new(test_path)
+	var progress: Dictionary = profile.get_progress_summary()
+	_expect(
+		profile.load_profile() and profile.rating == 1000 and profile.unlocked_max_moves == 4
+		and progress["current_plateau_name"] == "Застава"
+		and progress["next_plateau_name"] == "Редут"
+		and progress["wins_to_next_plateau"] == 4,
+		"New profile defaults and next Golden Plateau are correct."
+	)
+	_expect(
+		profile.calculate_elo_change(1000, 1000, 1.0) == 16
+		and profile.calculate_elo_change(1000, 1000, 0.5) == 0
+		and profile.calculate_elo_change(1000, 1000, 0.0) == -16,
+		"Elo K=32 handles win, draw and loss."
+	)
+	var eligible_win: Dictionary = profile.record_ranked_match(1000, 1.0, 4)
+	_expect(
+		eligible_win.get("ok", false) and profile.rating == 1016
+		and profile.unlocked_max_moves == 5,
+		"Qualified win on the current move limit unlocks one move."
+	)
+	profile.record_ranked_match(2000, 1.0, 4)
+	var weak_opponent_win: Dictionary = profile.record_ranked_match(profile.rating - 51, 1.0, 5)
+	_expect(
+		weak_opponent_win.get("ok", false) and profile.unlocked_max_moves == 5,
+		"Wrong match limit or insufficient opponent rating cannot unlock a move."
+	)
+	var reloaded = ProfileManagerScript.new(test_path)
+	_expect(
+		reloaded.load_profile() and reloaded.rating == profile.rating
+		and reloaded.unlocked_max_moves == 5 and reloaded.rated_matches == profile.rated_matches,
+		"Rating, handicap unlock and match statistics persist after reload."
+	)
+	profile.unlocked_max_moves = Constants.MAX_COMPETITIVE_MOVES
+	_expect(
+		profile.save_profile()
+		and profile.record_ranked_match(profile.rating, 1.0, Constants.MAX_COMPETITIVE_MOVES).get("ok", false)
+		and profile.unlocked_max_moves == Constants.MAX_COMPETITIVE_MOVES,
+		"Handicap progression stops at 36 moves."
+	)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
