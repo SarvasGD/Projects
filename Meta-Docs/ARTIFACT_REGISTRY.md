@@ -10,6 +10,7 @@
 | `Meta-Docs/README.md` | Canonical | Индекс общих Meta-Docs и правило их применения |
 | `Meta-Docs/PROJECT_REGISTRY.md` | Canonical | Состав проектов, стадии, статусы и точки входа |
 | `Meta-Docs/BRANCH_REGISTRY.md` | Canonical | Снимок веток, PR и зависимостей |
+| `Meta-Docs/BRANCH_WORKFLOW.md` | Canonical | Обязательный жизненный цикл рабочих веток и правила merge/cleanup |
 | `Meta-Docs/ARTIFACT_REGISTRY.md` | Canonical | Карта источников истины и классификация мета-артефактов |
 | `Meta-Docs/REPOSITORY_GOVERNANCE.md` | Canonical | Общие правила Git, границ и удаления |
 | `Meta-Docs/AI_WORKFLOW.md` | Canonical | Роли и сквозной процесс работы ИИ |
