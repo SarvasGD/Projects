@@ -82,6 +82,36 @@ theme_override_font_sizes/font_size = 23
 text = "Осталось: 4 / 4"
 horizontal_alignment = 1
 
+[node name="AISetupPanel" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
+visible = false
+layout_mode = 2
+
+[node name="AISetupContents" type="VBoxContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AIEnabledCheck" type="CheckBox" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents"]
+layout_mode = 2
+text = "Играть против ИИ (Чёрные)"
+
+[node name="AIRatingLabel" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents"]
+layout_mode = 2
+text = "Сила ИИ: 1200 Эло"
+
+[node name="AIRatingSlider" type="HSlider" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 600.0
+max_value = 2400.0
+step = 100.0
+value = 1200.0
+
+[node name="AISetupHint" type="Label" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.61, 0.67, 0.7, 1)
+text = "ИИ играет за Чёрных в Фазе 2. На этапе 9 расстановка обеих сторон пока ручная; ИИ Фазы 1 появится на этапе 10."
+autowrap_mode = 2
+
 [node name="BlitzPanel" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents"]
 visible = false
 layout_mode = 2

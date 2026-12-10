@@ -6,6 +6,7 @@ const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
 const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
+const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
@@ -17,6 +18,10 @@ const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 @onready var blitz_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/BlitzPanel/BlitzLabel
 @onready var status_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/StatusLabel
 @onready var subtitle_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/Subtitle
+@onready var ai_setup_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel
+@onready var ai_enabled_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIEnabledCheck
+@onready var ai_rating_slider: HSlider = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIRatingSlider
+@onready var ai_rating_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIRatingLabel
 @onready var move_list: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/HistoryScroll/MoveList
 @onready var reset_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ResetButton
 @onready var ready_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ReadyButton
@@ -35,6 +40,9 @@ var white_setup
 var black_setup
 var merged_board
 var battle_engine
+var ai_controller
+var ai_opponent_enabled: bool = false
+var ai_rating: int = 1200
 var promotion_dialog: Window
 var promotion_option: OptionButton
 var result_dialog: AcceptDialog
@@ -71,6 +79,13 @@ func _ready() -> void:
 	reset_button.pressed.connect(_on_reset_pressed)
 	ready_button.pressed.connect(_on_ready_pressed)
 	claim_draw_button.pressed.connect(_on_claim_draw_pressed)
+	ai_enabled_check.toggled.connect(_on_ai_enabled_toggled)
+	ai_rating_slider.min_value = 600
+	ai_rating_slider.max_value = 2400
+	ai_rating_slider.step = 100
+	ai_rating_slider.value = ai_rating
+	ai_rating_slider.value_changed.connect(_on_ai_rating_changed)
+	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
 	handover_button.pressed.connect(_on_handover_continue_pressed)
 	_create_battle_dialogs()
 
@@ -79,6 +94,7 @@ func _ready() -> void:
 	if root.has_meta("chess_keep_hotseat"):
 		root.remove_meta("chess_keep_hotseat")
 
+	ai_setup_panel.visible = hotseat_mode
 	if hotseat_mode:
 		match_config.is_defender_visible = false
 		debug_panel.visible = false
@@ -106,6 +122,11 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and is_node_ready():
 		_update_layout()
+
+
+func _exit_tree() -> void:
+	if ai_controller != null:
+		ai_controller.cancel_search()
 
 
 func _update_layout() -> void:
@@ -458,11 +479,13 @@ func _on_ready_pressed() -> void:
 		return
 
 	if active_color == "w":
-		_show_handover(
-			"Белая расстановка сохранена. Передайте устройство игроку за Чёрных.",
-			"Игрок за Чёрных — начать",
-			"BLACK_SETUP"
+		var handover_text: String = (
+			"Белая расстановка сохранена. Создайте расстановку Чёрных; в Фазе 2 ими будет управлять ИИ."
+			if ai_opponent_enabled
+			else "Белая расстановка сохранена. Передайте устройство игроку за Чёрных."
 		)
+		var handover_button_text: String = "Расставить Чёрных" if ai_opponent_enabled else "Игрок за Чёрных — начать"
+		_show_handover(handover_text, handover_button_text, "BLACK_SETUP")
 	else:
 		_run_hotseat_collision_check()
 
@@ -493,6 +516,12 @@ func _handle_completed_collision(result: String) -> void:
 		battle_engine = BattleEngineScript.new(merged_board)
 		battle_engine.win_condition_type = match_config.win_condition_type
 		battle_engine.game_over.connect(_on_battle_game_over)
+		if ai_opponent_enabled:
+			ai_controller = ChessAIScript.new()
+			ai_controller.move_ready.connect(_on_ai_move_ready)
+		ai_setup_panel.visible = false
+		ai_enabled_check.disabled = true
+		ai_rating_slider.editable = false
 		active_color = battle_engine.side_to_move
 		match_config.is_defender_visible = true
 		selected_piece_id = ""
@@ -702,7 +731,7 @@ func _create_battle_dialogs() -> void:
 
 
 func _on_battle_square_clicked(position: Vector2i) -> void:
-	if battle_engine == null or battle_engine.is_game_over:
+	if battle_engine == null or battle_engine.is_game_over or _is_ai_turn():
 		return
 	var clicked_piece = board_model.get_piece_at(position)
 
@@ -773,10 +802,59 @@ func _commit_battle_move(piece_id: String, target: Vector2i, promotion_type: Str
 	if battle_engine.is_game_over:
 		return
 
+	if _is_ai_turn():
+		_request_ai_turn()
+		return
+
 	if battle_engine.current_status == "CHECK":
 		status_label.text = "Шах! %s должны ответить." % ("Белые" if active_color == "w" else "Чёрные")
 	else:
 		status_label.text = "Ход %s. Выберите фигуру." % ("Белых" if active_color == "w" else "Чёрных")
+
+
+func _is_ai_turn() -> bool:
+	return (
+		ai_opponent_enabled
+		and battle_engine != null
+		and battle_engine.side_to_move == "b"
+	)
+
+
+func _request_ai_turn() -> void:
+	if not _is_ai_turn() or battle_engine.is_game_over or ai_controller == null:
+		return
+	selected_piece_id = ""
+	selected_moves.clear()
+	status_label.text = "ИИ (%d Эло) выбирает ход…" % ai_rating
+	_refresh_view()
+	if not ai_controller.request_move(battle_engine, ai_rating, get_tree()):
+		status_label.text = "Не удалось запустить поиск ИИ. Ход остаётся за Чёрными."
+
+
+func _on_ai_move_ready(move: Dictionary, promotion_type: String, stats: Dictionary) -> void:
+	if not _is_ai_turn() or battle_engine.is_game_over:
+		return
+	var piece_id: String = str(move.get("piece_id", ""))
+	var target: Variant = move.get("to", null)
+	if piece_id.is_empty() or typeof(target) != TYPE_VECTOR2I:
+		status_label.text = "ИИ не вернул допустимый ход. Ход остаётся за Чёрными."
+		return
+	_commit_battle_move(piece_id, target, promotion_type)
+
+
+func _on_ai_enabled_toggled(enabled: bool) -> void:
+	ai_opponent_enabled = enabled and hotseat_mode
+	ai_rating_slider.editable = ai_opponent_enabled
+	if ai_opponent_enabled:
+		status_label.text = "ИИ будет играть за Чёрных в Фазе 2. Расстановка обеих сторон пока ручная."
+	else:
+		status_label.text = "Локальная дуэль: обе стороны управляются игроками."
+	_refresh_view()
+
+
+func _on_ai_rating_changed(value: float) -> void:
+	ai_rating = clampi(int(round(value / 100.0) * 100), 600, 2400)
+	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
 
 
 func _on_battle_game_over(result: Dictionary) -> void:

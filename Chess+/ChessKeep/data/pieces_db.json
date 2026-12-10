@@ -48,7 +48,8 @@
       "size": [
         1,
         1
-      ]
+      ],
+      "material_value": 100
     },
     "knight": {
       "id": "knight",
@@ -94,7 +95,8 @@
       "size": [
         1,
         1
-      ]
+      ],
+      "material_value": 320
     },
     "bishop": {
       "id": "bishop",
@@ -124,7 +126,8 @@
       "size": [
         1,
         1
-      ]
+      ],
+      "material_value": 330
     },
     "rook": {
       "id": "rook",
@@ -154,7 +157,8 @@
       "size": [
         1,
         1
-      ]
+      ],
+      "material_value": 500
     },
     "queen": {
       "id": "queen",
@@ -200,7 +204,8 @@
       "size": [
         1,
         1
-      ]
+      ],
+      "material_value": 900
     },
     "king": {
       "id": "king",
@@ -246,7 +251,8 @@
       "size": [
         1,
         1
-      ]
+      ],
+      "material_value": 20000
     }
   }
 }
