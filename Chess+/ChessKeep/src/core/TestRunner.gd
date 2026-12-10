@@ -1799,12 +1799,11 @@ func _test_profile_progression_and_persistence() -> void:
 	var test_path: String = "user://profile_stage12_test.json"
 	if FileAccess.file_exists(test_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
-	reloaded.free()
-	profile.free()
 	var profile = ProfileManagerScript.new(test_path)
+	_expect(profile.load_profile(), "A missing profile is initialized and saved.")
 	var progress: Dictionary = profile.get_progress_summary()
 	_expect(
-		profile.load_profile() and profile.rating == 1000 and profile.unlocked_max_moves == 4
+		profile.rating == 1000 and profile.unlocked_max_moves == 4
 		and progress["current_plateau_name"] == "Застава"
 		and progress["next_plateau_name"] == "Редут"
 		and progress["wins_to_next_plateau"] == 4,
@@ -1828,6 +1827,11 @@ func _test_profile_progression_and_persistence() -> void:
 		weak_opponent_win.get("ok", false) and profile.unlocked_max_moves == 5,
 		"Wrong match limit or insufficient opponent rating cannot unlock a move."
 	)
+	var invalid_result: Dictionary = profile.record_ranked_match(1000, 0.25, 5)
+	_expect(
+		not invalid_result.get("ok", true) and profile.unlocked_max_moves == 5,
+		"Invalid match results are rejected without changing progression."
+	)
 	var reloaded = ProfileManagerScript.new(test_path)
 	_expect(
 		reloaded.load_profile() and reloaded.rating == profile.rating
@@ -1841,4 +1845,6 @@ func _test_profile_progression_and_persistence() -> void:
 		and profile.unlocked_max_moves == Constants.MAX_COMPETITIVE_MOVES,
 		"Handicap progression stops at 36 moves."
 	)
+	reloaded.free()
+	profile.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
