@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Regression suite for setup, collision, Phase 2 rules, draws, clocks and profile progression.
+## Full regression suite for setup, collision, legal chess moves and match-state transitions.
 ## Run from the project directory:
 ## godot --headless --path . --script res://src/core/TestRunner.gd
 
@@ -12,16 +12,20 @@ const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const GameStateMachineScript = preload("res://src/core/GameStateMachine.gd")
 const ProfileManagerScript = preload("res://src/storage/ProfileManager.gd")
 const WinConditionEvaluatorScript = preload("res://src/core/WinConditionEvaluator.gd")
+const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 
 var _passed: int = 0
 var _failed: int = 0
+var _ai_thread_completed: bool = false
+var _ai_thread_move: Dictionary = {}
+var _ai_thread_promotion: String = "queen"
+var _ai_thread_stats: Dictionary = {}
+var _ai_test_elapsed_msec: int = 0
 
 
 func _initialize() -> void:
 	_run_all_tests()
-	print("")
-	print("Chess Keep regression: %d passed, %d failed." % [_passed, _failed])
-	quit(0 if _failed == 0 else 1)
+	call_deferred("_run_ai_thread_smoke_test")
 
 
 func _run_all_tests() -> void:
@@ -65,6 +69,9 @@ func _run_all_tests() -> void:
 	_test_battle_repetition_en_passant_key()
 	_test_battle_clocks_and_timeout()
 	_test_battle_timeout_material_uses_both_sides()
+	_test_battle_search_copy_preserves_rule_state()
+	_test_chess_ai_rating_profiles_and_custom_material()
+	_test_chess_ai_prefers_free_material()
 	_test_battle_state_machine_completion()
 	_test_profile_progression_and_persistence()
 
@@ -1133,6 +1140,196 @@ func _test_battle_timeout_material_uses_both_sides() -> void:
 		str(evaluator.evaluate_timeout(queen_and_pawn_vs_knight, "w").get("status", "")) == "TIMEOUT",
 		"FIDE timeout table: a flagged pawn can underpromote, so K+Q+P versus K+N is a win."
 	)
+
+
+func _test_battle_search_copy_preserves_rule_state() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	engine.en_passant_target = Vector2i(4, 2)
+	engine.halfmove_clock = 42
+	engine.fullmove_number = 8
+	engine.position_counts["search_copy_fixture"] = 3
+	engine.clock_remaining["w"] = 177.5
+	engine.move_history.append({"uci": "e2e4", "color": "w"})
+	var copy = engine.create_search_copy()
+
+	_expect(copy != null, "BattleEngine creates an independent search snapshot.")
+	if copy == null:
+		return
+	_expect(copy.board_model != engine.board_model, "Search snapshot owns a separate BoardModel.")
+	_expect(copy._is_search_snapshot, "Only isolated engine copies are marked as search snapshots.")
+	_expect(
+		not engine.play_generated_move({"piece_id": "w_pawn_e2", "from": Vector2i(4, 1), "to": Vector2i(4, 3), "color": "w", "piece_type": "pawn"}),
+		"The live match rejects the AI-only generated-move fast path."
+	)
+	_expect(copy.en_passant_target == Vector2i(4, 2), "Search snapshot preserves the en-passant right.")
+	_expect(copy.halfmove_clock == 42, "Search snapshot preserves the fifty-move counter.")
+	_expect(copy.fullmove_number == 8, "Search snapshot preserves the full-move number.")
+	_expect(int(copy.position_counts.get("search_copy_fixture", 0)) == 3, "Search snapshot preserves repetition history.")
+	_expect(is_equal_approx(copy.get_clock_seconds("w"), 177.5), "Search snapshot preserves both clock states.")
+	_expect(copy.move_history.size() == engine.move_history.size(), "Search snapshot preserves prior move history.")
+	_expect(copy.try_move("w_pawn_e2", Vector2i(4, 3)), "A search snapshot can advance independently.")
+	_expect(engine.side_to_move == "w", "Searching a copy never advances the live side to move.")
+	_expect(engine.board_model.get_piece("w_pawn_e2").origin_pos == Vector2i(4, 1), "Searching a copy never mutates the live board.")
+
+
+func _test_chess_ai_rating_profiles_and_custom_material() -> void:
+	var low_profile: Dictionary = ChessAIScript.strength_profile_for_rating(600)
+	var mid_profile: Dictionary = ChessAIScript.strength_profile_for_rating(1500)
+	var high_profile: Dictionary = ChessAIScript.strength_profile_for_rating(2400)
+	_expect(int(low_profile.get("maximum_depth", 0)) == 1, "600 Elo maps to search depth 1.")
+	_expect(int(mid_profile.get("maximum_depth", 0)) == 3, "1500 Elo maps to search depth 3.")
+	_expect(int(high_profile.get("maximum_depth", 0)) == 4, "2400 Elo maps to search depth 4.")
+	_expect(
+		float(low_profile.get("noise_margin", 0.0)) > float(high_profile.get("noise_margin", 999.0)),
+		"Lower Elo uses a wider evaluation noise margin."
+	)
+	_expect(int(ChessAIScript.strength_profile_for_rating(100).get("rating", 0)) == 600, "Ratings below the supported range are clamped.")
+	_expect(int(ChessAIScript.strength_profile_for_rating(3000).get("rating", 0)) == 2400, "Ratings above the supported range are clamped.")
+
+	var board = BoardModelScript.new(8, 8)
+	board.piece_definitions["custom_lancer"] = {
+		"id": "custom_lancer",
+		"fen_symbol": "l",
+		"step_vectors": [[1, 2], [2, 1]],
+		"slide_vectors": [[1, 0]],
+		"capture_vectors": [],
+		"can_jump": true,
+		"is_royal": false,
+		"material_value": 640
+	}
+	var ai = ChessAIScript.new()
+	_expect(
+		is_equal_approx(ai._material_value(board, "custom_lancer"), 640.0),
+		"Custom piece evaluation reads material_value from its data definition."
+	)
+	board.piece_definitions["custom_lancer"].erase("material_value")
+	_expect(
+		ai._material_value(board, "custom_lancer") > 100.0,
+		"Custom pieces without material_value receive a movement-based fallback score."
+	)
+
+
+func _on_ai_thread_test_move_ready(
+	move: Dictionary,
+	promotion_type: String,
+	stats: Dictionary
+) -> void:
+	_ai_thread_move = move.duplicate(true)
+	_ai_thread_promotion = promotion_type
+	_ai_thread_stats = stats.duplicate(true)
+	_ai_thread_completed = true
+
+
+func _run_ai_thread_smoke_test() -> void:
+	var board = BoardModelScript.new(8, 8)
+	board.initialize_standard_position()
+	var engine = BattleEngineScript.new(board)
+	var ai = ChessAIScript.new()
+	ai.move_ready.connect(_on_ai_thread_test_move_ready)
+
+	var started_msec: int = Time.get_ticks_msec()
+	_expect(ai.request_move(engine, 2400, self), "ChessAI starts a non-blocking native search request at maximum Elo.")
+	while not _ai_thread_completed and Time.get_ticks_msec() - started_msec < 5000:
+		await process_frame
+	_ai_test_elapsed_msec = Time.get_ticks_msec() - started_msec
+
+	_expect(_ai_thread_completed, "The worker Thread returns an AI move to the main SceneTree.")
+	if _ai_thread_completed:
+		var snapshot = engine.create_search_copy()
+		_expect(
+			snapshot.play_move(_ai_thread_move, _ai_thread_promotion),
+			"The asynchronously returned AI move is legal in the source position."
+		)
+		snapshot = null
+		_expect(engine.move_history.is_empty(), "AI search does not mutate the live match history.")
+		_expect(int(_ai_thread_stats.get("nodes", 0)) > 0, "AI reports searched nodes.")
+		_expect(int(_ai_thread_stats.get("depth", 0)) >= 1, "AI completes at least depth one.")
+		_expect(
+			_ai_test_elapsed_msec >= 200 and _ai_test_elapsed_msec <= 1000,
+			"AI answer returns within the target 0.2–1.0 second window."
+		)
+		print(
+			"AI runtime: Elo=%d depth=%d nodes=%d elapsed=%dms." % [
+				int(_ai_thread_stats.get("rating", 0)),
+				int(_ai_thread_stats.get("depth", 0)),
+				int(_ai_thread_stats.get("nodes", 0)),
+				_ai_test_elapsed_msec
+			]
+		)
+	else:
+		_expect(false, "AI thread completes within the test timeout.")
+
+	var exit_code: int = 0 if _failed == 0 else 1
+	ai.cancel_search()
+	ai = null
+	engine = null
+	board = null
+	await process_frame
+	await _run_ai_ui_smoke_test()
+	print("")
+	print("Chess Keep Stage 9: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else exit_code)
+
+
+func _test_chess_ai_prefers_free_material() -> void:
+	var board = _make_battle_fixture(
+		[
+			{"id": "w_king_a1", "type_id": "king", "position": Vector2i(0, 0)},
+			{"id": "w_queen_e4", "type_id": "queen", "position": Vector2i(4, 3)}
+		],
+		[
+			{"id": "b_king_h8", "type_id": "king", "position": Vector2i(7, 7)},
+			{"id": "b_rook_e8", "type_id": "rook", "position": Vector2i(4, 7)}
+		]
+	)
+	var engine = BattleEngineScript.new(board)
+	var ai = ChessAIScript.new()
+	var decision: Dictionary = ai.find_best_move(engine, 600)
+	var move: Dictionary = decision.get("move", {})
+	_expect(
+		str(move.get("piece_id", "")) == "w_queen_e4"
+		and move.get("to", Vector2i(-1, -1)) == Vector2i(4, 7),
+		"Even the 600 Elo profile finds a free rook capture rather than making a quiet move."
+	)
+	_expect(engine.move_history.is_empty(), "Synchronous AI analysis also leaves the source match untouched.")
+	ai = null
+	engine = null
+	board = null
+
+
+func _run_ai_ui_smoke_test() -> void:
+	get_root().set_meta("chess_keep_hotseat", true)
+	var packed_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
+	_expect(packed_scene != null, "MatchScreen scene loads for Hotseat AI integration.")
+	if packed_scene == null:
+		return
+
+	var screen = packed_scene.instantiate()
+	get_root().add_child(screen)
+	await process_frame
+
+	var ai_panel: PanelContainer = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel"
+	)
+	var ai_check: CheckBox = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIEnabledCheck"
+	)
+	var rating_slider: HSlider = screen.get_node_or_null(
+		"ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AISetupPanel/AISetupContents/AIRatingSlider"
+	)
+	_expect(ai_panel != null and ai_panel.visible, "Hotseat displays the AI opponent setup panel.")
+	_expect(ai_check != null, "Hotseat exposes the AI opponent toggle.")
+	_expect(rating_slider != null, "Hotseat exposes the AI Elo slider.")
+	if ai_check != null and rating_slider != null:
+		screen._on_ai_enabled_toggled(true)
+		screen._on_ai_rating_changed(2400.0)
+		_expect(bool(screen.ai_opponent_enabled), "AI toggle enables the Phase 2 opponent.")
+		_expect(int(screen.ai_rating) == 2400, "AI strength slider updates the match Elo setting.")
+
+	screen.queue_free()
+	await process_frame
 
 
 func _test_battle_state_machine_completion() -> void:

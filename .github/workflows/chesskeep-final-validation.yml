@@ -10,7 +10,6 @@ on:
   pull_request:
     branches:
       - main
-      - feature/chesskeep-stage-8-battle-engine
     paths:
       - "Chess+/ChessKeep/**"
       - ".github/workflows/chesskeep-final-validation.yml"

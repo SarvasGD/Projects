@@ -31,6 +31,7 @@ var win_condition_type: String = "CHECKMATE"
 var is_in_check: bool = false
 var is_game_over: bool = false
 var game_over_result: Dictionary = {}
+var _is_search_snapshot: bool = false
 var clock_remaining: Dictionary = {
 	WHITE: STARTING_CLOCK_SECONDS,
 	BLACK: STARTING_CLOCK_SECONDS
@@ -39,7 +40,11 @@ var clock_remaining: Dictionary = {
 var _win_condition_evaluator = WinConditionEvaluatorScript.new()
 
 
-func _init(existing_board: BoardModel = null, initial_side_to_move: String = WHITE) -> void:
+func _init(
+	existing_board: BoardModel = null,
+	initial_side_to_move: String = WHITE,
+	refresh_initial_status: bool = true
+) -> void:
 	board_model = existing_board
 	if initial_side_to_move == WHITE or initial_side_to_move == BLACK:
 		side_to_move = initial_side_to_move
@@ -54,7 +59,33 @@ func _init(existing_board: BoardModel = null, initial_side_to_move: String = WHI
 		return
 
 	position_counts[_position_key()] = 1
-	_refresh_status()
+	if refresh_initial_status:
+		_refresh_status()
+
+
+## Returns an isolated engine with every rule-relevant field copied.
+## AI search must never mutate the live match or drop transient rights.
+func create_search_copy() -> BattleEngine:
+	if board_model == null:
+		return null
+	var copied_board: BoardModel = _duplicate_board(board_model)
+	if copied_board == null:
+		return null
+	var duplicate: BattleEngine = BattleEngine.new(copied_board, side_to_move, false)
+	duplicate.en_passant_target = en_passant_target
+	duplicate.halfmove_clock = halfmove_clock
+	duplicate.fullmove_number = fullmove_number
+	duplicate.move_history = move_history.duplicate(true)
+	duplicate.last_move = last_move.duplicate(true)
+	duplicate.position_counts = position_counts.duplicate(true)
+	duplicate.current_status = current_status
+	duplicate.win_condition_type = win_condition_type
+	duplicate.is_in_check = is_in_check
+	duplicate.is_game_over = is_game_over
+	duplicate.game_over_result = game_over_result.duplicate(true)
+	duplicate.clock_remaining = clock_remaining.duplicate(true)
+	duplicate._is_search_snapshot = true
+	return duplicate
 
 
 ## Returns all legal moves for the side to move, or the legal moves of one piece.
@@ -71,6 +102,29 @@ func get_legal_moves_for_color(piece_color: String) -> Array[Dictionary]:
 	if is_game_over or piece_color != side_to_move:
 		return []
 	return _get_legal_moves_for_color(piece_color)
+
+
+## Early-exit legality query used at minimax leaves to identify stalemate
+## without materializing every legal destination in a position.
+func has_any_legal_move() -> bool:
+	if is_game_over or board_model == null:
+		return false
+	var original_board: BoardModel = board_model
+	for piece in original_board.get_pieces_for_color(side_to_move):
+		var pseudo_moves: Array[Dictionary] = _generate_pseudo_legal_moves(piece)
+		for candidate in pseudo_moves:
+			if bool(candidate.get("is_castling", false)) and not _is_castling_path_safe(candidate):
+				continue
+			var simulated_board: BoardModel = _duplicate_board(original_board)
+			if simulated_board == null or not _apply_move_to_board(simulated_board, candidate, "queen"):
+				continue
+			board_model = simulated_board
+			var king_is_safe: bool = not is_king_attacked(side_to_move)
+			board_model = original_board
+			if king_is_safe:
+				return true
+	board_model = original_board
+	return false
 
 
 func get_legal_moves_for_piece(piece_id: String) -> Array[Dictionary]:
@@ -133,6 +187,28 @@ func play_move(move: Dictionary, promotion_type: String = "queen") -> bool:
 	if typeof(target) != TYPE_VECTOR2I:
 		return false
 	return try_move(piece_id, target, promotion_type)
+
+
+## Fast path for a move already obtained from this snapshot's legal-move list.
+## Restricted to AI search snapshots; live matches must use play_move()/try_move().
+func play_generated_move(move: Dictionary, promotion_type: String = "queen") -> bool:
+	if not _is_search_snapshot or is_game_over or board_model == null:
+		return false
+	var piece_id: String = str(move.get("piece_id", ""))
+	var moving_piece = board_model.get_piece(piece_id)
+	var from_position: Variant = move.get("from", NO_SQUARE)
+	var target: Variant = move.get("to", NO_SQUARE)
+	if moving_piece == null or typeof(from_position) != TYPE_VECTOR2I or typeof(target) != TYPE_VECTOR2I:
+		return false
+	if moving_piece.color != side_to_move or moving_piece.origin_pos != from_position:
+		return false
+	if str(move.get("color", "")) != side_to_move or str(move.get("piece_type", "")) != moving_piece.type_id:
+		return false
+	if not board_model.is_inside(target):
+		return false
+	if bool(move.get("is_promotion", false)) and not PROMOTION_TYPES.has(promotion_type):
+		return false
+	return _commit_move(move, promotion_type)
 
 
 func on_turn_management_phase(_color: String) -> void:
@@ -298,7 +374,12 @@ func _commit_move(move: Dictionary, promotion_type: String) -> bool:
 
 	var current_key: String = _position_key()
 	position_counts[current_key] = int(position_counts.get(current_key, 0)) + 1
-	_refresh_status()
+	if _is_search_snapshot:
+		# Search itself asks for the next legal move list; avoid generating it twice.
+		is_in_check = is_king_attacked(side_to_move)
+		current_status = WinConditionEvaluatorScript.CHECK if is_in_check else WinConditionEvaluatorScript.ONGOING
+	else:
+		_refresh_status()
 	time_updated.emit(
 		get_clock_seconds(WHITE),
 		get_clock_seconds(BLACK)
@@ -630,32 +711,9 @@ func _apply_move_to_board(target_board: BoardModel, move: Dictionary, promotion_
 
 
 func _duplicate_board(source: BoardModel) -> BoardModel:
-	var duplicate: BoardModel = BoardModelScript.new(source.board_width, source.board_height)
-	if not duplicate.databases_loaded:
+	if source == null:
 		return null
-	duplicate.piece_definitions = source.piece_definitions.duplicate(true)
-	duplicate.terrain_definitions = source.terrain_definitions.duplicate(true)
-	duplicate.standard_setup = source.standard_setup.duplicate(true)
-	for y in range(source.board_height):
-		for x in range(source.board_width):
-			var position: Vector2i = Vector2i(x, y)
-			var source_cell = source.get_cell(position)
-			var duplicate_cell = duplicate.get_cell(position)
-			duplicate_cell.terrain_id = source_cell.terrain_id
-			duplicate_cell.zone_tags = source_cell.zone_tags.duplicate()
-	for source_piece in source.pieces.values():
-		var duplicate_piece = BoardModelScript.PieceInstance.new(
-			source_piece.id,
-			source_piece.type_id,
-			source_piece.color,
-			source_piece.origin_pos,
-			source_piece.size
-		)
-		duplicate_piece.has_moved = source_piece.has_moved
-		duplicate_piece.modifiers = source_piece.modifiers.duplicate()
-		if not duplicate.add_piece(duplicate_piece):
-			return null
-	return duplicate
+	return source.duplicate_model()
 
 
 func _is_royal_piece(piece) -> bool:
