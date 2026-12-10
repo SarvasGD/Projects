@@ -21,11 +21,11 @@
 
 | Проект | Canonical | Supporting / Historical / замечания |
 |---|---|---|
-| ChessKeep | `docs/GDD.md`, `docs/TDD.md`, `docs/IMPLEMENTATION ROADMAP & PROMPTS.md`, `docs/PRODUCT_BACKLOG.md` | `STAGE10_VALIDATION.md`, `STAGE11_VALIDATION.md` — доказательства конкретных этапов. README проекта отсутствует. GDD/TDD не являются Meta и не перемещаются |
+| ChessKeep | `README.md`; `docs/GDD.md`, `docs/TDD.md`, `docs/IMPLEMENTATION ROADMAP & PROMPTS.md`, `docs/PRODUCT_BACKLOG.md` | `STAGE10_VALIDATION.md`, `STAGE11_VALIDATION.md` — доказательства конкретных этапов. README проекта отсутствует. GDD/TDD не являются Meta и не перемещаются |
 | Google Organizer | `README.md`, функциональная дорожная карта, архитектура данных/синхронизации, критерии приёмки, инструментарий проверки | `Meta/Наработки-диалога.md` — Supporting/Historical: содержит подтверждённые решения и старые состояния; не использовать как текущую точку состояния. `Org - Claude/` — отдельная историческая v0.3.0, не активная сборка. Документы v0.6.0 и регламент в PR #19 ещё не в main |
 | Gravity Breach | `README.md`, `docs/GDD.md`, `docs/TECHNICAL_OVERVIEW.md` | `docs/RESEARCH_INDEX.md` — Supporting. README и технический обзор должны обновляться совместно с кодом |
 | HDMS | `docs/START_HERE.md`, `docs/PROJECT_GOVERNANCE.md`, `docs/09_roadmap.md`, `docs/04_tech_spec.md`; активный код — `hdms-mvp/` | `05_task_pack.md` — Historical (первоначальный пакет задач); `08_mcp_workflow.md` — историческая заметка процесса; `hdms-prototype/` — не текущая реализация |
-| Rival Knight | `Docs/план-проекта.md`, концепт, деконструкция, бриф конкурентов | GDD в PR #24, TDD в #25, ТЗ в #27 — рабочие артефакты, пока не интегрированы в main |
+| Rival Knight | `README.md`; `Docs/план-проекта.md`, концепт, деконструкция, бриф конкурентов | GDD в PR #24, TDD в #25, ТЗ в #27 — рабочие артефакты, пока не интегрированы в main |
 | Roach Rush | Корневой README; `roach-rush.html`; `docs/Матрица-разработки.md` — единственный план; GDD; `Мета/Правила-работы-с-проектом.md`; `Мета/Реестр-проекта.md` | `roach-arcade/index.html` — старый резервный файл; workspace-архивы ожидают проверки. Проектный реестр прямо запрещает удаление неразобранных файлов |
 | CV | Собственный README, `docs/PROJECT_STATE.md`, ROADMAP, ARTIFACT_REGISTER, QA_CHECKLIST, RETROSPECTIVE | Отдельный репозиторий с собственными правилами. В этой работе только read-only аудит |
 | Communication Module | README, `content/content.md`, `index.html`, `js/`, parser tests | README описывает только Task 1; будущие функции не считать реализованными |
