@@ -1,13 +1,13 @@
 # Реестр веток и Pull Request
 
-**Срез:** 10.12.2026. **Репозиторий:** SarvasGD/Projects. **main snapshot для ahead/behind:** `6c95596a2534a9d88cf7dd8a8bf0ef6f6cc64b9e`. Метрики ниже привязаны к этому снимку; после сравнения в main добавлялись только последующие организационные обновления документации.
+**Срез:** 10.12.2026. **Репозиторий:** SarvasGD/Projects. **Текущий main HEAD после обновления правил:** `41576c2cd1be2eba14e5789c9a1269b564f71bf0`. Метрики ahead/behind в таблице относятся к ранее выполненному снимку и не пересчитаны после этих мета-коммитов.
 
 ## Текущее состояние
 
 - В списке GitHub: 6 веток всего — main и 5 рабочих.
 - Открыт только один PR: #19 (Google Search AI Chat Organizer v0.6.0).
 - Рабочих веток для завершённых этапов Rival Knight Stage 2–4 в текущем списке GitHub больше нет после последовательного merge #24 → #25 → #27.
-- Одна рабочая ветка активна; четыре ветки проверены и готовы к удалению.
+- Одна рабочая ветка активна; четыре ветки проверены и готовы к удалению. **Все четыре кандидата на удаление относятся к одному проекту — Google Search AI Chat Organizer (`Google-Search-AI-Chat-Organizer/`). Это не четыре проекта и не четыре отдельных направления разработки.**
 - Настройка репозитория `delete_branch_on_merge` возвращает `false`. Текущий набор GitHub-инструментов не предоставляет операцию DELETE для refs: физическое удаление четырёх кандидатов не выполнено и не должно обозначаться как завершённое.
 
 ## Ветки
@@ -37,6 +37,19 @@
 | [#24](https://github.com/SarvasGD/Projects/pull/24) | Rival Knight Stage 2 — GDD | **Merged** 10.12.2026 | Merge SHA `bea3d28669fa540718a6adc9ee7757e894edb1d3` |
 | [#25](https://github.com/SarvasGD/Projects/pull/25) | Rival Knight Stage 3 — TDD | **Merged** 10.12.2026 | Merge SHA `d341fcd92839a9f4b3f7c9759527d799c5b6d3d2`; после #24 |
 | [#27](https://github.com/SarvasGD/Projects/pull/27) | Rival Knight Stage 4 — ТЗ | **Merged** 10.12.2026 | Merge SHA `5971bf7bc671e76c43360e3354c08be3a47128e6`; после #25 |
+
+## Группировка по проектам
+
+### Google Search AI Chat Organizer (`Google-Search-AI-Chat-Organizer/`)
+
+Все четыре ветки ниже — исторические рабочие ветки одного и того же проекта Organizer. Названия `aimode-classification`, `prototype-gate`, `live-dom-audit` и `probe/edit-access-check` описывают старые технические задачи/проверки внутри Organizer, а не самостоятельные проекты или отдельные продукты:
+
+- `feature/aimode-classification-prototype-v0.4.0` — старый прототип классификации/версии v0.4.0, superseded.
+- `feature/google-ai-chat-organizer-prototype-gate` — старая линия тестового gate/E2E Organizer, superseded.
+- `feature/prototype-v0.4.1-live-dom-audit` — проверка живого DOM для Organizer, содержимое уже в main.
+- `probe/edit-access-check` — временная проверка GitHub-доступа в рамках работ по Organizer; не отдельный проект.
+
+Единственная активная ветка этого проекта — `organizer-ui-workflow-0.4.4`, связанная с PR #19. Она не входит в список cleanup и должна оставаться открытой до независимого adversarial review и закрытия P0/P1.
 
 ## Решение по cleanup
 
