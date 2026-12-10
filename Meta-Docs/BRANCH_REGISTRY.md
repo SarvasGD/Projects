@@ -1,6 +1,6 @@
 # Реестр веток и Pull Request
 
-**Срез:** 10.12.2026. **Репозиторий:** SarvasGD/Projects. **main:** `6c95596a2534a9d88cf7dd8a8bf0ef6f6cc64b9e`. Ниже ahead/behind посчитаны непосредственно относительно этого HEAD.
+**Срез:** 10.12.2026. **Репозиторий:** SarvasGD/Projects. **main snapshot для ahead/behind:** `6c95596a2534a9d88cf7dd8a8bf0ef6f6cc64b9e`. Метрики ниже привязаны к этому снимку; после сравнения в main добавлялись только последующие организационные обновления документации.
 
 ## Текущее состояние
 
@@ -18,7 +18,7 @@
 | `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 256 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0: reconciliation sync, импорт, identity hardening, tests/docs. CI на HEAD прошёл; независимого review submission нет. В проектном регламенте merge заблокирован до review и разбора P0/P1 | **active / review gate** |
 | `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 388 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. Владелец прямо зафиксировал, что PR #15 заменён PR #16 (v0.4.1), который был слит; затем появились v0.4.2/v0.4.3 и текущий PR v0.6.0. Не вливать старый код/документацию повторно | **superseded / ready for deletion** |
 | `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 395 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей. Старые Playwright config/E2E (3 сценария) и старый content.js заменены актуальными smoke/Chromium проверками и последующей реализацией. Не вливать повторно | **superseded / ready for deletion** |
-| `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 368 | Нет | HEAD полностью позади main; ahead=0, diff по файлам пустой. Уникальной работы нет | **merged/contained / ready for deletion** |
+| `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 368 | Нет | HEAD полностью позади main; ahead=0, diff по файлам пустой. Уникальной работы нет | **already contained in main / ready for deletion** |
 | `probe/edit-access-check` | `32132639cea5` | 3 / 226 | Нет | Три временных probe-коммита для проверки доступа, update и delete. Итоговое дерево совпадает с main (diff по файлам пустой), активной задачи/PR нет | **temporary probe completed / ready for deletion** |
 
 ### Завершённые ветки Rival Knight
