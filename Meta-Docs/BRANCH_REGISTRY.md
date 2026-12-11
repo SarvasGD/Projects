@@ -1,26 +1,25 @@
 # Реестр веток и Pull Request
 
-**Срез:** 11.12.2026 (обновление после squash-merge PR #28 и выдачи инкрементов ТЗ-1/ТЗ-6). **Репозиторий:** SarvasGD/Projects. **Снимок main для этого реестра:** `0e4a7f9d7d22bf8173e3de87b8b41e4d8884eb5a` (squash PR #28; предыдущий снимок — `461194acbe9a`, на нём PR #28 был открыт). Метрики ahead/behind — от указанных сравнений и не пересчитаны после мета-коммитов.
+**Срез:** 12.12.2026 (повторная сверка refs и аудит четырёх исторических веток Organizer). **Репозиторий:** SarvasGD/Projects. **Снимок main до этого обновления реестра:** `3db866f37b0f5fa1ad2977a61a098e7ccd36f987`. Все ahead/behind ниже пересчитаны относительно этого SHA; следующий коммит обновления реестра сдвинет main на один коммит.
 
 ## Текущее состояние
 
-- В списке GitHub: 7 веток всего — main и 6 рабочих. Ветка `feature/rkms-visual-bar` после squash-merge PR #28 из refs исчезла (в списке отсутствует, как и stage-2/3/4 после своих merge); механизм её исчезновения не устанавливался — фиксирован только факт сверки списка 11.12.2026.
-- Открыты два PR: #19 (Google Search AI Chat Organizer v0.6.0) и #29 (Rival Knight — выдача инкрементов ТЗ-1/ТЗ-6 исполнителю).
-- Рабочих веток для завершённых этапов Rival Knight (Stage 2–4, ревизия 2) в списке нет после последовательного merge #24 → #25 → #27 → #28.
-- Две рабочих ветки активны: `organizer-ui-workflow-0.4.4` (PR #19) и `feature/rkms-tz-specs` (PR #29). Четыре ветки готовы к удалению — четыре исторические Organizer (см. группировку); слитые ветки Rival Knight в refs отсутствуют и в cleanup не нуждаются.
-- Настройка репозитория `delete_branch_on_merge` возвращает `false`. Текущий набор GitHub-инструментов не предоставляет операцию DELETE для refs: физическое удаление четырёх кандидатов не выполнено и не должно обозначаться как завершённое.
+- В актуальном списке GitHub на момент снимка: 6 refs — `main` и 5 рабочих веток. Из рабочих: `organizer-ui-workflow-0.4.4` плюс четыре исторические ветки Organizer. `feature/rkms-tz-specs` уже отсутствует после merge PR #29.
+- Открыт один PR: #19 (Google Search AI Chat Organizer v0.6.0). PR #29 закрыт как merged 10.12.2026.
+- Текущая Organizer-ветка — только `organizer-ui-workflow-0.4.4` (PR #19), вне cleanup. Из четырёх исторических веток три готовы к удалению; `feature/google-ai-chat-organizer-prototype-gate` временно сохранена из-за одного уникального браузерного regression-сценария (см. ниже).
+- Настройка `delete_branch_on_merge` ранее была подтверждена как `false`. Доступный GitHub connector не предоставляет DELETE для refs: в этом аудите физически не удалена ни одна ветка. Три кандидата имеют статус готовности к удалению, а не `deleted`.
 
 ## Ветки
 
 | Ветка | HEAD | Ahead / behind | Связанный PR | Содержимое / решение | Статус |
 |---|---|---:|---|---|---|
-| `main` | `0e4a7f9d7d22` | — | — | Основная ветка; документы этапов Rival Knight 2–4, ревизия 2 (визуальная планка), общий lifecycle веток и правило прямой работы закреплённых исполнителей включены | **active / canonical** |
-| `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 256 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0: reconciliation sync, импорт, identity hardening, tests/docs. CI на HEAD прошёл; независимого review submission нет. В проектном регламенте merge заблокирован до review и разбора P0/P1 | **active / review gate** |
+| `main` | `3db866f37b0f` | — | — | Проверенная основная ветка; PR #29 и предыдущие этапы Rival Knight уже включены | **active / canonical** |
+| `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 282 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0: reconciliation sync, импорт, identity hardening, tests/docs. HEAD не менялся; PR #19 открыт, mergeable, review submissions и review threads отсутствуют. CI на его HEAD ранее прошёл; merge заблокирован до независимого adversarial review и разбора P0/P1 | **active / review gate** |
 | `feature/rkms-tz-specs` | `db94e0ac1a3d` (+ коммиты синхронизации реестров/плана и фикс снимка refs) | 3 / 0 | [#29](https://github.com/SarvasGD/Projects/pull/29) | Rival Knight: выдача инкрементов — спеки ТЗ-1 «Каркас и симуляция» и ТЗ-6 «Графический стенд планки» (Docs/), обновление план-проекта, синхронизация реестров и фикс снимка refs той же партией | **active / review gate** |
-| `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 388 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. Владелец прямо зафиксировал, что PR #15 заменён PR #16 (v0.4.1), который был слит; затем появились v0.4.2/v0.4.3 и текущий PR v0.6.0. Не вливать старый код/документацию повторно | **superseded / ready for deletion** |
-| `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 395 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей. Старые Playwright config/E2E (3 сценария) и старый content.js заменены актуальными smoke/Chromium проверками и последующей реализацией. Не вливать повторно | **superseded / ready for deletion** |
-| `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 368 | Нет | HEAD полностью позади main; ahead=0, diff по файлам пустой. Уникальной работы нет | **already contained in main / ready for deletion** |
-| `probe/edit-access-check` | `32132639cea5` | 3 / 226 | Нет | Три временных probe-коммита для проверки доступа, update и delete. Итоговое дерево совпадает с main (diff по файлам пустой), активной задачи/PR нет | **temporary probe completed / ready for deletion** |
+| `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 414 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. PR #15 заменён PR #16 (v0.4.1, merged); текущие identity/sync/tests/docs развиты дальше в main и PR #19. Уникальной ценности не осталось | **superseded / ready for deletion** |
+| `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 421 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей; старый `content.js`, config и 2 из 3 E2E-сценариев superseded. Один сценарий не найден в main или активной ветке PR #19: обычный URL `/search?q=...` без `udm=50` не должен монтировать Organizer или скрывать native history. В main/PR #19 browser harness проверяет AI Mode (`udm=50`), но не обычный Search. Сценарий ценен из-за прежней регрессии поискового мусора; ветка сохранена только как источник этого теста до безопасного переноса после review #19. Не вливать её целиком | **retained for next iteration** |
+| `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 394 | Нет | HEAD — предок main; ahead=0, итоговый файловый diff пустой. Уникальных коммитов/материалов и зависимостей нет | **already contained in main / ready for deletion** |
+| `probe/edit-access-check` | `32132639cea5` | 3 / 252 | Нет | Три временных probe-коммита; итоговый tree совпадает с main (файловый diff пустой). Последний коммит удаляет временный `_probe_edit_check.md` из `Rival Knight Might and Shield/Docs/`; в финальном tree его нет. В Organizer-коде/доках нет уникального содержимого, активной задачи/PR нет | **temporary probe completed / ready for deletion** |
 
 ### Завершённые ветки Rival Knight
 
@@ -42,7 +41,7 @@
 | [#25](https://github.com/SarvasGD/Projects/pull/25) | Rival Knight Stage 3 — TDD | **Merged** 10.12.2026 | Merge SHA `d341fcd92839a9f4b3f7c9759527d799c5b6d3d2`; после #24 |
 | [#27](https://github.com/SarvasGD/Projects/pull/27) | Rival Knight Stage 4 — ТЗ | **Merged** 10.12.2026 | Merge SHA `5971bf7bc671e76c43360e3354c08be3a47128e6`; после #25 |
 | [#28](https://github.com/SarvasGD/Projects/pull/28) | Rival Knight — визуальная планка, ревизия 2 ГДД/ТДД/ТЗ | **Merged** 11.12.2026 | Squash-merge SHA `0e4a7f9d7d22bf8173e3de87b8b41e4d8884eb5a`; по явному подтверждению владельца («вливай»). Изменения документальные (3 файла, +37/−21) + синхронизация реестров тем же PR |
-| [#29](https://github.com/SarvasGD/Projects/pull/29) | Rival Knight — выдача инкрементов ТЗ-1/ТЗ-6 исполнителю | **Open**; 3 коммита: спеки → синк реестров/плана → фикс снимка refs | Два новых инкремент-спека (Docs/), обновление план-проекта, синхронизация трёх реестров — той же партией. Изменения документальные; для HEAD workflow/check runs не выполнялись. Влитие — рутинное по регламенту план-проекта либо по слову владельца |
+| [#29](https://github.com/SarvasGD/Projects/pull/29) | Rival Knight — выдача инкрементов ТЗ-1/ТЗ-6 исполнителю | **Merged 10.12.2026**; branch ref `feature/rkms-tz-specs` отсутствует | Merge SHA `ad5965fd2312600efb92db4fc1c31558d5c4c29d`; 3 коммита, 6 изменённых файлов; изменения документальные, активной ветки больше нет |
 
 ## Группировка по проектам
 
@@ -50,10 +49,10 @@
 
 Все четыре ветки ниже — исторические рабочие ветки одного и того же проекта Organizer. Названия `aimode-classification`, `prototype-gate`, `live-dom-audit` и `probe/edit-access-check` описывают старые технические задачи/проверки внутри Organizer, а не самостоятельные проекты или отдельные продукты:
 
-- `feature/aimode-classification-prototype-v0.4.0` — старый прототип классификации/версии v0.4.0, superseded.
-- `feature/google-ai-chat-organizer-prototype-gate` — старая линия тестового gate/E2E Organizer, superseded.
-- `feature/prototype-v0.4.1-live-dom-audit` — проверка живого DOM для Organizer, содержимое уже в main.
-- `probe/edit-access-check` — временная проверка GitHub-доступа в рамках работ по Organizer; не отдельный проект.
+- `feature/aimode-classification-prototype-v0.4.0` — старый прототип классификации v0.4.0, superseded PR #16 и последующей реализацией.
+- `feature/google-ai-chat-organizer-prototype-gate` — старый prototype gate/E2E. Код и два сценария заменены; один guard для обычного Google Search пока уникален и сохранён для переноса после review PR #19.
+- `feature/prototype-v0.4.1-live-dom-audit` — историческая проверка живого DOM; HEAD уже предок main.
+- `probe/edit-access-check` — временная probe-ветка, связанная с аудитом доступа; её финальный tree совпадает с main, а единственный упомянутый файл-проверка находился вне Organizer и удалён до HEAD.
 
 Единственная активная ветка этого проекта — `organizer-ui-workflow-0.4.4`, связанная с PR #19. Она не входит в список cleanup и должна оставаться открытой до независимого adversarial review и закрытия P0/P1.
 
