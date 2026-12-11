@@ -15,7 +15,6 @@
 |---|---|---:|---|---|---|
 | `main` | `3db866f37b0f` | — | — | Проверенная основная ветка; PR #29 и предыдущие этапы Rival Knight уже включены | **active / canonical** |
 | `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 282 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0: reconciliation sync, импорт, identity hardening, tests/docs. HEAD не менялся; PR #19 открыт, mergeable, review submissions и review threads отсутствуют. CI на его HEAD ранее прошёл; merge заблокирован до независимого adversarial review и разбора P0/P1 | **active / review gate** |
-| `feature/rkms-tz-specs` | `db94e0ac1a3d` (+ коммиты синхронизации реестров/плана и фикс снимка refs) | 3 / 0 | [#29](https://github.com/SarvasGD/Projects/pull/29) | Rival Knight: выдача инкрементов — спеки ТЗ-1 «Каркас и симуляция» и ТЗ-6 «Графический стенд планки» (Docs/), обновление план-проекта, синхронизация реестров и фикс снимка refs той же партией | **active / review gate** |
 | `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 414 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. PR #15 заменён PR #16 (v0.4.1, merged); текущие identity/sync/tests/docs развиты дальше в main и PR #19. Уникальной ценности не осталось | **superseded / ready for deletion** |
 | `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 421 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей; старый `content.js`, config и 2 из 3 E2E-сценариев superseded. Один сценарий не найден в main или активной ветке PR #19: обычный URL `/search?q=...` без `udm=50` не должен монтировать Organizer или скрывать native history. В main/PR #19 browser harness проверяет AI Mode (`udm=50`), но не обычный Search. Сценарий ценен из-за прежней регрессии поискового мусора; ветка сохранена только как источник этого теста до безопасного переноса после review #19. Не вливать её целиком | **retained for next iteration** |
 | `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 394 | Нет | HEAD — предок main; ahead=0, итоговый файловый diff пустой. Уникальных коммитов/материалов и зависимостей нет | **already contained in main / ready for deletion** |
@@ -30,7 +29,7 @@
 | `feature/rkms-stage-4-tz` | [#27](https://github.com/SarvasGD/Projects/pull/27) | `5971bf7bc671e76c43360e3354c08be3a47128e6` | PR merged 10.12.2026 после #25. В актуальном списке refs ветка отсутствует |
 | `feature/rkms-visual-bar` | [#28](https://github.com/SarvasGD/Projects/pull/28) | `0e4a7f9d7d22bf8173e3de87b8b41e4d8884eb5a` | PR merged (squash) 11.12.2026 по явному подтверждению владельца. В актуальном списке refs ветка отсутствует (проверено 11.12.2026) |
 
-Активная ветка проекта: `feature/rkms-tz-specs` — PR #29 (выдача инкрементов ТЗ-1/ТЗ-6 + синхронизация реестров); в cleanup не входит.
+После merge PR #29 ветка `feature/rkms-tz-specs` отсутствует в refs; в текущем срезе отдельная активная ветка Rival Knight не зарегистрирована.
 
 ## Pull Requests
 
