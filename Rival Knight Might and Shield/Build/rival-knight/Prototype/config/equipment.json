@@ -1,0 +1,40 @@
+{
+  "$comment": "ТЗ-1, ТДД 6.3, ГДД 9. Стартовая сборка игрока фиксирована (5 слотов), уровень 1 — базовые значения (бонусы растут с уровнями, ГДД 9: +5–8% к основному стату за уровень). Вес → скорость маркера бегунка действует (ТЗ-1 п.6).",
+  "playerLoadout": {
+    "sword": "shortSword",
+    "shield": "kiteShield",
+    "helmet": "kettleHelm",
+    "armor": "gambeson",
+    "gloves": "leatherGloves"
+  },
+  "levelGrowth": {
+    "mainStatMultPerLevel": 0.06,
+    "hpAddPerLevel": 6,
+    "dodgeCdReductionPerLevel": 0.05,
+    "$comment": "Основной стат (меч/щит) — ×(1+0.06·(ур−1)) на уровень; HP шлема/доспеха — +6 HP за уровень (5–8% от HP раунда); кулдаун перчаток — −5% за уровень (до −20%, ГДД 9). Боковые статы предмета от уровня не зависят."
+  },
+  "weightToSlider": {
+    "maxWeight": 100,
+    "maxSpeedBonus": 0.4,
+    "$comment": "ТДД 6.3: линейно, вес 0–100 → +0–40% скорости маркера бегунка силы."
+  },
+  "contributionCap": 0.4,
+  "categories": {
+    "sword": { "name": "Меч", "mainStat": "damage", "weightClass": "средний" },
+    "shield": { "name": "Щит", "mainStat": "absorption", "weightClass": "высокий" },
+    "helmet": { "name": "Шлем", "mainStat": "hp", "weightClass": "низкий" },
+    "armor": { "name": "Доспех", "mainStat": "hp", "weightClass": "высокий" },
+    "gloves": { "name": "Перчатки", "mainStat": "dodgeCooldownReduction", "weightClass": "низкий" }
+  },
+  "level6Enchanted": {
+    "status": "кандидат, вне прототипа (ТДД 6.3)",
+    "source": "очки мастерства (ГДД 8)"
+  },
+  "items": {
+    "shortSword": { "category": "sword", "level": 1, "weight": 10, "stats": { "damage": 12 }, "note": "база меча, диапазон 8–18 (ТДД 6.2)" },
+    "kiteShield": { "category": "shield", "level": 1, "weight": 15, "stats": { "absorption": 0.7, "blockWindowBonus": 0.0 } },
+    "kettleHelm": { "category": "helmet", "level": 1, "weight": 5, "stats": { "hp": 0, "overheadReduction": 0.0 } },
+    "gambeson": { "category": "armor", "level": 1, "weight": 12, "stats": { "hp": 0, "residualReduction": 0.0 } },
+    "leatherGloves": { "category": "gloves", "level": 1, "weight": 3, "stats": { "dodgeCooldownReduction": 0.0, "parryWindowBonus": 0.0 } }
+  }
+}

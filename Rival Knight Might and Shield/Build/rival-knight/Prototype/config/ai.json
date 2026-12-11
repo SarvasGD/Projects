@@ -1,0 +1,34 @@
+{
+  "$comment": "ТЗ-1, ТДД 6.4, ГДД 14. ИИ «Дворовый забияка»: HP 100, урон 8–12, телеграфы {направление, длительность, урон}; раскрытие после каждого 2-го телеграфа (revealAfterEvery); выбор паттернов детерминирован — фиксированная последовательность patternSequence (поле seed зарезервировано и в v1 не используется). Диапазоны: telegraphMs 500–900, dmg 8–12 (ТДД 6.1/6.2). revealVulnerabilityZones [доп.]: зона уязвимости противника на раскрытии — циклический список 8-зонных направлений.",
+  "name": "Дворовый забияка",
+  "hp": 100,
+  "revealAfterEvery": 2,
+  "patternSequence": ["A", "B", "A", "C", "B", "C"],
+  "seed": 1337,
+  "patterns": {
+    "A": {
+      "name": "Серия «Дворовая тройка»",
+      "telegraphs": [
+        { "id": "rightDiag", "label": "Диагональ справа", "direction": "NE", "telegraphMs": 700, "dmg": 10 },
+        { "id": "overhead", "label": "Сверху", "direction": "N", "telegraphMs": 800, "dmg": 12, "overhead": true },
+        { "id": "thrust", "label": "Выпад", "direction": "N", "telegraphMs": 500, "dmg": 8, "thrust": true }
+      ]
+    },
+    "B": {
+      "name": "Серия «Град по темечку»",
+      "telegraphs": [
+        { "id": "overhead", "label": "Сверху", "direction": "N", "telegraphMs": 600, "dmg": 12, "overhead": true },
+        { "id": "rightDiag", "label": "Диагональ справа", "direction": "NE", "telegraphMs": 900, "dmg": 10 },
+        { "id": "thrust", "label": "Выпад", "direction": "N", "telegraphMs": 550, "dmg": 8, "thrust": true }
+      ]
+    },
+    "C": {
+      "name": "Серия «Нырок и укол»",
+      "telegraphs": [
+        { "id": "thrust", "label": "Выпад", "direction": "N", "telegraphMs": 600, "dmg": 8, "thrust": true },
+        { "id": "rightDiag", "label": "Диагональ справа", "direction": "NE", "telegraphMs": 650, "dmg": 10 }
+      ]
+    }
+  },
+  "revealVulnerabilityZones": ["E", "W", "N", "SE", "SW", "NE"]
+}

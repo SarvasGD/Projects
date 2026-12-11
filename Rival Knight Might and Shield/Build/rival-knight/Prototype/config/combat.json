@@ -1,0 +1,45 @@
+{
+  "$comment": "ТЗ-1, ТДД 6.1–6.2. Числа баланса правит Продюсер без программиста: файл лежит в репо, подхватывается при перезапуске страницы (fetch без кэша). Чисел баланса в коде нет. Поля с пометкой [доп.] отсутствуют в таблицах ТДД 6.1/6.2 и требуют подтверждения Продюсера (см. отчёт ТЗ-1).",
+  "timings": {
+    "reactionWindowMs": 350,
+    "parryTailMs": 150,
+    "perfectDodgeThird": 0.33,
+    "dodgeCooldownMs": 3000,
+    "perfectDodgeCooldownMult": 0.5,
+    "transitionMs": 400,
+    "failStaggerMs": 500,
+    "parryWindowMs": 800,
+    "directionPickMs": 600,
+    "effortRunMs": 1200,
+    "precisionMs": 400,
+    "slowMoScale": 0.3,
+    "hitStopMs": 100,
+    "telegraphMsRange": { "min": 500, "max": 900 }
+  },
+  "rounds": {
+    "roundHp": 100,
+    "tieHp": 50,
+    "roundsToWin": 2,
+    "roundPauseSec": 3,
+    "roundTimeCapSec": 90
+  },
+  "assists": {
+    "assistWindowMult": 1.4,
+    "assistSliderMult": 0.75
+  },
+  "damage": {
+    "incomingDmgRange": { "min": 8, "max": 12 },
+    "swordBaseDmgRange": { "min": 8, "max": 18 },
+    "counterTradeMult": 1.25,
+    "zoneMult": { "weak": 0.6, "good": 1.0, "ideal": 1.3, "over": 1.0 },
+    "dirMult": { "match": 1.15, "closed": 0.4 },
+    "precisionMult": { "center": 1.2, "edge": 0.6 },
+    "thrustPrecisionWeight": 1.5
+  },
+  "parryBlock": {
+    "powerZones": { "weak": 0.25, "good": 0.35, "ideal": 0.2, "over": 0.2 },
+    "precisionCenterRadius": 0.35,
+    "precisionMarkerPeriodMs": 600,
+    "overrunPrecisionPenalty": 0.5
+  }
+}

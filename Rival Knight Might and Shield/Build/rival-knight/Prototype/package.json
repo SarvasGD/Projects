@@ -1,0 +1,7 @@
+{
+  "name": "rival-knight-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Кор-прототип «Rival Knight: Might and Shield», ТЗ-1. type:module нужен для запуска Node-тестов слоя симуляции (в браузере не участвует)."
+}

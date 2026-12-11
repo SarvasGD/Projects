@@ -1,0 +1,277 @@
+{
+  "$comment": "ТЗ-1 §2 п.9: автопрогон полного боя. Конфиг ТЕСТОВОГО ИНСТРУМЕНТА (синтетический игрок), не баланса: все действия идут через общий слой ввода — путь один для скрипта и для живых пальцев. cycleByRound — сценарий по раундам: 1 и 3 агрессивные (парирование раскрытий, контрудары, тай-брейк), 2 пассивный — полный бой гарантированно показывает все 6 исходов контакта, весь блок парирования и тай-брейк 50/50. Флаг parryOnReveal: парировать только телеграфы из ритма раскрытия ИИ (каждый revealAfterEvery-й, ai.json); соседние позиции 1/2 и 3/4 с parryOnReveal накрывают обе чётности телеграфов. Якоря реакций: windowStart / windowEnd (offsetMs — смещение) / windowFraction (offsetMs — доля окна). Направление: match — в уязвимую зону, opposite — в закрытую.",
+  "powerStopAt": {
+    "weak": 0.18,
+    "good": 0.45,
+    "ideal": 0.7,
+    "over": 0.9
+  },
+  "precisionRelease": {
+    "center": {
+      "minDelayFrac": 0.55,
+      "radiusFrac": 0.6
+    },
+    "edge": {
+      "minDelayFrac": 0.5
+    }
+  },
+  "parryAnchorOffsetTailFrac": 0.5,
+  "dodgeFallbackWhenCooldown": {
+    "action": "shield",
+    "anchor": "windowStart",
+    "offsetMs": 120
+  },
+  "counterDefault": {
+    "direction": "match",
+    "power": "ideal",
+    "precision": "center"
+  },
+  "cycleByRound": {
+    "1": [
+      {
+        "id": "block_early",
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 110
+        }
+      },
+      {
+        "id": "parry_showcase",
+        "parryOnReveal": true,
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 110
+        },
+        "counter": {
+          "direction": "match",
+          "power": "ideal",
+          "precision": "center"
+        }
+      },
+      {
+        "id": "parry_showcase_alt",
+        "parryOnReveal": true,
+        "reaction": {
+          "action": "dodge",
+          "anchor": "windowStart",
+          "offsetMs": 40
+        },
+        "counter": {
+          "direction": "match",
+          "power": "ideal",
+          "precision": "center"
+        }
+      },
+      {
+        "id": "parry_closed",
+        "parryOnReveal": true,
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowFraction",
+          "offsetMs": 0.5
+        },
+        "counter": {
+          "direction": "opposite",
+          "power": "good",
+          "precision": "center"
+        }
+      },
+      {
+        "id": "parry_closed_alt",
+        "parryOnReveal": true,
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 150
+        },
+        "counter": {
+          "direction": "opposite",
+          "power": "good",
+          "precision": "center"
+        }
+      },
+      {
+        "id": "fail_window",
+        "reaction": {
+          "action": "none",
+          "anchor": "windowStart",
+          "offsetMs": 0
+        }
+      },
+      {
+        "id": "dodge_perfect",
+        "reaction": {
+          "action": "dodge",
+          "anchor": "windowStart",
+          "offsetMs": 40
+        }
+      },
+      {
+        "id": "trade_hit",
+        "reaction": {
+          "action": "sword",
+          "anchor": "windowStart",
+          "offsetMs": 120
+        }
+      }
+    ],
+    "2": [
+      {
+        "id": "block_early",
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 110
+        }
+      },
+      {
+        "id": "dodge_late",
+        "reaction": {
+          "action": "dodge",
+          "anchor": "windowStart",
+          "offsetMs": 200
+        }
+      },
+      {
+        "id": "fail_window",
+        "reaction": {
+          "action": "none",
+          "anchor": "windowStart",
+          "offsetMs": 0
+        }
+      },
+      {
+        "id": "block_late",
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 150
+        }
+      },
+      {
+        "id": "fail_window2",
+        "reaction": {
+          "action": "none",
+          "anchor": "windowStart",
+          "offsetMs": 0
+        }
+      },
+      {
+        "id": "trade_hit",
+        "reaction": {
+          "action": "sword",
+          "anchor": "windowStart",
+          "offsetMs": 120
+        }
+      },
+      {
+        "id": "block_early2",
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 110
+        }
+      },
+      {
+        "id": "fail_window3",
+        "reaction": {
+          "action": "none",
+          "anchor": "windowStart",
+          "offsetMs": 0
+        }
+      }
+    ],
+    "3": [
+      {
+        "id": "block_early",
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 110
+        }
+      },
+      {
+        "id": "parry_showcase",
+        "parryOnReveal": true,
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 110
+        },
+        "counter": {
+          "direction": "match",
+          "power": "ideal",
+          "precision": "center"
+        }
+      },
+      {
+        "id": "parry_showcase_alt",
+        "parryOnReveal": true,
+        "reaction": {
+          "action": "dodge",
+          "anchor": "windowStart",
+          "offsetMs": 40
+        },
+        "counter": {
+          "direction": "match",
+          "power": "ideal",
+          "precision": "center"
+        }
+      },
+      {
+        "id": "parry_closed",
+        "parryOnReveal": true,
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowFraction",
+          "offsetMs": 0.5
+        },
+        "counter": {
+          "direction": "opposite",
+          "power": "good",
+          "precision": "center"
+        }
+      },
+      {
+        "id": "parry_closed_alt",
+        "parryOnReveal": true,
+        "reaction": {
+          "action": "shield",
+          "anchor": "windowStart",
+          "offsetMs": 150
+        },
+        "counter": {
+          "direction": "opposite",
+          "power": "good",
+          "precision": "center"
+        }
+      },
+      {
+        "id": "fail_window",
+        "reaction": {
+          "action": "none",
+          "anchor": "windowStart",
+          "offsetMs": 0
+        }
+      },
+      {
+        "id": "dodge_perfect",
+        "reaction": {
+          "action": "dodge",
+          "anchor": "windowStart",
+          "offsetMs": 40
+        }
+      },
+      {
+        "id": "trade_hit",
+        "reaction": {
+          "action": "sword",
+          "anchor": "windowStart",
+          "offsetMs": 120
+        }
+      }
+    ]
+  }
+}

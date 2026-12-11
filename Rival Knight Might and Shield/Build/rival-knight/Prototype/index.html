@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1013">
+  <title>Rival Knight: Might and Shield — кор-прототип ТЗ-1</title>
+  <!-- ТЗ-1 §2 п.1: одна страница-точка входа, ES-модули, Three.js с CDN (ТДД §2) -->
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+  <style>
+    :root {
+      --c-telegraph: #ffc53d; /* жёлтый телеграф (ГДД 11) */
+      --c-window: #ff4d4d;    /* красное окно */
+      --c-parry: #43e97b;     /* зелёное раскрытие */
+      --c-contact: #ffffff;
+      --c-transition: #8fa3bf;
+      --c-player: #4da3ff;
+      --c-ai: #ff5d5d;
+      --bg: #0e1013;
+      --panel: rgba(13, 15, 19, 0.92);
+      --line: #23272e;
+      --text: #e8e6df;
+      --muted: #8a919c;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; height: 100%; background: #05070a; color: var(--text);
+      font-family: -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; overflow: hidden;
+      user-select: none; -webkit-user-select: none; }
+    #app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+    @media (min-aspect-ratio: 9/16) {
+      /* вертикальный кадр 9:16 (ТЗ-1): на широких экранах — летербокс */
+      #app { left: 50%; transform: translateX(-50%); width: calc(100vh * 9 / 16); max-width: 100vw; }
+    }
+
+    /* ---------- верхний HUD ---------- */
+    #hudTop { display: flex; align-items: center; gap: 8px; padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+      background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; }
+    .hpWrap { flex: 1; }
+    .nameRow { display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .nameRow b { font-size: 11px; letter-spacing: 0.4px; }
+    .hp { height: 12px; background: #1a1e24; border: 1px solid #2c313a; border-radius: 3px; overflow: hidden; }
+    .hp i { display: block; height: 100%; transition: width 0.15s linear; }
+    #aiHp i { background: linear-gradient(90deg, #b03030, var(--c-ai)); }
+    .hpTxt { font-variant-numeric: tabular-nums; font-size: 10px; color: var(--muted); }
+    #score { text-align: center; min-width: 64px; }
+    #score .dots { font-size: 15px; letter-spacing: 3px; }
+    #score .lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    #timer { font-variant-numeric: tabular-nums; font-size: 16px; min-width: 42px; text-align: right; }
+    #timer.warn { color: var(--c-window); }
+
+    /* ---------- сцена ---------- */
+    #scene { position: relative; flex: 1; min-height: 0; background: #11141a; overflow: hidden;
+      touch-action: none; /* жесты — по слоям ввода, не скроллом */ }
+    #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.12s linear;
+      box-shadow: inset 0 0 90px 30px var(--stageGlow, transparent); }
+    #banner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: none; text-align: center; gap: 6px; opacity: 0; transition: opacity 0.25s; }
+    #banner.show { opacity: 1; }
+    #banner .big { font-size: 30px; font-weight: 800; letter-spacing: 2px; text-shadow: 0 2px 18px rgba(0,0,0,0.8); }
+    #banner .small { font-size: 13px; color: #cfd4dc; }
+    #popups { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .popup { position: absolute; transform: translate(-50%, -50%); font-weight: 800; font-size: 20px;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.9); animation: pop 1.05s ease-out forwards; white-space: nowrap; }
+    @keyframes pop { 0% { opacity: 0; margin-top: 6px; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; margin-top: -46px; } }
+    #verdict { position: absolute; left: 10px; right: 10px; bottom: 10px; background: var(--panel);
+      border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 11.5px; line-height: 1.45;
+      display: none; }
+    #verdict.show { display: block; }
+    #verdict .ok { color: var(--c-parry); font-weight: 700; }
+    #verdict .bad { color: var(--c-window); font-weight: 700; }
+    #verdict code { color: var(--c-telegraph); font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+    /* ---------- полоса стадий и подпись ---------- */
+    #stageBar { background: var(--panel); border-top: 1px solid var(--line); padding: 6px 10px 8px; }
+    #strip { display: flex; gap: 4px; }
+    .blockLbl { writing-mode: vertical-rl; text-orientation: mixed; font-size: 8px; color: var(--muted);
+      letter-spacing: 0.5px; text-transform: uppercase; margin-right: 1px; transform: rotate(180deg); }
+    .chip { flex: 1; text-align: center; font-size: 9.5px; padding: 5px 0; border-radius: 5px;
+      background: #171a20; border: 1px solid var(--line); color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.4px; transition: all 0.12s linear; }
+    #strip .grp { display: flex; gap: 4px; flex: 1; }
+    #stageLabel { margin-top: 8px; font-size: 19px; font-weight: 800; letter-spacing: 1.2px; text-align: center;
+      text-transform: uppercase; color: var(--stageColor, var(--text)); text-shadow: 0 0 22px var(--stageGlow, transparent); }
+    #subLabel { margin-top: 3px; font-size: 11.5px; text-align: center; color: #c6ccd6; min-height: 15px; }
+    #powerBar { display: none; margin-top: 7px; }
+    #powerBar.show { display: block; }
+    #powerTrack { position: relative; height: 16px; border-radius: 4px; overflow: hidden; border: 1px solid #2c313a; display: flex; }
+    #powerTrack i { display: block; height: 100%; }
+    #powerMark { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff;
+      box-shadow: 0 0 8px #fff; border-radius: 2px; }
+    #powerZones { display: flex; font-size: 8.5px; color: var(--muted); margin-top: 2px; text-transform: uppercase; }
+    #powerZones span { text-align: center; }
+
+    /* ---------- нижний HUD ---------- */
+    #playerHud { padding: 6px 10px 4px; background: var(--panel); border-top: 1px solid var(--line); }
+    #playerHp i { background: linear-gradient(90deg, #2f6db5, var(--c-player)); }
+    #gearLine { font-size: 9.5px; color: var(--muted); margin-top: 3px; display: flex; justify-content: space-between; }
+    #logFeed { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; line-height: 1.5;
+      color: #9aa2ad; padding: 4px 10px; background: #0b0d10; border-top: 1px solid var(--line);
+      height: 44px; overflow: hidden; }
+    #logFeed .t { color: #5c636e; }
+
+    /* ---------- управление (инструменты прогона) ---------- */
+    #controls { display: flex; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); }
+    button { flex: 1; appearance: none; border: 1px solid #2c313a; background: #171b21; color: var(--text);
+      border-radius: 8px; padding: 10px 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    button:active { transform: translateY(1px); background: #1d222a; }
+    button.primary { background: #1d3a5f; border-color: #2c5580; }
+    button.accent { background: #14401f; border-color: #1f6b39; }
+    #cfgRow { display: flex; gap: 6px; align-items: center; padding: 0 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); font-size: 11px; }
+    #cfgRow label { color: var(--muted); }
+    #cfgRow input { width: 70px; background: #10131a; color: var(--text); border: 1px solid #2c313a;
+      border-radius: 6px; padding: 7px 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+    #cfgRow button { flex: 0 0 auto; padding: 7px 12px; }
+    #cfgHint { font-size: 9px; color: #5c636e; margin-left: auto; text-align: right; max-width: 46%; line-height: 1.3; }
+    #err { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px;
+      background: rgba(7, 8, 10, 0.96); z-index: 50; color: #ffb3b3; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="hudTop">
+      <div class="hpWrap">
+        <div class="nameRow"><b style="color: var(--c-ai)">ДВОРОВЫЙ ЗАБИЯКА</b><span class="hpTxt" id="aiHpTxt">100 / 100</span></div>
+        <div class="hp" id="aiHp"><i style="width: 100%"></i></div>
+      </div>
+      <div id="score"><div class="dots" id="scoreDots">●○&nbsp;○○</div><div class="lbl">счёт</div></div>
+      <div id="timer">90</div>
+    </div>
+
+    <div id="scene">
+      <canvas id="gl"></canvas>
+      <div id="vignette"></div>
+      <div id="popups"></div>
+      <div id="banner"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
+      <div id="verdict"></div>
+    </div>
+
+    <div id="stageBar">
+      <div id="strip">
+        <div class="blockLbl">блок реакций</div>
+        <div class="grp" id="grpReaction">
+          <div class="chip" data-stage="telegraph">Телеграф</div>
+          <div class="chip" data-stage="window">Окно</div>
+          <div class="chip" data-stage="contact">Контакт</div>
+          <div class="chip" data-stage="transition">Переход</div>
+        </div>
+        <div class="blockLbl">блок парир.</div>
+        <div class="grp" id="grpParry">
+          <div class="chip" data-stage="reveal">Раскрытие</div>
+          <div class="chip" data-stage="direction">Направление</div>
+          <div class="chip" data-stage="power">Сила</div>
+          <div class="chip" data-stage="precision">Точность</div>
+        </div>
+      </div>
+      <div id="stageLabel">—</div>
+      <div id="subLabel"></div>
+      <div id="powerBar">
+        <div id="powerTrack">
+          <i style="width: 25%; background: #3a3f47"></i><i style="width: 35%; background: #2f6db5"></i><i style="width: 20%; background: #d9a521"></i><i style="width: 20%; background: #a33333"></i>
+          <div id="powerMark" style="left: 0%"></div>
+        </div>
+        <div id="powerZones"><span style="width: 25%">слабо</span><span style="width: 35%">хорошо</span><span style="width: 20%">идеал</span><span style="width: 20%">перебор</span></div>
+      </div>
+    </div>
+
+    <div id="playerHud">
+      <div class="nameRow"><b style="color: var(--c-player)">РЫЦАРЬ (автопилот)</b><span class="hpTxt" id="pHpTxt">100 / 100</span></div>
+      <div class="hp" id="playerHp"><i style="width: 100%"></i></div>
+      <div id="gearLine"><span id="gearInfo">сборка 5/5 · вес 45 · маркер ×1.18 · меч 12 · блок 70%</span><span id="dodgeInfo">уворот готов</span></div>
+    </div>
+
+    <div id="logFeed"></div>
+
+    <div id="controls">
+      <button id="btnPause" class="primary">⏸ Пауза</button>
+      <button id="btnSpeed">×1</button>
+      <button id="btnRestart">↺ Заново</button>
+      <button id="btnDet" class="accent">⚡ ×2 Детерминизм</button>
+      <button id="btnLog">⬇ Лог</button>
+    </div>
+    <div id="cfgRow">
+      <label for="rwInput">reactionWindowMs</label>
+      <input id="rwInput" inputmode="numeric" value="350">
+      <button id="btnApply">Применить</button>
+      <div id="cfgHint">демо чек-листа №2; постоянная правка — config/combat.json в репозитории</div>
+    </div>
+  </div>
+  <div id="err"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

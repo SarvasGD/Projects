@@ -1,0 +1,3960 @@
+{
+ "meta": {
+  "generator": "rival-knight-tz1",
+  "simHz": 60,
+  "configHash": "26cb3abc",
+  "autopilotHash": "c00c6b2b"
+ },
+ "events": [
+  {
+   "t": 0,
+   "ev": "match_start",
+   "roundsToWin": 2
+  },
+  {
+   "t": 0,
+   "ev": "pause",
+   "reason": "match_intro",
+   "durMs": 3000
+  },
+  {
+   "t": 180,
+   "ev": "round_start",
+   "round": 1,
+   "tieBreak": false,
+   "hp": {
+    "p": 100,
+    "a": 100
+   }
+  },
+  {
+   "t": 180,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 700,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 180,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 700
+  },
+  {
+   "t": 222,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 230,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 3817
+  },
+  {
+   "t": 230,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 10,
+   "dmgIn": 3,
+   "dmgOut": 0,
+   "hp": {
+    "p": 97,
+    "a": 100
+   },
+   "reveal": false
+  },
+  {
+   "t": 230,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 230,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 254,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 800,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 254,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 800
+  },
+  {
+   "t": 302,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 320,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 5317
+  },
+  {
+   "t": 320,
+   "ev": "contact",
+   "choice": "parry",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 300,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 97,
+    "a": 100
+   },
+   "reveal": true
+  },
+  {
+   "t": 320,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 320,
+   "ev": "reveal",
+   "vulnerability": "E",
+   "parryWindowMs": 800
+  },
+  {
+   "t": 320,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "reveal",
+   "durMs": 800
+  },
+  {
+   "t": 368,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "direction",
+   "durMs": 600
+  },
+  {
+   "t": 387,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "direction",
+   "applied": true,
+   "meta": {
+    "zone": "E"
+   },
+   "tsMs": 6433
+  },
+  {
+   "t": 387,
+   "ev": "direction",
+   "zone": "E",
+   "vulnerability": "E",
+   "match": true
+  },
+  {
+   "t": 387,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "power",
+   "durMs": 1017
+  },
+  {
+   "t": 431,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "powerStop",
+   "applied": true,
+   "tsMs": 7167
+  },
+  {
+   "t": 431,
+   "ev": "power",
+   "marker": 0.721,
+   "zone": "ideal",
+   "zoneMult": 1.3
+  },
+  {
+   "t": 431,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "precision",
+   "durMs": 400
+  },
+  {
+   "t": 449,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "precisionRelease",
+   "applied": true,
+   "tsMs": 7467
+  },
+  {
+   "t": 449,
+   "ev": "precision",
+   "pos": 0,
+   "centerRadius": 0.35
+  },
+  {
+   "t": 449,
+   "ev": "strike",
+   "base": 12,
+   "powerZone": "ideal",
+   "zoneMult": 1.3,
+   "direction": "E",
+   "vulnerability": "E",
+   "dirMatch": true,
+   "dirMult": 1.15,
+   "precision": "center",
+   "precisionMult": 1.2,
+   "thrust": false,
+   "overrun": false,
+   "dmg": 21.53,
+   "hp": {
+    "p": 97,
+    "a": 78.47
+   },
+   "medals": [
+    "Гром",
+    "Око"
+   ]
+  },
+  {
+   "t": 449,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "strike",
+   "durMs": 0
+  },
+  {
+   "t": 449,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 473,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 500,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 473,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 500
+  },
+  {
+   "t": 503,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 506,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "dodge",
+   "applied": true,
+   "tsMs": 8417
+  },
+  {
+   "t": 506,
+   "ev": "contact",
+   "choice": "perfect_dodge",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 50,
+   "incoming": 8,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 97,
+    "a": 78.47
+   },
+   "reveal": false,
+   "perfect": true
+  },
+  {
+   "t": 506,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 506,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 530,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 530,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 566,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 584,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 9717
+  },
+  {
+   "t": 584,
+   "ev": "contact",
+   "choice": "parry",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 300,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 97,
+    "a": 78.47
+   },
+   "reveal": true
+  },
+  {
+   "t": 584,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 584,
+   "ev": "reveal",
+   "vulnerability": "W",
+   "parryWindowMs": 800
+  },
+  {
+   "t": 584,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "reveal",
+   "durMs": 800
+  },
+  {
+   "t": 632,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "direction",
+   "durMs": 600
+  },
+  {
+   "t": 651,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "direction",
+   "applied": true,
+   "meta": {
+    "zone": "E"
+   },
+   "tsMs": 10833
+  },
+  {
+   "t": 651,
+   "ev": "direction",
+   "zone": "E",
+   "vulnerability": "W",
+   "match": false
+  },
+  {
+   "t": 651,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "power",
+   "durMs": 1017
+  },
+  {
+   "t": 680,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "powerStop",
+   "applied": true,
+   "tsMs": 11317
+  },
+  {
+   "t": 680,
+   "ev": "power",
+   "marker": 0.475,
+   "zone": "good",
+   "zoneMult": 1
+  },
+  {
+   "t": 680,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "precision",
+   "durMs": 400
+  },
+  {
+   "t": 698,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "precisionRelease",
+   "applied": true,
+   "tsMs": 11617
+  },
+  {
+   "t": 698,
+   "ev": "precision",
+   "pos": 0,
+   "centerRadius": 0.35
+  },
+  {
+   "t": 698,
+   "ev": "strike",
+   "base": 12,
+   "powerZone": "good",
+   "zoneMult": 1,
+   "direction": "E",
+   "vulnerability": "W",
+   "dirMatch": false,
+   "dirMult": 0.4,
+   "precision": "center",
+   "precisionMult": 1.2,
+   "thrust": false,
+   "overrun": false,
+   "dmg": 5.76,
+   "hp": {
+    "p": 97,
+    "a": 72.71
+   },
+   "medals": [
+    "Око"
+   ]
+  },
+  {
+   "t": 698,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "strike",
+   "durMs": 0
+  },
+  {
+   "t": 698,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 722,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 900,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 722,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 900
+  },
+  {
+   "t": 776,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 786,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 13083
+  },
+  {
+   "t": 786,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 166.67,
+   "incoming": 10,
+   "dmgIn": 3,
+   "dmgOut": 0,
+   "hp": {
+    "p": 94,
+    "a": 72.71
+   },
+   "reveal": false
+  },
+  {
+   "t": 786,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 786,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 810,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 550,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 810,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 550
+  },
+  {
+   "t": 843,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 864,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 8,
+   "dmgIn": 8,
+   "dmgOut": 0,
+   "hp": {
+    "p": 86,
+    "a": 72.71
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 864,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 864,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 918,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 700,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 918,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 700
+  },
+  {
+   "t": 960,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 963,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "dodge",
+   "applied": true,
+   "tsMs": 16033
+  },
+  {
+   "t": 963,
+   "ev": "contact",
+   "choice": "perfect_dodge",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 50,
+   "incoming": 10,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 86,
+    "a": 72.71
+   },
+   "reveal": false,
+   "perfect": true
+  },
+  {
+   "t": 963,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 963,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 987,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 800,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 987,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 800
+  },
+  {
+   "t": 1035,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1043,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "sword",
+   "applied": true,
+   "tsMs": 17367
+  },
+  {
+   "t": 1043,
+   "ev": "contact",
+   "choice": "trade",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 12,
+   "dmgIn": 12,
+   "dmgOut": 15,
+   "hp": {
+    "p": 74,
+    "a": 57.71
+   },
+   "reveal": false
+  },
+  {
+   "t": 1043,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1043,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1067,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 500,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 1067,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 500
+  },
+  {
+   "t": 1097,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1105,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 18400
+  },
+  {
+   "t": 1105,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 71.6,
+    "a": 57.71
+   },
+   "reveal": false
+  },
+  {
+   "t": 1105,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1105,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1129,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 1129,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 1165,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1183,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 19700
+  },
+  {
+   "t": 1183,
+   "ev": "contact",
+   "choice": "parry",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 300,
+   "incoming": 8,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 71.6,
+    "a": 57.71
+   },
+   "reveal": true
+  },
+  {
+   "t": 1183,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1183,
+   "ev": "reveal",
+   "vulnerability": "SW",
+   "parryWindowMs": 800
+  },
+  {
+   "t": 1183,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "reveal",
+   "durMs": 800
+  },
+  {
+   "t": 1231,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "direction",
+   "durMs": 600
+  },
+  {
+   "t": 1250,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "direction",
+   "applied": true,
+   "meta": {
+    "zone": "SW"
+   },
+   "tsMs": 20817
+  },
+  {
+   "t": 1250,
+   "ev": "direction",
+   "zone": "SW",
+   "vulnerability": "SW",
+   "match": true
+  },
+  {
+   "t": 1250,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "power",
+   "durMs": 1017
+  },
+  {
+   "t": 1294,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "powerStop",
+   "applied": true,
+   "tsMs": 21550
+  },
+  {
+   "t": 1294,
+   "ev": "power",
+   "marker": 0.721,
+   "zone": "ideal",
+   "zoneMult": 1.3
+  },
+  {
+   "t": 1294,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "precision",
+   "durMs": 400
+  },
+  {
+   "t": 1312,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "precisionRelease",
+   "applied": true,
+   "tsMs": 21850
+  },
+  {
+   "t": 1312,
+   "ev": "precision",
+   "pos": 0,
+   "centerRadius": 0.35
+  },
+  {
+   "t": 1312,
+   "ev": "strike",
+   "base": 12,
+   "powerZone": "ideal",
+   "zoneMult": 1.3,
+   "direction": "SW",
+   "vulnerability": "SW",
+   "dirMatch": true,
+   "dirMult": 1.15,
+   "precision": "center",
+   "precisionMult": 1.2,
+   "thrust": false,
+   "overrun": false,
+   "dmg": 21.53,
+   "hp": {
+    "p": 71.6,
+    "a": 36.18
+   },
+   "medals": [
+    "Гром",
+    "Око"
+   ]
+  },
+  {
+   "t": 1312,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "strike",
+   "durMs": 0
+  },
+  {
+   "t": 1312,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1336,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 650,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 1336,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 650
+  },
+  {
+   "t": 1375,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1378,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "dodge",
+   "applied": true,
+   "tsMs": 22950
+  },
+  {
+   "t": 1378,
+   "ev": "contact",
+   "choice": "perfect_dodge",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 50,
+   "incoming": 10,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 71.6,
+    "a": 36.18
+   },
+   "reveal": false,
+   "perfect": true
+  },
+  {
+   "t": 1378,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1378,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1402,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 1402,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 1438,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1456,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 24250
+  },
+  {
+   "t": 1456,
+   "ev": "contact",
+   "choice": "parry",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 300,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 71.6,
+    "a": 36.18
+   },
+   "reveal": true
+  },
+  {
+   "t": 1456,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1456,
+   "ev": "reveal",
+   "vulnerability": "NE",
+   "parryWindowMs": 800
+  },
+  {
+   "t": 1456,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "reveal",
+   "durMs": 800
+  },
+  {
+   "t": 1504,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "direction",
+   "durMs": 600
+  },
+  {
+   "t": 1523,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "direction",
+   "applied": true,
+   "meta": {
+    "zone": "SW"
+   },
+   "tsMs": 25367
+  },
+  {
+   "t": 1523,
+   "ev": "direction",
+   "zone": "SW",
+   "vulnerability": "NE",
+   "match": false
+  },
+  {
+   "t": 1523,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "power",
+   "durMs": 1017
+  },
+  {
+   "t": 1552,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "powerStop",
+   "applied": true,
+   "tsMs": 25850
+  },
+  {
+   "t": 1552,
+   "ev": "power",
+   "marker": 0.475,
+   "zone": "good",
+   "zoneMult": 1
+  },
+  {
+   "t": 1552,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "precision",
+   "durMs": 400
+  },
+  {
+   "t": 1570,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "precisionRelease",
+   "applied": true,
+   "tsMs": 26150
+  },
+  {
+   "t": 1570,
+   "ev": "precision",
+   "pos": 0,
+   "centerRadius": 0.35
+  },
+  {
+   "t": 1570,
+   "ev": "strike",
+   "base": 12,
+   "powerZone": "good",
+   "zoneMult": 1,
+   "direction": "SW",
+   "vulnerability": "NE",
+   "dirMatch": false,
+   "dirMult": 0.4,
+   "precision": "center",
+   "precisionMult": 1.2,
+   "thrust": false,
+   "overrun": false,
+   "dmg": 5.76,
+   "hp": {
+    "p": 71.6,
+    "a": 30.42
+   },
+   "medals": [
+    "Око"
+   ]
+  },
+  {
+   "t": 1570,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "strike",
+   "durMs": 0
+  },
+  {
+   "t": 1570,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1594,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 900,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 1594,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 900
+  },
+  {
+   "t": 1648,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1658,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 27617
+  },
+  {
+   "t": 1658,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 166.67,
+   "incoming": 10,
+   "dmgIn": 3,
+   "dmgOut": 0,
+   "hp": {
+    "p": 68.6,
+    "a": 30.42
+   },
+   "reveal": false
+  },
+  {
+   "t": 1658,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1658,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1682,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 550,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 1682,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 550
+  },
+  {
+   "t": 1715,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1736,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 8,
+   "dmgIn": 8,
+   "dmgOut": 0,
+   "hp": {
+    "p": 60.6,
+    "a": 30.42
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 1736,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1736,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 1790,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 1790,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 1826,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1829,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "dodge",
+   "applied": true,
+   "tsMs": 30467
+  },
+  {
+   "t": 1829,
+   "ev": "contact",
+   "choice": "perfect_dodge",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 50,
+   "incoming": 8,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 60.6,
+    "a": 30.42
+   },
+   "reveal": false,
+   "perfect": true
+  },
+  {
+   "t": 1829,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1829,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1853,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 650,
+   "dmg": 10,
+   "revealEligible": true
+  },
+  {
+   "t": 1853,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 650
+  },
+  {
+   "t": 1892,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1900,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "sword",
+   "applied": true,
+   "tsMs": 31650
+  },
+  {
+   "t": 1900,
+   "ev": "contact",
+   "choice": "trade",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 10,
+   "dmgIn": 10,
+   "dmgOut": 15,
+   "hp": {
+    "p": 50.6,
+    "a": 15.42
+   },
+   "reveal": false
+  },
+  {
+   "t": 1900,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1900,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1924,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 700,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 1924,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 700
+  },
+  {
+   "t": 1966,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 1974,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 32883
+  },
+  {
+   "t": 1974,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 10,
+   "dmgIn": 3,
+   "dmgOut": 0,
+   "hp": {
+    "p": 47.6,
+    "a": 15.42
+   },
+   "reveal": false
+  },
+  {
+   "t": 1974,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 1974,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 1998,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 800,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 1998,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 800
+  },
+  {
+   "t": 2046,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 2064,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 34383
+  },
+  {
+   "t": 2064,
+   "ev": "contact",
+   "choice": "parry",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 300,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 47.6,
+    "a": 15.42
+   },
+   "reveal": true
+  },
+  {
+   "t": 2064,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 2064,
+   "ev": "reveal",
+   "vulnerability": "N",
+   "parryWindowMs": 800
+  },
+  {
+   "t": 2064,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "reveal",
+   "durMs": 800
+  },
+  {
+   "t": 2112,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "direction",
+   "durMs": 600
+  },
+  {
+   "t": 2131,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "direction",
+   "applied": true,
+   "meta": {
+    "zone": "N"
+   },
+   "tsMs": 35500
+  },
+  {
+   "t": 2131,
+   "ev": "direction",
+   "zone": "N",
+   "vulnerability": "N",
+   "match": true
+  },
+  {
+   "t": 2131,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "power",
+   "durMs": 1017
+  },
+  {
+   "t": 2175,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "powerStop",
+   "applied": true,
+   "tsMs": 36233
+  },
+  {
+   "t": 2175,
+   "ev": "power",
+   "marker": 0.721,
+   "zone": "ideal",
+   "zoneMult": 1.3
+  },
+  {
+   "t": 2175,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "precision",
+   "durMs": 400
+  },
+  {
+   "t": 2193,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "precisionRelease",
+   "applied": true,
+   "tsMs": 36533
+  },
+  {
+   "t": 2193,
+   "ev": "precision",
+   "pos": 0,
+   "centerRadius": 0.35
+  },
+  {
+   "t": 2193,
+   "ev": "strike",
+   "base": 12,
+   "powerZone": "ideal",
+   "zoneMult": 1.3,
+   "direction": "N",
+   "vulnerability": "N",
+   "dirMatch": true,
+   "dirMult": 1.15,
+   "precision": "center",
+   "precisionMult": 1.3,
+   "thrust": true,
+   "overrun": false,
+   "dmg": 23.32,
+   "hp": {
+    "p": 47.6,
+    "a": -7.9
+   },
+   "medals": [
+    "Гром",
+    "Око"
+   ]
+  },
+  {
+   "t": 2193,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "strike",
+   "durMs": 0
+  },
+  {
+   "t": 2193,
+   "ev": "round_end",
+   "round": 1,
+   "winner": "p",
+   "reason": "hp",
+   "hp": {
+    "p": 47.6,
+    "a": -7.9
+   },
+   "score": {
+    "p": 1,
+    "a": 0
+   },
+   "durationMs": 33550
+  },
+  {
+   "t": 2193,
+   "ev": "pause",
+   "reason": "between_rounds",
+   "durMs": 3000
+  },
+  {
+   "t": 2373,
+   "ev": "round_start",
+   "round": 2,
+   "tieBreak": false,
+   "hp": {
+    "p": 100,
+    "a": 100
+   }
+  },
+  {
+   "t": 2373,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 500,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 2373,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 500
+  },
+  {
+   "t": 2403,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 2411,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 40167
+  },
+  {
+   "t": 2411,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 97.6,
+    "a": 100
+   },
+   "reveal": false
+  },
+  {
+   "t": 2411,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 2411,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 2435,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 2435,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 2471,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 2484,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "dodge",
+   "applied": true,
+   "tsMs": 41383
+  },
+  {
+   "t": 2484,
+   "ev": "contact",
+   "choice": "dodge",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 216.67,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 97.6,
+    "a": 100
+   },
+   "reveal": false
+  },
+  {
+   "t": 2484,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 2484,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 2508,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 900,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 2508,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 900
+  },
+  {
+   "t": 2562,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 2583,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 10,
+   "dmgIn": 10,
+   "dmgOut": 0,
+   "hp": {
+    "p": 87.6,
+    "a": 100
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 2583,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 2583,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 2637,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 550,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 2637,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 550
+  },
+  {
+   "t": 2670,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 2680,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 44650
+  },
+  {
+   "t": 2680,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 166.67,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 85.2,
+    "a": 100
+   },
+   "reveal": false
+  },
+  {
+   "t": 2680,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 2680,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 2704,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 700,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 2704,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 700
+  },
+  {
+   "t": 2746,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 2767,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 10,
+   "dmgIn": 10,
+   "dmgOut": 0,
+   "hp": {
+    "p": 75.2,
+    "a": 100
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 2767,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 2767,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 2821,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 800,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 2821,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 800
+  },
+  {
+   "t": 2869,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 2877,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "sword",
+   "applied": true,
+   "tsMs": 47933
+  },
+  {
+   "t": 2877,
+   "ev": "contact",
+   "choice": "trade",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 12,
+   "dmgIn": 12,
+   "dmgOut": 15,
+   "hp": {
+    "p": 63.2,
+    "a": 85
+   },
+   "reveal": false
+  },
+  {
+   "t": 2877,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 2877,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 2901,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 500,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 2901,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 500
+  },
+  {
+   "t": 2931,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 2939,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 48967
+  },
+  {
+   "t": 2939,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 60.8,
+    "a": 85
+   },
+   "reveal": false
+  },
+  {
+   "t": 2939,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 2939,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 2963,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 2963,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 2999,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3020,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 8,
+   "dmgIn": 8,
+   "dmgOut": 0,
+   "hp": {
+    "p": 52.8,
+    "a": 85
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 3020,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3020,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 3074,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 650,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 3074,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 650
+  },
+  {
+   "t": 3113,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3121,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 52000
+  },
+  {
+   "t": 3121,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 10,
+   "dmgIn": 3,
+   "dmgOut": 0,
+   "hp": {
+    "p": 49.8,
+    "a": 85
+   },
+   "reveal": false
+  },
+  {
+   "t": 3121,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3121,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 3145,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 3145,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 3181,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3194,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "dodge",
+   "applied": true,
+   "tsMs": 53217
+  },
+  {
+   "t": 3194,
+   "ev": "contact",
+   "choice": "dodge",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 216.67,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 49.8,
+    "a": 85
+   },
+   "reveal": false
+  },
+  {
+   "t": 3194,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3194,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 3218,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 900,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 3218,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 900
+  },
+  {
+   "t": 3272,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3293,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 10,
+   "dmgIn": 10,
+   "dmgOut": 0,
+   "hp": {
+    "p": 39.8,
+    "a": 85
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 3293,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3293,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 3347,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 550,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 3347,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 550
+  },
+  {
+   "t": 3380,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3390,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 56483
+  },
+  {
+   "t": 3390,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 166.67,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 37.4,
+    "a": 85
+   },
+   "reveal": false
+  },
+  {
+   "t": 3390,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3390,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 3414,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 3414,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 3450,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3471,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 8,
+   "dmgIn": 8,
+   "dmgOut": 0,
+   "hp": {
+    "p": 29.4,
+    "a": 85
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 3471,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3471,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 3525,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 650,
+   "dmg": 10,
+   "revealEligible": true
+  },
+  {
+   "t": 3525,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 650
+  },
+  {
+   "t": 3564,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3572,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "sword",
+   "applied": true,
+   "tsMs": 59517
+  },
+  {
+   "t": 3572,
+   "ev": "contact",
+   "choice": "trade",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 10,
+   "dmgIn": 10,
+   "dmgOut": 15,
+   "hp": {
+    "p": 19.4,
+    "a": 70
+   },
+   "reveal": false
+  },
+  {
+   "t": 3572,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3572,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 3596,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 700,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 3596,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 700
+  },
+  {
+   "t": 3638,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3646,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 60750
+  },
+  {
+   "t": 3646,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 10,
+   "dmgIn": 3,
+   "dmgOut": 0,
+   "hp": {
+    "p": 16.4,
+    "a": 70
+   },
+   "reveal": false
+  },
+  {
+   "t": 3646,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3646,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 3670,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 800,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 3670,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 800
+  },
+  {
+   "t": 3718,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3739,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 12,
+   "dmgIn": 12,
+   "dmgOut": 0,
+   "hp": {
+    "p": 4.4,
+    "a": 70
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 3739,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3739,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 3793,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 500,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 3793,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 500
+  },
+  {
+   "t": 3823,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3831,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 63833
+  },
+  {
+   "t": 3831,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 2,
+    "a": 70
+   },
+   "reveal": false
+  },
+  {
+   "t": 3831,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3831,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 3855,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 3855,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 3891,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 3904,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "dodge",
+   "applied": true,
+   "tsMs": 65050
+  },
+  {
+   "t": 3904,
+   "ev": "contact",
+   "choice": "dodge",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 216.67,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 2,
+    "a": 70
+   },
+   "reveal": false
+  },
+  {
+   "t": 3904,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 3904,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 3928,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 900,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 3928,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 900
+  },
+  {
+   "t": 3982,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 4003,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 10,
+   "dmgIn": 10,
+   "dmgOut": 0,
+   "hp": {
+    "p": -8,
+    "a": 70
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 4003,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 4003,
+   "ev": "round_end",
+   "round": 2,
+   "winner": "a",
+   "reason": "hp",
+   "hp": {
+    "p": -8,
+    "a": 70
+   },
+   "score": {
+    "p": 1,
+    "a": 1
+   },
+   "durationMs": 27167
+  },
+  {
+   "t": 4003,
+   "ev": "pause",
+   "reason": "between_rounds",
+   "durMs": 3000
+  },
+  {
+   "t": 4183,
+   "ev": "round_start",
+   "round": 3,
+   "tieBreak": true,
+   "hp": {
+    "p": 50,
+    "a": 50
+   }
+  },
+  {
+   "t": 4183,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 550,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 4183,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 550
+  },
+  {
+   "t": 4216,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 4224,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 70383
+  },
+  {
+   "t": 4224,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 47.6,
+    "a": 50
+   },
+   "reveal": false
+  },
+  {
+   "t": 4224,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 4224,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 4248,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 700,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 4248,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 700
+  },
+  {
+   "t": 4290,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 4298,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 71617
+  },
+  {
+   "t": 4298,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 10,
+   "dmgIn": 3,
+   "dmgOut": 0,
+   "hp": {
+    "p": 44.6,
+    "a": 50
+   },
+   "reveal": false
+  },
+  {
+   "t": 4298,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 4298,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 4322,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 800,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 4322,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 800
+  },
+  {
+   "t": 4370,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 4388,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 73117
+  },
+  {
+   "t": 4388,
+   "ev": "contact",
+   "choice": "parry",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 300,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 44.6,
+    "a": 50
+   },
+   "reveal": true
+  },
+  {
+   "t": 4388,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 4388,
+   "ev": "reveal",
+   "vulnerability": "W",
+   "parryWindowMs": 800
+  },
+  {
+   "t": 4388,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "reveal",
+   "durMs": 800
+  },
+  {
+   "t": 4436,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "direction",
+   "durMs": 600
+  },
+  {
+   "t": 4455,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "direction",
+   "applied": true,
+   "meta": {
+    "zone": "W"
+   },
+   "tsMs": 74233
+  },
+  {
+   "t": 4455,
+   "ev": "direction",
+   "zone": "W",
+   "vulnerability": "W",
+   "match": true
+  },
+  {
+   "t": 4455,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "power",
+   "durMs": 1017
+  },
+  {
+   "t": 4499,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "powerStop",
+   "applied": true,
+   "tsMs": 74967
+  },
+  {
+   "t": 4499,
+   "ev": "power",
+   "marker": 0.721,
+   "zone": "ideal",
+   "zoneMult": 1.3
+  },
+  {
+   "t": 4499,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "precision",
+   "durMs": 400
+  },
+  {
+   "t": 4517,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "precisionRelease",
+   "applied": true,
+   "tsMs": 75267
+  },
+  {
+   "t": 4517,
+   "ev": "precision",
+   "pos": 0,
+   "centerRadius": 0.35
+  },
+  {
+   "t": 4517,
+   "ev": "strike",
+   "base": 12,
+   "powerZone": "ideal",
+   "zoneMult": 1.3,
+   "direction": "W",
+   "vulnerability": "W",
+   "dirMatch": true,
+   "dirMult": 1.15,
+   "precision": "center",
+   "precisionMult": 1.2,
+   "thrust": false,
+   "overrun": false,
+   "dmg": 21.53,
+   "hp": {
+    "p": 44.6,
+    "a": 28.47
+   },
+   "medals": [
+    "Гром",
+    "Око"
+   ]
+  },
+  {
+   "t": 4517,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "strike",
+   "durMs": 0
+  },
+  {
+   "t": 4517,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 4541,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 500,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 4541,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 500
+  },
+  {
+   "t": 4571,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 4582,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 76350
+  },
+  {
+   "t": 4582,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 183.33,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 42.2,
+    "a": 28.47
+   },
+   "reveal": false
+  },
+  {
+   "t": 4582,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 4582,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 4606,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 4606,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 4642,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 4660,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 77650
+  },
+  {
+   "t": 4660,
+   "ev": "contact",
+   "choice": "parry",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 300,
+   "incoming": 8,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 42.2,
+    "a": 28.47
+   },
+   "reveal": true
+  },
+  {
+   "t": 4660,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 4660,
+   "ev": "reveal",
+   "vulnerability": "N",
+   "parryWindowMs": 800
+  },
+  {
+   "t": 4660,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "reveal",
+   "durMs": 800
+  },
+  {
+   "t": 4708,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "direction",
+   "durMs": 600
+  },
+  {
+   "t": 4727,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "direction",
+   "applied": true,
+   "meta": {
+    "zone": "S"
+   },
+   "tsMs": 78767
+  },
+  {
+   "t": 4727,
+   "ev": "direction",
+   "zone": "S",
+   "vulnerability": "N",
+   "match": false
+  },
+  {
+   "t": 4727,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "power",
+   "durMs": 1017
+  },
+  {
+   "t": 4756,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "powerStop",
+   "applied": true,
+   "tsMs": 79250
+  },
+  {
+   "t": 4756,
+   "ev": "power",
+   "marker": 0.475,
+   "zone": "good",
+   "zoneMult": 1
+  },
+  {
+   "t": 4756,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "precision",
+   "durMs": 400
+  },
+  {
+   "t": 4774,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "precisionRelease",
+   "applied": true,
+   "tsMs": 79550
+  },
+  {
+   "t": 4774,
+   "ev": "precision",
+   "pos": 0,
+   "centerRadius": 0.35
+  },
+  {
+   "t": 4774,
+   "ev": "strike",
+   "base": 12,
+   "powerZone": "good",
+   "zoneMult": 1,
+   "direction": "S",
+   "vulnerability": "N",
+   "dirMatch": false,
+   "dirMult": 0.4,
+   "precision": "center",
+   "precisionMult": 1.2,
+   "thrust": false,
+   "overrun": false,
+   "dmg": 5.76,
+   "hp": {
+    "p": 42.2,
+    "a": 22.71
+   },
+   "medals": [
+    "Око"
+   ]
+  },
+  {
+   "t": 4774,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "strike",
+   "durMs": 0
+  },
+  {
+   "t": 4774,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 4798,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 650,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 4798,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 650
+  },
+  {
+   "t": 4837,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 4858,
+   "ev": "contact",
+   "choice": "fail",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": null,
+   "incoming": 10,
+   "dmgIn": 10,
+   "dmgOut": 0,
+   "hp": {
+    "p": 32.2,
+    "a": 22.71
+   },
+   "reveal": false,
+   "staggerMs": 500
+  },
+  {
+   "t": 4858,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 4858,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 900
+  },
+  {
+   "t": 4912,
+   "ev": "telegraph",
+   "id": "overhead",
+   "label": "Сверху",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 12,
+   "revealEligible": true
+  },
+  {
+   "t": 4912,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 4948,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 4951,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "dodge",
+   "applied": true,
+   "tsMs": 82500
+  },
+  {
+   "t": 4951,
+   "ev": "contact",
+   "choice": "perfect_dodge",
+   "telegraph": "overhead",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 50,
+   "incoming": 12,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 32.2,
+    "a": 22.71
+   },
+   "reveal": false,
+   "perfect": true
+  },
+  {
+   "t": 4951,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 4951,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 4975,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 900,
+   "dmg": 10,
+   "revealEligible": false
+  },
+  {
+   "t": 4975,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 900
+  },
+  {
+   "t": 5029,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 5037,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "sword",
+   "applied": true,
+   "tsMs": 83933
+  },
+  {
+   "t": 5037,
+   "ev": "contact",
+   "choice": "trade",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 10,
+   "dmgIn": 10,
+   "dmgOut": 15,
+   "hp": {
+    "p": 22.2,
+    "a": 7.71
+   },
+   "reveal": false
+  },
+  {
+   "t": 5037,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 5037,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 5061,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 550,
+   "dmg": 8,
+   "revealEligible": true
+  },
+  {
+   "t": 5061,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 550
+  },
+  {
+   "t": 5094,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 5102,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 85017
+  },
+  {
+   "t": 5102,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 19.8,
+    "a": 7.71
+   },
+   "reveal": false
+  },
+  {
+   "t": 5102,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 5102,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 5126,
+   "ev": "telegraph",
+   "id": "thrust",
+   "label": "Выпад",
+   "direction": "N",
+   "telegraphMs": 600,
+   "dmg": 8,
+   "revealEligible": false
+  },
+  {
+   "t": 5126,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 600
+  },
+  {
+   "t": 5162,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 5170,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 86150
+  },
+  {
+   "t": 5170,
+   "ev": "contact",
+   "choice": "block",
+   "telegraph": "thrust",
+   "direction": "N",
+   "windowMs": 350,
+   "tInMs": 133.33,
+   "incoming": 8,
+   "dmgIn": 2.4,
+   "dmgOut": 0,
+   "hp": {
+    "p": 17.4,
+    "a": 7.71
+   },
+   "reveal": false
+  },
+  {
+   "t": 5170,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 5170,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "transition",
+   "durMs": 400
+  },
+  {
+   "t": 5194,
+   "ev": "telegraph",
+   "id": "rightDiag",
+   "label": "Диагональ справа",
+   "direction": "NE",
+   "telegraphMs": 650,
+   "dmg": 10,
+   "revealEligible": true
+  },
+  {
+   "t": 5194,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "telegraph",
+   "durMs": 650
+  },
+  {
+   "t": 5233,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "window",
+   "durMs": 350
+  },
+  {
+   "t": 5251,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "shield",
+   "applied": true,
+   "tsMs": 87500
+  },
+  {
+   "t": 5251,
+   "ev": "contact",
+   "choice": "parry",
+   "telegraph": "rightDiag",
+   "direction": "NE",
+   "windowMs": 350,
+   "tInMs": 300,
+   "incoming": 10,
+   "dmgIn": 0,
+   "dmgOut": 0,
+   "hp": {
+    "p": 17.4,
+    "a": 7.71
+   },
+   "reveal": true
+  },
+  {
+   "t": 5251,
+   "ev": "stage",
+   "block": "reaction",
+   "stage": "contact",
+   "durMs": 0
+  },
+  {
+   "t": 5251,
+   "ev": "reveal",
+   "vulnerability": "NE",
+   "parryWindowMs": 800
+  },
+  {
+   "t": 5251,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "reveal",
+   "durMs": 800
+  },
+  {
+   "t": 5299,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "direction",
+   "durMs": 600
+  },
+  {
+   "t": 5318,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "direction",
+   "applied": true,
+   "meta": {
+    "zone": "NE"
+   },
+   "tsMs": 88617
+  },
+  {
+   "t": 5318,
+   "ev": "direction",
+   "zone": "NE",
+   "vulnerability": "NE",
+   "match": true
+  },
+  {
+   "t": 5318,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "power",
+   "durMs": 1017
+  },
+  {
+   "t": 5362,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "powerStop",
+   "applied": true,
+   "tsMs": 89350
+  },
+  {
+   "t": 5362,
+   "ev": "power",
+   "marker": 0.721,
+   "zone": "ideal",
+   "zoneMult": 1.3
+  },
+  {
+   "t": 5362,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "precision",
+   "durMs": 400
+  },
+  {
+   "t": 5380,
+   "ev": "input",
+   "src": "autopilot",
+   "action": "precisionRelease",
+   "applied": true,
+   "tsMs": 89650
+  },
+  {
+   "t": 5380,
+   "ev": "precision",
+   "pos": 0,
+   "centerRadius": 0.35
+  },
+  {
+   "t": 5380,
+   "ev": "strike",
+   "base": 12,
+   "powerZone": "ideal",
+   "zoneMult": 1.3,
+   "direction": "NE",
+   "vulnerability": "NE",
+   "dirMatch": true,
+   "dirMult": 1.15,
+   "precision": "center",
+   "precisionMult": 1.2,
+   "thrust": false,
+   "overrun": false,
+   "dmg": 21.53,
+   "hp": {
+    "p": 17.4,
+    "a": -13.82
+   },
+   "medals": [
+    "Гром",
+    "Око"
+   ]
+  },
+  {
+   "t": 5380,
+   "ev": "stage",
+   "block": "parry",
+   "stage": "strike",
+   "durMs": 0
+  },
+  {
+   "t": 5380,
+   "ev": "round_end",
+   "round": 3,
+   "winner": "p",
+   "reason": "hp",
+   "hp": {
+    "p": 17.4,
+    "a": -13.82
+   },
+   "score": {
+    "p": 2,
+    "a": 1
+   },
+   "durationMs": 19950
+  },
+  {
+   "t": 5380,
+   "ev": "match_end",
+   "winner": "p",
+   "score": {
+    "p": 2,
+    "a": 1
+   },
+   "rounds": 3,
+   "exchanges": 48,
+   "medals": {
+    "perfectBlock": 8,
+    "perfectDodge": 5,
+    "thunder": 5,
+    "eye": 8
+   },
+   "durationMs": 89667
+  }
+ ]
+}
