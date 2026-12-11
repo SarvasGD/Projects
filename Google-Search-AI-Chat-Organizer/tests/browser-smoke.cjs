@@ -49,11 +49,13 @@ async function waitForOrganizer(page, expectedDisplay) {
     await page.goto("https://www.google.com/search?udm=50&q=fixture#thread=thread-101", { waitUntil: "domcontentloaded" });
     await waitForOrganizer(page, "block");
     await page.locator("#google-search-ai-chat-organizer").evaluate((host) => {
-      const transfer = host.shadowRoot.querySelector('[aria-label="Резервная копия и перенос данных между браузерами"]');
-      if (!transfer) throw new Error("Portable data transfer button is missing");
-      transfer.click();
-      const menu = host.shadowRoot.querySelector(".data-menu");
-      if (!menu || !menu.textContent.includes("Восстановить из JSON")) throw new Error("Portable restore menu did not open");
+      const save = host.shadowRoot.querySelector('[aria-label="Сохранить резервную копию JSON в выбранное место"]');
+      const restore = host.shadowRoot.querySelector('[aria-label="Восстановить данные из выбранного JSON-файла"]');
+      const importer = host.shadowRoot.querySelector('[aria-label="Последовательно открыть доступные диалоги и сохранить текст/счётчики"]');
+      const importStatus = host.shadowRoot.querySelector(".import-status");
+      if (!save || !restore) throw new Error("Separate backup save/restore controls are missing");
+      if (!importer || !importStatus) throw new Error("History importer start/status controls are missing");
+      if (host.shadowRoot.querySelector(".data-menu")) throw new Error("Unexpected intermediate data menu remains");
     });
     await page.waitForSelector("#gsaco-detection-diagnostic", { state:"attached", timeout:10000 });
 
@@ -126,9 +128,11 @@ async function waitForOrganizer(page, expectedDisplay) {
     await page.locator("#history-region a[href*='mtid=123']").evaluate((row) => row.remove());
     await page.waitForFunction(() => {
       const host = document.querySelector("#google-search-ai-chat-organizer");
-      return !Array.from(host.shadowRoot.querySelectorAll(".chat-link"))
+      const removedFromActiveList = !Array.from(host.shadowRoot.querySelectorAll(".chat-link"))
         .some((link) => link.textContent === "Переименовано непосредственно в Google");
-    }, { timeout: 10000 });
+      const archiveLabel = host.shadowRoot.querySelector(".status")?.textContent || "";
+      return removedFromActiveList && archiveLabel.includes("скрыто после Google Delete: 1");
+    }, { timeout: 12000 });
 
     // Collapse/restore must reveal the native Google list, then reopen the organizer.
     await page.locator("#google-search-ai-chat-organizer").evaluate((host) => {

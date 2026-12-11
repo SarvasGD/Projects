@@ -50,15 +50,29 @@ async function boot(opts = {}) {
     runScripts: "outside-only", pretendToBeVisual: true
   });
   const w = dom.window;
+  let storageSetHandler=null;
+  const storageListeners=[];
   w.chrome = { runtime:{}, storage:{ local:{
     get:(keys,cb)=>{ const o={}; [].concat(keys).forEach(k=>{if(k in saved)o[k]=structuredClone(saved[k]);}); cb(o); },
-    set:(v,cb)=>{Object.assign(saved,structuredClone(v)); if(cb)cb();}
+    set:(v,cb)=>{
+      const finish=(error)=>{
+        if(!error) Object.assign(saved,structuredClone(v));
+        if(error) w.chrome.runtime.lastError={message:String(error)};
+        if(cb) cb();
+        if(error) delete w.chrome.runtime.lastError;
+      };
+      if(storageSetHandler) storageSetHandler(v,finish);
+      else finish(null);
+    }
+  }, onChanged:{
+    addListener:(listener)=>storageListeners.push(listener),
+    removeListener:(listener)=>{const index=storageListeners.indexOf(listener);if(index>=0)storageListeners.splice(index,1);}
   } } };
   w.eval(PATCH);
   w.__GSACO_TEST__ = {};
   w.eval(CODE);
   await w.__GSACO_TEST__.loaded;
-  return { w, T:w.__GSACO_TEST__, saved };
+  return { w, T:w.__GSACO_TEST__, saved, setStorageSetHandler:(handler)=>{storageSetHandler=handler;}, dispatchStorageChanges:(changes,area="local")=>storageListeners.forEach(listener=>listener(changes,area)) };
 }
 const tests=[];
 function test(name, fn){tests.push([name,fn]);}
@@ -337,10 +351,12 @@ test("current chat is not guessed from the first sidebar row",async()=>{
   const {T}=await boot({titles:["First","Second"]});
   assert.equal(T.resolveCurrentKey(),null);
 });
-test("clicking a native history row makes that exact chat current",async()=>{
+test("clicking a native history row makes that exact chat current only after its transcript changes",async()=>{
   const {w,T}=await boot({titles:["First","Second"]});
   const second=w.document.querySelector('[data-thread-id="thread-1"]');
   second.dispatchEvent(new w.MouseEvent("click",{bubbles:true,cancelable:true}));
+  assert.equal(T.resolveCurrentKey(),null,"click alone must not relabel the old transcript");
+  w.document.querySelector("main").textContent="The opened second conversation now has its own newly loaded transcript body.";
   assert.equal(T.resolveCurrentKey(),"id:thread-1");
 });
 
@@ -377,7 +393,7 @@ test("diagnostics are restored after upgrading from an old saved hide setting",a
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
 test("diagnostics can be shown again from the organizer header",async()=>{
-  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.4.3"}};
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.6.0"}};
   const {w,T}=await boot({titles:["One"],stored});
   assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
   T.toggleDiagnostics();
@@ -420,54 +436,531 @@ test("opening a stable AI Mode session stores its user-turn count",async()=>{
   assert.equal(saved.google_ai_chats["id:thread-77"].userMessageCount,2);
 });
 
-test("Google add, rename and delete changes synchronize automatically",async()=>{
-  const {w,T}=await boot({titles:["Old name","Keep this one"]});
-  const folder={id:"f1",name:"Work",color:"#4285F4",children:[],chat_urls:["id:thread-1"]};
-  T.state.folders=[folder];
+test("external Google add and rename reconcile by stable ID without losing folder binding or indexed text",async()=>{
+  const {w,T}=await boot({titles:["Original title","Second chat"]});
+  const existing=T.state.chats["id:thread-0"];
+  existing.text="Previously indexed content remains associated with the stable ID.";
+  existing.userMessageCount=2;
+  existing.updatedAt=10;
+  T.state.folders.push({id:"work",name:"Work",color:"#4285F4",children:[],chat_urls:["id:thread-0"]});
 
-  const first=w.document.querySelector('[data-thread-id="thread-0"]');
-  first.textContent="Renamed in Google";
-  const inner=w.document.getElementById("history-inner");
-  inner.insertAdjacentHTML("beforeend",
-    '<button data-thread-id="thread-2" data-rect="8,334,241,40">Added directly in Google</button>');
-  const addedScan=T.scanHistory();
-  addedScan.complete=true;
-  addedScan.unclassifiedCount=0;
-  T.applyScan(addedScan);
-  assert.equal(T.state.chats["id:thread-0"].title,"Renamed in Google");
-  assert.ok(T.state.chats["id:thread-2"],"new Google row is imported");
-  assert.deepEqual(Array.from(T.getAllChatUrls()),["id:thread-0","id:thread-1","id:thread-2"]);
+  const row=w.document.querySelector("nav button[data-thread-id='thread-0']");
+  row.textContent="Renamed externally in Google";
+  const added=w.document.createElement("button");
+  added.setAttribute("data-thread-id","thread-external");
+  added.setAttribute("data-rect","8,400,241,40");
+  added.textContent="New external Google chat";
+  w.document.querySelector("#history-inner").appendChild(added);
 
-  w.document.querySelector('[data-thread-id="thread-1"]').remove();
-  const deleteScan1=T.scanHistory();
-  deleteScan1.complete=true;
-  deleteScan1.unclassifiedCount=0;
-  T.applyScan(deleteScan1);
-  assert.equal(T.state.chats["id:thread-1"].missing,true,"first full scan marks pending deletion");
-  assert.ok(!T.getAllChatUrls().includes("id:thread-1"),"pending deletion is hidden from active list");
-  assert.deepEqual(Array.from(folder.chat_urls),["id:thread-1"],"folder link waits for confirmation");
+  const scan=T.scanHistory();
+  scan.complete=true;
+  scan.unclassifiedCount=0;
+  scan.observationId="external-change-1";
+  T.applyScan(scan);
 
-  const deleteScan2=T.scanHistory();
-  deleteScan2.complete=true;
-  deleteScan2.unclassifiedCount=0;
-  T.applyScan(deleteScan2);
-  assert.ok(T.state.chats["id:thread-1"],"two nearly simultaneous scans do not trigger deletion");
-  assert.deepEqual(Array.from(folder.chat_urls),["id:thread-1"]);
+  assert.equal(T.state.chats["id:thread-0"].title,"Renamed externally in Google");
+  assert.equal(T.state.chats["id:thread-0"].text,"Previously indexed content remains associated with the stable ID.");
+  assert.equal(T.state.chats["id:thread-0"].userMessageCount,2);
+  assert.deepEqual(Array.from(T.state.folders[0].chat_urls),["id:thread-0"]);
+  assert.ok(T.state.chats["id:thread-external"],"a new stable-ID row is added automatically");
+  assert.equal(T.state.chats["id:thread-external"].title,"New external Google chat");
+});
+test("confirmed Google deletion hides a chat but keeps its text and folder binding; returning ID restores it",async()=>{
+  const {T}=await boot({titles:["Keep","Remove candidate"]});
+  T.state.folders.push({id:"f",name:"Folder",color:"#4285F4",children:[],chat_urls:["id:thread-1"]});
+  T.state.chats["id:thread-1"].text="Indexed content must survive a transient or confirmed Google deletion.";
+  T.state.chats["id:thread-1"].updatedAt=10;
 
-  T.applyScan({ rows: [], complete: false, unclassifiedCount: 1 });
-  assert.equal(T.state.chats["id:thread-1"].missingSince,0,"partial scan resets deletion confirmation");
-  const deleteScan3=T.scanHistory();
-  deleteScan3.complete=true;
-  deleteScan3.unclassifiedCount=0;
-  T.applyScan(deleteScan3);
-  assert.ok(T.state.chats["id:thread-1"].missing,"first stable complete scan starts confirmation again");
+  const scan1=T.scanHistory();
+  scan1.complete=true;
+  scan1.unclassifiedCount=0;
+  scan1.rows=scan1.rows.filter(row=>row.key==="id:thread-0");
+  scan1.observationId="snapshot-A";
+  T.applyScan(scan1);
+  assert.equal(T.state.chats["id:thread-1"].missingPending,true);
+  assert.equal(T.state.chats["id:thread-1"].missing,false,"one absence observation must not hide a chat");
+
   T.state.chats["id:thread-1"].missingSince=Date.now()-2300;
-  const deleteScan4=T.scanHistory();
-  deleteScan4.complete=true;
-  deleteScan4.unclassifiedCount=0;
-  T.applyScan(deleteScan4);
-  assert.equal(T.state.chats["id:thread-1"],undefined,"separated complete scan confirms removal");
-  assert.deepEqual(Array.from(folder.chat_urls),[],"folder binding is cleaned automatically");
+  T.applyScan(Object.assign({},scan1,{observationId:"snapshot-A"}));
+  assert.equal(T.state.chats["id:thread-1"].missing,false,"same snapshot is not independent confirmation");
+
+  T.applyScan(Object.assign({},scan1,{observationId:"snapshot-B"}));
+  assert.equal(T.state.chats["id:thread-1"].missing,true,"second distinct complete observation confirms the Google-side deletion");
+  assert.ok(T.state.chats["id:thread-1"],"local record is retained as a hidden recovery archive");
+  assert.equal(T.state.chats["id:thread-1"].text,"Indexed content must survive a transient or confirmed Google deletion.");
+  assert.deepEqual(Array.from(T.state.folders[0].chat_urls),["id:thread-1"],"folder binding is retained");
+  assert.equal(T.getAllChatUrls().includes("id:thread-1"),false,"confirmed Google-deleted chat is hidden from active list");
+  assert.ok(T.buildDataBackup().data.google_ai_chats["id:thread-1"],"backup preserves the hidden local record");
+
+  const restored=T.scanHistory();
+  restored.complete=true;
+  restored.unclassifiedCount=0;
+  restored.observationId="snapshot-C";
+  T.applyScan(restored);
+  assert.equal(T.state.chats["id:thread-1"].missing,false,"same stable ID returning in Google restores the chat");
+  assert.equal(T.state.chats["id:thread-1"].missingPending,false);
+  assert.deepEqual(Array.from(T.state.folders[0].chat_urls),["id:thread-1"]);
+});
+test("partial and ambiguous scans cancel pending Google deletion confirmation",async()=>{
+  const {T}=await boot({titles:["Keep","Remove candidate"]});
+  const full=T.scanHistory();
+  full.complete=true;full.unclassifiedCount=0;
+  full.rows=full.rows.filter(row=>row.key==="id:thread-0");
+  full.observationId="full-1";
+  T.applyScan(full);
+  assert.equal(T.state.chats["id:thread-1"].missingPending,true);
+
+  T.applyScan({rows:[],complete:false,unclassifiedCount:1,observationId:"partial"});
+  assert.equal(T.state.chats["id:thread-1"].missingPending,false);
+  assert.equal(T.state.chats["id:thread-1"].missing,false);
+
+  T.applyScan(Object.assign({},full,{observationId:"full-2"}));
+  assert.equal(T.state.chats["id:thread-1"].missingPending,true);
+  assert.equal(T.state.chats["id:thread-1"].missing,false);
+  assert.ok(T.state.chats["id:thread-1"].text!==undefined);
+});
+test("cross-tab storage changes merge newer chat records and preserve local unsynced stable-ID entries",async()=>{
+  const {T,saved}=await boot({titles:["One"]});
+  T.state.chats["id:thread-local"]={
+    title:"Local tab capture",text:"A locally captured conversation body longer than forty characters.",
+    updatedAt:100,threadId:"thread-local",url:"https://www.google.com/search?mtid=thread-local",
+    order:null,missing:false,missingPending:false,missingScanCount:0,missingSince:0,
+    missingLastObservationId:"",googleMissingAt:0,userMessageCount:2,countSource:"dom-role",classification:"multi-turn"
+  };
+  const old=structuredClone(saved.google_ai_chats||{});
+  const remote=structuredClone(old);
+  remote["id:thread-0"]=Object.assign({},remote["id:thread-0"],{
+    title:"Updated from another tab",text:"A newer transcript update from another Google tab is persisted.",
+    updatedAt:Date.now()+10000,userMessageCount:3
+  });
+  remote["id:thread-remote"]={
+    title:"Chat created in another tab",text:"",updatedAt:201,threadId:"thread-remote",
+    url:"https://www.google.com/search?mtid=thread-remote",order:null,missing:false,missingPending:false,
+    userMessageCount:null,countSource:"unknown",classification:"unknown"
+  };
+  saved.google_ai_chats=structuredClone(remote);
+  T.handleExternalStorageChanges({google_ai_chats:{oldValue:old,newValue:remote}},"local");
+  await sleep(20);
+  assert.equal(T.state.chats["id:thread-0"].title,"Updated from another tab");
+  assert.equal(T.state.chats["id:thread-0"].userMessageCount,3);
+  assert.ok(T.state.chats["id:thread-remote"],"chat created in another tab appears in this tab");
+  assert.ok(T.state.chats["id:thread-local"],"a locally newer chat is not lost when another tab writes");
+  assert.ok(saved.google_ai_chats["id:thread-local"],"merged chat map is written back to converge all tabs");
+});
+test("restoring data in another tab uses the data epoch to replace rather than merge stale records",async()=>{
+  const {T,saved}=await boot({titles:["Old tab state"]});
+  const oldEpoch=saved.google_ai_data_epoch||"";
+  const newEpoch="restore-epoch-test";
+  saved.google_ai_folders=[{id:"imported",name:"Imported",color:"#34A853",children:[],chat_urls:["id:thread-imported"]}];
+  saved.google_ai_chats={"id:thread-imported":{
+    title:"Imported after restore",text:"Imported transcript content preserved in replacement state.",
+    updatedAt:500,threadId:"thread-imported",url:"https://www.google.com/search?mtid=thread-imported",
+    userMessageCount:2,countSource:"dom-role",classification:"multi-turn"
+  }};
+  saved.google_ai_data_epoch=newEpoch;
+  T.handleExternalStorageChanges({google_ai_data_epoch:{oldValue:oldEpoch,newValue:newEpoch}},"local");
+  await sleep(20);
+  assert.ok(T.state.chats["id:thread-imported"]);
+  assert.equal(T.state.chats["id:thread-0"],undefined,"restore epoch replaces stale chats instead of merging them back");
+  assert.equal(T.state.folders[0].id,"imported");
+});
+test("pending current-chat key waits for changed transcript before capture when Google route has no stable ID",async()=>{
+  const {w,T}=await boot({titles:["Clicked history row"]});
+  const main=w.document.querySelector("main");
+  const baseline=main.textContent;
+  w.document.querySelector("nav button[data-thread-id='thread-0']").click();
+
+  const before=await T.captureCurrentPage();
+  assert.equal(before.reason,"no-stable-current-key","old transcript must not be captured under the newly clicked key");
+  assert.equal(T.state.chats["id:thread-0"].text,"");
+
+  main.innerHTML=[
+    '<div data-message-author-role="user">A new conversation question after the native row click.</div>',
+    '<div data-message-author-role="assistant">A distinct answer belonging to the opened conversation.</div>'
+  ].join("");
+  assert.notEqual(main.textContent,baseline);
+  const after=await T.captureCurrentPage();
+  assert.equal(after.key,"id:thread-0");
+  assert.equal(T.state.chats["id:thread-0"].userMessageCount,1);
+  assert.match(T.state.chats["id:thread-0"].text,/new conversation question/i);
+});
+test("pending current-chat key is discarded after an unrelated SPA route change without stable identity",async()=>{
+  const {w,T}=await boot({titles:["Previously clicked row"]});
+  const main=w.document.querySelector("main");
+  main.textContent="Previous chat transcript with enough body text to be a valid conversation transcript.";
+  w.document.querySelector("nav button[data-thread-id='thread-0']").click();
+
+  w.history.pushState({},"","/search?udm=50&q=unrelated-new-chat");
+  main.innerHTML=[
+    '<div data-message-author-role="user">A different question from a different conversation.</div>',
+    '<div data-message-author-role="assistant">A different answer from that conversation.</div>'
+  ].join("");
+  const capture=await T.captureCurrentPage();
+  assert.equal(capture.reason,"no-stable-current-key");
+  assert.equal(T.state.chats["id:thread-0"].text,"","new transcript must never be attached to a stale pending ID");
+  assert.match(T.getLastCaptureDebug(),/no-stable-current-key/);
+});
+test("fresh native-row click overrides a stale route ID only after the new transcript changes",async()=>{
+  const {w,T}=await boot({titles:["Next conversation"],url:"https://www.google.com/search?udm=50&mtid=old-route-id"});
+  const main=w.document.querySelector("main");
+  const oldRecord=T.state.chats["id:old-route-id"]||{
+    title:"Old route record",text:"Previously stored body for the old route ID.",threadId:"old-route-id",
+    url:"https://www.google.com/search?udm=50&mtid=old-route-id",userMessageCount:1,
+    countSource:"dom-role",classification:"single-turn",updatedAt:10
+  };
+  T.state.chats["id:old-route-id"]=oldRecord;
+  oldRecord.text="Previously stored body for the old route ID.";
+  main.textContent=oldRecord.text;
+  w.document.querySelector("nav button[data-thread-id='thread-0']").click();
+
+  const before=await T.captureCurrentPage();
+  assert.equal(before.reason,"no-stable-current-key","do not keep indexing the old URL transcript");
+  assert.equal(T.state.chats["id:old-route-id"].text,"Previously stored body for the old route ID.");
+
+  main.innerHTML=[
+    '<div data-message-author-role="user">New user prompt from the clicked history row.</div>',
+    '<div data-message-author-role="assistant">New assistant response for the clicked history row.</div>'
+  ].join("");
+  const after=await T.captureCurrentPage();
+  assert.equal(after.key,"id:thread-0");
+  assert.equal(T.state.chats["id:thread-0"].threadId,"thread-0","stable row ID remains authoritative; stale URL ID must not replace it");
+  assert.equal(T.state.chats["id:thread-0"].threadId,"thread-0","record retains the stable ID from the selected Google history row");
+  assert.equal(T.state.chats["id:old-route-id"].text,"Previously stored body for the old route ID.");
+  assert.equal(T.state.chats["id:thread-0"].userMessageCount,1);
+});
+test("history importer starts only from a complete stable-ID scan and persists its queue",async()=>{
+  const {T,saved}=await boot({titles:["One","Two"]});
+  const scan=T.scanHistory();
+  scan.complete=true;
+  scan.unclassifiedCount=0;
+  T.setImportScanForTest(scan);
+  const started=await T.startHistoryImport();
+  assert.equal(started.started,true);
+  assert.equal(started.total,2);
+  assert.equal(T.getImportJob().queue.length,2);
+  assert.equal(saved.google_ai_import_job.status,"running");
+  await T.pauseHistoryImport("manual");
+  assert.equal(saved.google_ai_import_job.status,"paused");
+  assert.equal(T.getImportJob().cursor,0);
+});
+test("history importer refuses incomplete and ambiguous history",async()=>{
+  const {T}=await boot({titles:["One"]});
+  const scan=T.scanHistory();
+  scan.complete=true;
+  scan.unclassifiedCount=1;
+  T.setImportScanForTest(scan);
+  const result=await T.startHistoryImport();
+  assert.equal(result.started,false);
+  assert.equal(result.reason,"history-incomplete");
+  assert.equal(T.getImportJob(),null);
+});
+test("history importer pauses instead of navigating away from an unsent composer draft",async()=>{
+  const {w,T}=await boot({titles:["One"]});
+  w.document.querySelector("main").innerHTML='<textarea data-rect="330,300,400,40">unfinished message</textarea>';
+  assert.equal(T.hasUnsentDraft(),true);
+  const scan=T.scanHistory();
+  scan.complete=true;
+  scan.unclassifiedCount=0;
+  T.setImportScanForTest(scan);
+  const result=await T.startHistoryImport();
+  assert.equal(result.started,false);
+  assert.equal(result.reason,"unsent-draft");
+  assert.equal(T.getImportJob(),null);
+});
+test("history importer resumes the saved cursor after a page reload",async()=>{
+  const storedJob={
+    schemaVersion:1,status:"paused",queue:["id:thread-0","id:thread-1"],cursor:1,
+    processed:[{key:"id:thread-0",status:"complete",textLength:100,userMessageCount:2}],
+    failed:[],total:2,skipped:0,positions:{"id:thread-0":1,"id:thread-1":2},
+    currentKey:"",phase:"idle",attempts:0,captureRetries:0,locateAttempts:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,
+    lastError:"",pauseReason:"manual",createdAt:1,updatedAt:2,finishedAt:0,retryRun:0
+  };
+  const {T,saved}=await boot({titles:["One","Two"],stored:{google_ai_import_job:storedJob}});
+  assert.equal(T.getImportJob().cursor,1);
+  const resumed=await T.resumeHistoryImport();
+  assert.equal(resumed.resumed,true);
+  assert.equal(saved.google_ai_import_job.status,"running");
+  assert.equal(saved.google_ai_import_job.cursor,1);
+  await T.pauseHistoryImport("manual");
+  assert.equal(saved.google_ai_import_job.cursor,1);
+});
+test("history importer Retry rebuilds a queue from failed records only",async()=>{
+  const storedJob={
+    schemaVersion:1,status:"completed",queue:[],cursor:0,processed:[],
+    failed:[{key:"id:thread-1",error:"transcript unavailable"}],total:2,skipped:1,
+    positions:{"id:thread-1":2},currentKey:"",phase:"idle",attempts:0,
+    captureRetries:0,locateAttempts:0,baselineUrl:"",baselineFingerprint:"",
+    lastFingerprint:"",stablePasses:0,lastError:"",pauseReason:"",
+    createdAt:1,updatedAt:2,finishedAt:3,retryRun:0
+  };
+  const {T,saved}=await boot({titles:["One","Two"],stored:{google_ai_import_job:storedJob}});
+  const result=await T.retryFailedHistoryImport();
+  assert.equal(result.retried,1);
+  assert.deepEqual(Array.from(saved.google_ai_import_job.queue),["id:thread-1"]);
+  assert.equal(saved.google_ai_import_job.status,"running");
+  await T.pauseHistoryImport("manual");
+});
+test("history importer requires the new target transcript before treating an SPA URL change as loaded",async()=>{
+  const {w,T}=await boot({titles:["First"],url:"https://www.google.com/search?udm=50&mtid=thread-0"});
+  const main=w.document.querySelector("main");
+  main.textContent="An old conversation transcript with more than forty characters that is already visible.";
+  const baseline=T.getPageFingerprint();
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"id:thread-0",positions:{"id:thread-0":1},
+    phase:"opening",attempts:1,captureRetries:0,locateAttempts:0,
+    baselineUrl:"https://www.google.com/search?mtid=old",baselineFingerprint:baseline,
+    lastFingerprint:"",stablePasses:0,lastError:"",pauseReason:"",createdAt:1,updatedAt:1
+  });
+  assert.equal(T.isImportTargetLoaded("id:thread-0"),false,"new URL alone must not index the previous transcript");
+  main.textContent="A completely new target transcript has now arrived with its own conversation content.";
+  assert.equal(T.isImportTargetLoaded("id:thread-0"),true);
+});
+test("history importer capture guard never stores the previous conversation under the queued next ID",async()=>{
+  const {w,T}=await boot({titles:["First"],url:"https://www.google.com/search?udm=50&mtid=thread-0"});
+  const main=w.document.querySelector("main");
+  main.textContent="A previous conversation transcript with enough text to be considered a visible transcript.";
+  const baseline=T.getPageFingerprint();
+  const previous=T.state.chats["id:thread-0"].text;
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-1"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"id:thread-1",positions:{"id:thread-1":2},
+    phase:"opening",attempts:1,captureRetries:0,locateAttempts:0,
+    baselineUrl:w.location.href,baselineFingerprint:baseline,lastFingerprint:"",
+    stablePasses:0,lastError:"",pauseReason:"",createdAt:1,updatedAt:1
+  });
+  T.captureCurrentPage();
+  assert.equal(T.state.chats["id:thread-0"].text,previous);
+  assert.match(T.getLastCaptureDebug(),/import-waiting-for-target/);
+  assert.equal(T.state.chats["id:thread-1"],undefined);
+});
+test("virtualized history locator scrolls toward aria-posinset even when the target row is not mounted",async()=>{
+  const {w,T}=await boot({titles:["First","Second"]});
+  const buttons=Array.from(w.document.querySelectorAll("nav button[data-thread-id]"));
+  buttons.forEach((button,index)=>{
+    const wrapper=w.document.createElement("div");
+    wrapper.setAttribute("role","listitem");
+    wrapper.setAttribute("aria-posinset",String(index+1));
+    wrapper.setAttribute("aria-setsize","20");
+    wrapper.setAttribute("data-rect",button.getAttribute("data-rect"));
+    button.replaceWith(wrapper);
+    wrapper.appendChild(button);
+  });
+  const scan=T.scanHistory();
+  assert.equal(scan.rows[0].position,1);
+  assert.equal(scan.rows[1].position,2);
+  T.setImportScanForTest(scan);
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"id:thread-0",positions:{"id:thread-0":20},
+    phase:"locating",attempts:0,captureRetries:0,locateAttempts:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1
+  });
+  assert.equal(T.scrollToImportRow("id:thread-0"),true);
+  assert.ok(scan.scroller.scrollTop>0);
+});
+test("history importer retries partial transcripts or unknown counts instead of silently completing",async()=>{
+  const {T,saved}=await boot({titles:["One"]});
+  T.state.chats["id:thread-0"].text="A partial body was captured but user message count is still unknown.";
+  T.state.chats["id:thread-0"].userMessageCount=null;
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"id:thread-0",positions:{"id:thread-0":1},
+    phase:"stabilizing",attempts:1,captureRetries:3,locateAttempts:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:1,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1
+  });
+  await T.completeCurrentImportItem();
+  assert.equal(saved.google_ai_import_job.status,"completed");
+  assert.equal(saved.google_ai_import_job.processed[0].status,"partial");
+  assert.equal(saved.google_ai_import_job.failed.length,1);
+  assert.equal(saved.google_ai_import_job.failed[0].partial,true);
+});
+test("restoring a v2 backup pauses the importer and revalidates the target while preserving its cursor",async()=>{
+  const {T,saved}=await boot({titles:["One"]});
+  const portable={
+    format:"google-search-ai-chat-organizer-backup",formatVersion:2,
+    data:{
+      google_ai_folders:[],
+      google_ai_chats:{},
+      google_ai_ui:{messageFilter:"all"},
+      google_ai_import_job:{
+        schemaVersion:1,status:"running",queue:["id:thread-0","id:thread-1"],cursor:1,
+        processed:[{key:"id:thread-0",status:"complete",textLength:100,userMessageCount:2}],
+        failed:[],total:2,skipped:0,positions:{"id:thread-0":1,"id:thread-1":2},
+        currentKey:"id:thread-1",phase:"opening",attempts:2,captureRetries:1,locateAttempts:3,
+        baselineUrl:"https://www.google.com/search?mtid=old",
+        baselineFingerprint:"stale-fingerprint",lastFingerprint:"old-fingerprint",stablePasses:1,
+        lastError:"",pauseReason:"",createdAt:1,updatedAt:2,finishedAt:0,retryRun:0
+      }
+    }
+  };
+  await T.restoreDataBackup(portable,false);
+  const job=saved.google_ai_import_job;
+  assert.equal(job.status,"paused");
+  assert.equal(job.cursor,1);
+  assert.equal(job.currentKey,"");
+  assert.equal(job.phase,"idle");
+  assert.equal(job.baselineFingerprint,"");
+  assert.equal(job.baselineUrl,"");
+  assert.equal(job.attempts,0);
+  assert.equal(job.captureRetries,0);
+  assert.equal(job.locateAttempts,0);
+});
+test("backup v2 carries importer progress and still accepts existing v1 backups",async()=>{
+  const importJob={
+    schemaVersion:1,status:"paused",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"",positions:{"id:thread-0":1},phase:"idle",
+    attempts:0,captureRetries:0,locateAttempts:0,baselineUrl:"",baselineFingerprint:"",
+    lastFingerprint:"",stablePasses:0,lastError:"",pauseReason:"manual",
+    createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  };
+  const {T}=await boot({titles:["One"],stored:{google_ai_import_job:importJob}});
+  const backup=T.buildDataBackup();
+  assert.equal(backup.formatVersion,2);
+  assert.equal(backup.data.google_ai_import_job.status,"paused");
+  const legacy=T.parseDataBackup({
+    format:"google-search-ai-chat-organizer-backup",formatVersion:1,
+    data:{google_ai_folders:[],google_ai_chats:{},google_ai_ui:{messageFilter:"all"}}
+  });
+  assert.equal(legacy.importJob,null);
+});
+test("importer status controls expose Start/Resume, Pause and Retry without auto-starting",async()=>{
+  const {T}=await boot({titles:["One"]});
+  const root=T.getHost().shadowRoot;
+  const start=root.querySelector('[aria-label="Последовательно открыть доступные диалоги и сохранить текст/счётчики"]');
+  const pause=root.querySelector('[aria-label="Приостановить импорт с сохранением прогресса"]');
+  const retry=root.querySelector('[aria-label="Повторить диалоги, которые не удалось прочитать"]');
+  assert.ok(start);
+  assert.ok(pause);
+  assert.ok(retry);
+  assert.equal(pause.hidden,true);
+  assert.equal(retry.hidden,true);
+});
+test("Pause invalidates an in-flight import step before it clicks the next Google row",async()=>{
+  const {w,T,saved,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=old"});
+  await T.flushStorageForTest();
+  T.setImportPrimingForTest();
+  const scan=T.scanHistory(); scan.complete=true; scan.unclassifiedCount=0; T.setImportScanForTest(scan);
+  const target=w.document.querySelector('nav button[data-thread-id="thread-0"]');
+  let clicks=0; target.addEventListener("click",()=>{clicks+=1;});
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"",positions:{"id:thread-0":1},phase:"idle",
+    attempts:0,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+  let releaseFirstWrite=null,held=false;
+  setStorageSetHandler((value,finish)=>{
+    if(!held&&value.google_ai_import_job){
+      held=true;
+      releaseFirstWrite=()=>finish(null);
+    } else finish(null);
+  });
+  const step=T.stepHistoryImport();
+  await sleep(0);
+  assert.equal(held,true,"the import step must be waiting for progress persistence");
+  const pause=T.pauseHistoryImport("manual");
+  releaseFirstWrite();
+  await Promise.all([step,pause]);
+  assert.equal(clicks,0,"a stale in-flight step must not click after Pause");
+  assert.equal(T.getImportJob().status,"paused");
+  assert.equal(saved.google_ai_import_job.status,"paused");
+});
+test("storage failure pauses import before navigation instead of swallowing the error",async()=>{
+  const {w,T,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=old"});
+  await T.flushStorageForTest();
+  T.setImportPrimingForTest();
+  const scan=T.scanHistory(); scan.complete=true; scan.unclassifiedCount=0; T.setImportScanForTest(scan);
+  const target=w.document.querySelector('nav button[data-thread-id="thread-0"]');
+  let clicks=0; target.addEventListener("click",()=>{clicks+=1;});
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"",positions:{"id:thread-0":1},phase:"idle",
+    attempts:0,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+  setStorageSetHandler((value,finish)=>{
+    if(value.google_ai_import_job) finish("quota exceeded");
+    else finish(null);
+  });
+  await T.stepHistoryImport();
+  assert.equal(clicks,0,"navigation must not continue when progress could not be persisted");
+  assert.equal(T.getImportJob().status,"paused");
+  assert.equal(T.getImportJob().pauseReason,"storage-error");
+});
+test("chat storage failure does not advance importer cursor or mark the item complete",async()=>{
+  const {w,T,setStorageSetHandler}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=thread-0"});
+  await T.flushStorageForTest();
+  T.setImportPrimingForTest();
+  const main=w.document.querySelector("main");
+  main.innerHTML='<div data-message-author-role="user">A user message with more than forty characters in this transcript.</div><div data-message-author-role="assistant">A sufficiently long answer that forms the current transcript body.</div>';
+  const fingerprint=T.getPageFingerprint();
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"id:thread-0",positions:{"id:thread-0":1},phase:"stabilizing",
+    attempts:1,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"https://www.google.com/search?mtid=old",baselineFingerprint:"old-fingerprint",
+    lastFingerprint:fingerprint,stablePasses:0,lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+  setStorageSetHandler((value,finish)=>{
+    if(value.google_ai_chats) finish("quota exceeded");
+    else finish(null);
+  });
+  await T.stepHistoryImport();
+  assert.equal(T.getImportJob().status,"paused");
+  assert.equal(T.getImportJob().pauseReason,"storage-error");
+  assert.equal(T.getImportJob().cursor,0);
+  assert.equal(T.getImportJob().processed.length,0);
+  assert.equal(T.getImportJob().failed.length,0);
+});
+test("transcripts at the 100000-character cap are flagged partial and remain retryable",async()=>{
+  const {w,T,saved}=await boot({titles:["One"],url:"https://www.google.com/search?udm=50&mtid=thread-0"});
+  const main=w.document.querySelector("main");
+  main.innerHTML='<div data-message-author-role="user">A user question for this long transcript.</div><div data-message-author-role="assistant">'+("Long answer body segment. ".repeat(6000))+'</div>';
+  const captured=await T.captureCurrentPage();
+  assert.equal(captured.ok,true);
+  assert.equal(T.state.chats["id:thread-0"].text.length,100000);
+  assert.equal(T.state.chats["id:thread-0"].textTruncated,true);
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,processed:[],failed:[],
+    total:1,skipped:0,currentKey:"id:thread-0",positions:{"id:thread-0":1},
+    phase:"stabilizing",attempts:1,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:1,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+  await T.completeCurrentImportItem();
+  assert.equal(T.getImportJob().status,"completed");
+  assert.equal(T.getImportJob().processed[0].status,"partial");
+  assert.equal(T.getImportJob().processed[0].textTruncated,true);
+  assert.equal(T.getImportJob().failed[0].partial,true);
+  assert.match(T.getImportJob().failed[0].error,/100000/);
+});
+test("captured transcript bodies are no longer discarded after the former 100-chat rolling cap",async()=>{
+  const chats={};
+  for(let i=0;i<101;i++){
+    chats["id:old-"+i]={title:"Archived "+i,text:"Indexed text body "+i+" stays in local storage.",threadId:"old-"+i,userMessageCount:1,countSource:"dom-role"};
+  }
+  const {w,T}=await boot({titles:["Current history"],url:"https://www.google.com/search?udm=50&mtid=current",stored:{google_ai_chats:chats}});
+  const main=w.document.querySelector("main");
+  main.innerHTML='<div data-message-author-role="user">A current user message with enough transcript content to be indexed.</div><div data-message-author-role="assistant">A current answer with enough text to preserve in the body index.</div>';
+  T.captureCurrentPage();
+  assert.equal(T.state.chats["id:old-0"].text,"Indexed text body 0 stays in local storage.");
+  assert.equal(T.state.chats["id:old-100"].text,"Indexed text body 100 stays in local storage.");
+  assert.ok(T.state.chats["id:current"].text.length>=40);
+});
+
+test("per-chat text extraction keeps transcripts longer than the old 10k cap",async()=>{
+  const {w,T}=await boot({titles:["Current history"],url:"https://www.google.com/search?udm=50&mtid=current"});
+  const longText="Transcript line with indexed content. ".repeat(400);
+  w.document.querySelector("main").textContent=longText;
+  T.captureCurrentPage();
+  assert.ok(T.state.chats["id:current"].text.length>10000);
+  assert.ok(T.state.chats["id:current"].text.startsWith(longText.slice(0,100)),"normalized text should preserve transcript content");
 });
 test("portable backup contains folders, indexed chats and UI preferences",async()=>{
   const stored={
@@ -478,7 +971,7 @@ test("portable backup contains folders, indexed chats and UI preferences",async(
   const {T}=await boot({titles:["One"],stored});
   const backup=T.buildDataBackup();
   assert.equal(backup.format,"google-search-ai-chat-organizer-backup");
-  assert.equal(backup.formatVersion,1);
+  assert.equal(backup.formatVersion,2);
   assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_folders)),JSON.parse(JSON.stringify(T.state.folders)));
   assert.deepEqual(JSON.parse(JSON.stringify(backup.data.google_ai_chats)),JSON.parse(JSON.stringify(T.state.chats)));
   assert.equal(backup.data.google_ai_ui.messageFilter,"multi");
@@ -536,14 +1029,16 @@ test("backup save picker asks the user for a filename and writes the full JSON p
   assert.ok(parsed.data.google_ai_chats);
   assert.equal(closed,true);
 });
-test("organizer exposes JSON backup and restore actions in its data menu",async()=>{
+test("organizer exposes separate save and restore backup buttons without an ambiguous menu",async()=>{
   const {T}=await boot({titles:["One"]});
-  T.toggleDataTransferMenu();
-  const menu=T.getHost().shadowRoot.querySelector(".data-menu");
-  assert.ok(menu);
-  assert.equal(menu.querySelectorAll("button").length,2);
-  assert.match(menu.textContent,/Сохранить копию JSON/);
-  assert.match(menu.textContent,/Восстановить из JSON/);
+  const root=T.getHost().shadowRoot;
+  const save=root.querySelector('[aria-label="Сохранить резервную копию JSON в выбранное место"]');
+  const restore=root.querySelector('[aria-label="Восстановить данные из выбранного JSON-файла"]');
+  assert.ok(save);
+  assert.ok(restore);
+  assert.equal(root.querySelector(".data-menu"),null);
+  assert.match(save.textContent,/Сохранить/);
+  assert.match(restore.textContent,/Восстановить/);
 });
 test("organizer teardown restores native history when sidebar disappears",async()=>{
   const {w,T}=await boot({titles:["A chat"]});
