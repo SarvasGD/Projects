@@ -1,6 +1,6 @@
 # Реестр веток и Pull Request
 
-**Срез:** 12.12.2026 (повторная сверка refs и аудит четырёх исторических веток Organizer). **Репозиторий:** SarvasGD/Projects. **Снимок main для метрик:** `3db866f37b0f5fa1ad2977a61a098e7ccd36f987` (ref до документальных обновлений этого реестра 12.12.2026). Все ahead/behind ниже измерены относительно этого SHA; последующие документальные коммиты реестра в эти метрики не включены.
+**Срез:** 12.12.2026 (повторная сверка refs и аудит четырёх исторических веток Organizer). **Репозиторий:** SarvasGD/Projects. **Снимок main для метрик:** `a48b4364c20fb6fed39ed522cc253daa90b41ea9` (ref после синхронизации PROJECT_REGISTRY и ARTIFACT_REGISTRY 12.12.2026). Все ahead/behind ниже измерены относительно этого SHA; последующие документальные коммиты реестра в эти метрики не включены.
 
 ## Текущее состояние
 
@@ -13,12 +13,12 @@
 
 | Ветка | HEAD | Ahead / behind | Связанный PR | Содержимое / решение | Статус |
 |---|---|---:|---|---|---|
-| `main` | `3db866f37b0f` | — | — | Проверенная основная ветка; PR #29 и предыдущие этапы Rival Knight уже включены | **active / canonical** |
+| `main` | `a48b4364c20f` | — | — | Проверенная основная ветка; PR #29 и предыдущие этапы Rival Knight уже включены | **active / canonical** |
 | `organizer-ui-workflow-0.4.4` | `7ffe532a9479` | 7 / 282 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0: reconciliation sync, импорт, identity hardening, tests/docs. HEAD не менялся; PR #19 открыт, mergeable, review submissions и review threads отсутствуют. CI на его HEAD ранее прошёл; merge заблокирован до независимого adversarial review и разбора P0/P1 | **active / review gate** |
-| `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 414 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. PR #15 заменён PR #16 (v0.4.1, merged); текущие identity/sync/tests/docs развиты дальше в main и PR #19. Уникальной ценности не осталось | **superseded / ready for deletion** |
-| `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 421 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей; старый `content.js`, config и 2 из 3 E2E-сценариев superseded. Один сценарий не найден в main или активной ветке PR #19: обычный URL `/search?q=...` без `udm=50` не должен монтировать Organizer или скрывать native history. В main/PR #19 browser harness проверяет AI Mode (`udm=50`), но не обычный Search. Сценарий ценен из-за прежней регрессии поискового мусора; ветка сохранена только как источник этого теста до безопасного переноса после review #19. Не вливать её целиком | **retained for next iteration** |
-| `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 394 | Нет | HEAD — предок main; ahead=0, итоговый файловый diff пустой. Уникальных коммитов/материалов и зависимостей нет | **already contained in main / ready for deletion** |
-| `probe/edit-access-check` | `32132639cea5` | 3 / 252 | Нет | Три временных probe-коммита; итоговый tree совпадает с main (файловый diff пустой). Последний коммит удаляет временный `_probe_edit_check.md` из `Rival Knight Might and Shield/Docs/`; в финальном tree его нет. В Organizer-коде/доках нет уникального содержимого, активной задачи/PR нет | **temporary probe completed / ready for deletion** |
+| `feature/aimode-classification-prototype-v0.4.0` | `8fb24561edf8` | 51 / 419 | [#15](https://github.com/SarvasGD/Projects/pull/15), закрыт без merge | Старый Organizer v0.4.0, 14 изменённых путей. PR #15 заменён PR #16 (v0.4.1, merged); текущие identity/sync/tests/docs развиты дальше в main и PR #19. Уникальной ценности не осталось | **superseded / ready for deletion** |
+| `feature/google-ai-chat-organizer-prototype-gate` | `824f6ca6cd4f` | 45 / 426 | Нет | Старая линия Organizer v0.4.0, 13 изменённых путей; старый `content.js`, config и 2 из 3 E2E-сценариев superseded. Один сценарий не найден в main или активной ветке PR #19: обычный URL `/search?q=...` без `udm=50` не должен монтировать Organizer или скрывать native history. В main/PR #19 browser harness проверяет AI Mode (`udm=50`), но не обычный Search. Сценарий ценен из-за прежней регрессии поискового мусора; ветка сохранена только как источник этого теста до безопасного переноса после review #19. Не вливать её целиком | **retained for next iteration** |
+| `feature/prototype-v0.4.1-live-dom-audit` | `d0a83e8e127c` | 0 / 399 | Нет | HEAD — предок main; ahead=0, итоговый файловый diff пустой. Уникальных коммитов/материалов и зависимостей нет | **already contained in main / ready for deletion** |
+| `probe/edit-access-check` | `32132639cea5` | 3 / 257 | Нет | Три временных probe-коммита; итоговый tree совпадает с main (файловый diff пустой). Последний коммит удаляет временный `_probe_edit_check.md` из `Rival Knight Might and Shield/Docs/`; в финальном tree его нет. В Organizer-коде/доках нет уникального содержимого, активной задачи/PR нет | **temporary probe completed / ready for deletion** |
 
 ### Завершённые ветки Rival Knight
 
