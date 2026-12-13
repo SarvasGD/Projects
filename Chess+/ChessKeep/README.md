@@ -10,7 +10,7 @@
 2. [TDD](docs/TDD.md) — техническая архитектура и фактические контракты.
 3. [План реализации](docs/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md) — 19 этапов и порядок исполнения.
 4. [Баланс](docs/GAME_BALANCE.md) — параметры и математика.
-5. [Backlog](docs/PRODUCT_BACKLOG.md) — необязательные направления развития после локального MVP.
+5. [Backlog](docs/PRODUCT_BACKLOG.md) — обязательная отдалённая онлайн-фаза и необязательные улучшения после локального MVP.
 6. [Stage 10 validation](docs/STAGE10_VALIDATION.md) и [Stage 11 validation](docs/STAGE11_VALIDATION.md) — доказательства профильных проверок; [Stage 12 Profile Validation](https://github.com/SarvasGD/Projects/actions/workflows/chesskeep-stage12-validation.yml) — отдельный запуск проверки профиля.
 
 ## Текущее состояние main
