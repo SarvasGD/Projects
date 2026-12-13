@@ -305,13 +305,12 @@ test("organizer click proxies to exact native row by ID",async()=>{
   assert.equal(first,0); assert.equal(second,1);
 });
 test("folder assignment rejects unverified title keys",async()=>{
-  const {T}=await boot({titles:["Stable chat"]});
   const folder={id:"f",name:"Folder",color:"#4285F4",children:[],chat_urls:[]};
-  T.state.folders=[folder];
-  T.assignChat("t:some title",folder);
-  assert.deepEqual(folder.chat_urls,[]);
-  T.assignChat("id:thread-0",folder);
-  assert.deepEqual(folder.chat_urls,["id:thread-0"]);
+  const {T}=await boot({titles:["Stable chat"],stored:{google_ai_folders:[folder]}});
+  await T.assignChat("t:some title",T.state.folders[0]);
+  assert.deepEqual(T.state.folders[0].chat_urls,[]);
+  await T.assignChat("id:thread-0",T.state.folders[0]);
+  assert.deepEqual(T.state.folders[0].chat_urls,["id:thread-0"]);
 });
 test("DOM snapshot reports role count without exposing conversation text",async()=>{
   const {w,T}=await boot({titles:["Sensitive title"]});
