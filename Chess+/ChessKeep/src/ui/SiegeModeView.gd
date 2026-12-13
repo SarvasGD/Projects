@@ -63,7 +63,7 @@ func _build_interface() -> void:
 	layout.add_child(title)
 
 	var profile := Label.new()
-	profile.text = "Рейтинг: %d Эло · активный гандикап: %d / 36 ходов" % [
+	profile.text = "Локальный PvE-рейтинг: %d Эло · активный гандикап: %d / 36 ходов" % [
 		ProfileManager.rating,
 		current_limit
 	]
