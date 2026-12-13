@@ -59,6 +59,7 @@
       ├── MainMenu.tscn / .gd
       ├── MatchScreen.tscn / .gd
       ├── DeckBuilderView.tscn / .gd
+      ├── TrainingView.tscn / .gd
       └── SiegeModeView.tscn / .gd
 ```
 
