@@ -13,12 +13,18 @@ func _ready() -> void:
 	var start_button: Button = get_node_or_null("StartButton") as Button
 	var hotseat_button: Button = get_node_or_null("HotseatButton") as Button
 	var deck_button: Button = get_node_or_null("DeckBuilderButton") as Button
+	var training_button: Button = get_node_or_null("TrainingButton") as Button
+	var siege_button: Button = get_node_or_null("SiegeButton") as Button
 	if start_button != null:
 		start_button.pressed.connect(_on_start_pressed)
 	if hotseat_button != null:
 		hotseat_button.pressed.connect(_on_hotseat_pressed)
 	if deck_button != null:
 		deck_button.pressed.connect(_on_deck_builder_pressed)
+	if training_button != null:
+		training_button.pressed.connect(_on_training_pressed)
+	if siege_button != null:
+		siege_button.pressed.connect(_on_siege_pressed)
 	if not ProfileManager.profile_updated.is_connected(_refresh_profile):
 		ProfileManager.profile_updated.connect(_refresh_profile)
 	_refresh_profile()
@@ -78,3 +84,10 @@ func _on_hotseat_pressed() -> void:
 func _on_deck_builder_pressed() -> void:
 	get_tree().change_scene_to_file("res://src/ui/DeckBuilderView.tscn")
 
+
+func _on_training_pressed() -> void:
+	get_tree().change_scene_to_file("res://src/ui/TrainingView.tscn")
+
+
+func _on_siege_pressed() -> void:
+	get_tree().change_scene_to_file("res://src/ui/SiegeModeView.tscn")
