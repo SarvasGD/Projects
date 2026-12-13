@@ -35,6 +35,7 @@ func _initialize() -> void:
 	if user_args.has("--stage13-only"):
 		_test_training_settings_and_asymmetric_bot_setups()
 		_test_siege_storage_and_target_provider_contract()
+		_test_siege_local_battle_flow()
 		call_deferred("_run_stage13_ui_smoke_test", true)
 		return
 	if user_args.has("--stage12-only"):
@@ -141,6 +142,7 @@ func _run_all_tests() -> void:
 	_test_profile_progression_and_persistence()
 	_test_training_settings_and_asymmetric_bot_setups()
 	_test_siege_storage_and_target_provider_contract()
+	_test_siege_local_battle_flow()
 
 
 func _test_training_settings_and_asymmetric_bot_setups() -> void:
@@ -223,13 +225,12 @@ func _test_siege_storage_and_target_provider_contract() -> void:
 		"moves_sequence": []
 	}
 	_expect(storage.assign_active_fortress(4, fortress), "A valid Black setup can be assigned to its handicap slot.")
-	var reloaded = SiegeStorageScript.new(STAGE13_TEST_STORAGE_PATH)
-	var saved: Dictionary = reloaded.get_active_fortress(4)
+	var saved: Dictionary = storage.get_active_fortress(4)
 	_expect(
 		saved.get("name", "") == "Проверочная крепость"
 		and saved.get("color", "") == "b"
 		and saved.get("moves_limit", 0) == 4,
-		"Active fortress assignments persist and reload."
+		"Active fortress assignments persist in the local siege store."
 	)
 	_expect(
 		not storage.assign_active_fortress(5, fortress)
@@ -241,22 +242,181 @@ func _test_siege_storage_and_target_provider_contract() -> void:
 		}),
 		"Siege storage rejects mismatched limits and illegal setup sequences."
 	)
+
+	var local_entry: Dictionary = {
+		"source": "local_ai",
+		"target_id": "local-bot",
+		"target_name": "AI-крепость",
+		"score": 1.0,
+		"result": "ПОБЕДА"
+	}
 	_expect(
-		not storage.record_raid_result({"target_id": "local-bot", "score": 1.0, "verified_online": false})
-		and storage.get_chronicle().is_empty(),
-		"Unverified local matches cannot enter the ranked raid chronicle."
+		storage.record_raid_result(local_entry)
+		and storage.get_chronicle().size() == 1
+		and storage.get_chronicle()[0].get("source", "") == "local_ai",
+		"An explicitly local AI raid can be recorded without pretending it was server-verified."
+	)
+	_expect(
+		not storage.record_raid_result({
+			"target_id": "unverified",
+			"score": 1.0,
+			"verified_online": false
+		}),
+		"Raid results without the local_ai source or server verification are rejected."
+	)
+	for index in range(21):
+		_expect(
+			storage.record_raid_result({
+				"source": "local_ai",
+				"target_id": "archive-%d" % index,
+				"score": 0.5,
+				"result": "НИЧЬЯ"
+			}),
+			"Local raid chronicle accepts valid result %d." % index
+		)
+	var history: Array[Dictionary] = storage.get_chronicle()
+	_expect(
+		history.size() == 20
+		and str(history[0].get("target_id", "")) == "archive-1"
+		and str(history[19].get("target_id", "")) == "archive-20",
+		"Local raid chronicle keeps only the most recent 20 results."
+	)
+	var reloaded = SiegeStorageScript.new(STAGE13_TEST_STORAGE_PATH)
+	_expect(
+		reloaded.get_chronicle().size() == 20
+		and str(reloaded.get_chronicle()[19].get("source", "")) == "local_ai"
+		and reloaded.get_active_fortress(4).get("name", "") == "Проверочная крепость",
+		"AI raid history and personal fortress assignments persist after reload."
 	)
 
 	var provider = TargetProviderScript.new()
-	var unavailable: Dictionary = provider.fetch_targets(1000, 4)
+	var result: Dictionary = provider.fetch_targets(1000, 4)
+	var targets: Array = result.get("targets", [])
 	_expect(
-		not bool(unavailable.get("ok", true))
-		and str(unavailable.get("code", "")) == "network_provider_unavailable",
-		"TargetProvider reports the missing online service instead of inventing opponents."
+		bool(result.get("ok", false))
+		and str(result.get("source", "")) == "local_ai"
+		and targets.size() == 3,
+		"TargetProvider generates exactly three offline AI targets."
 	)
+	if targets.size() == 3:
+		var director = BotDirectorScript.new()
+		var archetypes: Dictionary = {}
+		var limits: Dictionary = {}
+		var all_presets_rebuild: bool = true
+		for target in targets:
+			var archetype: String = str(target.get("archetype", ""))
+			var limit: int = int(target.get("moves_limit", 0))
+			archetypes[archetype] = true
+			limits[str(limit)] = true
+			var rebuilt: Dictionary = director.build_setup(
+				"b",
+				limit,
+				false,
+				null,
+				int(target.get("seed", -1))
+			)
+			if (
+				not bool(rebuilt.get("ok", false))
+				or str(rebuilt.get("archetype", "")) != archetype
+				or str(rebuilt.get("preset_id", "")) != str(target.get("preset_id", ""))
+				or rebuilt.get("setup").export_moves_uci().size() != limit
+			):
+				all_presets_rebuild = false
+		_expect(
+			archetypes.size() == 3 and limits.size() == 3,
+			"AI target cards have three different archetypes and handicap levels."
+		)
+		_expect(
+			all_presets_rebuild,
+			"Each advertised target reconstructs the same legal Black fortress from its local seed."
+		)
+
 	reloaded = null
 	storage = null
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE13_TEST_STORAGE_PATH))
+
+
+func _test_siege_local_battle_flow() -> void:
+	var provider = TargetProviderScript.new()
+	var targets_result: Dictionary = provider.fetch_targets(1000, 4)
+	if not bool(targets_result.get("ok", false)) or targets_result.get("targets", []).is_empty():
+		_expect(false, "Local AI raid flow requires a generated target.")
+		return
+
+	var target: Dictionary = targets_result["targets"][0]
+	var director = BotDirectorScript.new()
+	var black_result: Dictionary = director.build_setup(
+		"b",
+		int(target["moves_limit"]),
+		false,
+		null,
+		int(target["seed"])
+	)
+	_expect(bool(black_result.get("ok", false)), "The selected AI fortress can be rebuilt for the raid.")
+	if not bool(black_result.get("ok", false)):
+		return
+
+	var white_setup = SetupEngineScript.new("w")
+	var resolver = CollisionResolverScript.new()
+	var opening: String = resolver.evaluate_collision(white_setup, black_result["setup"])
+	_expect(
+		opening == CollisionResolverScript.CLEAN_START
+		or opening == CollisionResolverScript.WHITE_IN_CHECK,
+		"Generated target creates a playable opening instead of an invalid or forced-paradox setup."
+	)
+	if (
+		opening != CollisionResolverScript.CLEAN_START
+		and opening != CollisionResolverScript.WHITE_IN_CHECK
+	):
+		return
+
+	var engine = BattleEngineScript.new(resolver.last_merged_board)
+	_expect(not engine.is_game_over, "The local AI fortress reaches a playable Phase 2 match.")
+	if engine.is_game_over:
+		return
+
+	var selected_piece_id: String = ""
+	var selected_target: Vector2i = Vector2i(-1, -1)
+	for piece in engine.board_model.get_pieces_for_color("w"):
+		var legal_destinations: Array[Vector2i] = engine.get_legal_destinations(piece.id)
+		if not legal_destinations.is_empty():
+			selected_piece_id = piece.id
+			selected_target = legal_destinations[0]
+			break
+	_expect(
+		not selected_piece_id.is_empty(),
+		"The human attacker has at least one legal White response."
+	)
+	if selected_piece_id.is_empty():
+		return
+	_expect(
+		engine.try_move(selected_piece_id, selected_target),
+		"The human attacker completes a legal White move against the AI fortress."
+	)
+	if engine.is_game_over:
+		return
+
+	var ai = ChessAIScript.new()
+	var decision: Dictionary = ai.find_best_move(engine, int(target.get("rating", 1000)))
+	var ai_move: Dictionary = decision.get("move", {})
+	_expect(
+		not ai_move.is_empty()
+		and engine.side_to_move == "b",
+		"ChessAI returns a Black defensive move at the selected target rating."
+	)
+	if not ai_move.is_empty():
+		_expect(
+			engine.try_move(
+				str(ai_move.get("piece_id", "")),
+				ai_move.get("to", Vector2i(-1, -1)),
+				str(decision.get("promotion_type", "queen"))
+			),
+			"The selected ChessAI defensive move is accepted by the live BattleEngine."
+		)
+	ai = null
+	engine = null
+	resolver = null
+	black_result = {}
 
 
 func _test_data_registries_and_standard_position() -> void:
@@ -1935,11 +2095,17 @@ func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:
 	var siege = siege_scene.instantiate()
 	get_root().add_child(siege)
 	await process_frame
+	var raid_target: Dictionary = (
+		siege.current_targets[0].duplicate(true)
+		if siege.current_targets.size() == 3
+		else {}
+	)
 	_expect(
 		siege.limit_option != null and siege.deck_option != null
 		and siege.target_provider != null
-		and siege.raid_status.text.contains("Сетевой подбор целей"),
-		"Siege screen builds fortress management and clearly reports the unavailable online provider."
+		and siege.current_targets.size() == 3
+		and siege.scout_check != null,
+		"Siege screen exposes fortress management, three local AI targets and scout mode."
 	)
 	siege.queue_free()
 	await process_frame
@@ -1996,6 +2162,42 @@ func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:
 		await process_frame
 		if get_root().has_meta("chess_keep_training_config"):
 			get_root().remove_meta("chess_keep_training_config")
+
+	if not raid_target.is_empty():
+		get_root().set_meta("chess_keep_siege_config", {
+			"target": raid_target,
+			"player_moves_limit": 4,
+			"scout_mode": false
+		})
+		var siege_match = match_scene.instantiate()
+		get_root().add_child(siege_match)
+		await process_frame
+		var siege_setup_ok: bool = (
+			siege_match.siege_mode
+			and siege_match.ai_opponent_enabled
+			and siege_match.ai_color == "b"
+			and siege_match.setup_engine != null
+			and siege_match.setup_engine.color == "w"
+			and siege_match.black_setup != null
+			and siege_match.black_setup.color == "b"
+			and siege_match.black_setup.export_moves_uci().size() == int(raid_target["moves_limit"])
+			and siege_match.game_state_machine.current_state == GameStateMachineScript.State.STATE_SETUP_PHASE
+			and siege_match.board_model.get_pieces_for_color("b").is_empty()
+		)
+		_expect(
+			siege_setup_ok,
+			"Selected AI fortress opens a blind Phase 1 raid with the player as White and ChessAI as Black."
+		)
+		if siege_setup_ok:
+			siege_match._on_ready_pressed()
+			_expect(
+				siege_match.game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE,
+				"Completing the attacker's setup merges it with the AI fortress and starts Phase 2."
+			)
+		siege_match.queue_free()
+		await process_frame
+		if get_root().has_meta("chess_keep_siege_config"):
+			get_root().remove_meta("chess_keep_siege_config")
 
 	if finish_stage13:
 		_finish_stage13_tests()
