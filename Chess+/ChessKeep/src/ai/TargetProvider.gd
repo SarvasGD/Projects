@@ -5,6 +5,8 @@ class_name TargetProvider
 ## built and validated by BotDirector; it never represents a real player.
 
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
+const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
+const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
 const MIN_RATING: int = 600
 const MAX_RATING: int = 2400
 const ARCHETYPE_NAMES: Dictionary = {
@@ -45,6 +47,14 @@ func fetch_targets(player_rating: int, move_limit: int) -> Dictionary:
 				continue
 			var archetype: String = str(candidate.get("archetype", ""))
 			if archetype.is_empty() or used_archetypes.has(archetype):
+				continue
+			var baseline_white = SetupEngineScript.new("w")
+			var collision = CollisionResolverScript.new()
+			var opening_result: String = collision.evaluate_collision(
+				baseline_white,
+				candidate.get("setup")
+			)
+			if opening_result != CollisionResolverScript.CLEAN_START and opening_result != CollisionResolverScript.WHITE_IN_CHECK:
 				continue
 			generated = candidate
 			chosen_seed = seed
