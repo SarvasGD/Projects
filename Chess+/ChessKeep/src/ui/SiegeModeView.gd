@@ -11,7 +11,9 @@ var deck_storage
 var siege_storage
 var target_provider
 var current_limit: int = Constants.MIN_HANDICAP_MOVES
+var selected_limit: int = Constants.MIN_HANDICAP_MOVES
 var black_decks: Array[Dictionary] = []
+var limit_option: OptionButton
 var deck_option: OptionButton
 var fortress_status: Label
 var fortress_registry: VBoxContainer
@@ -119,11 +121,15 @@ func _build_fortress_page(page: VBoxContainer) -> void:
 
 	var assign_row := HBoxContainer.new()
 	page.add_child(assign_row)
+	limit_option = OptionButton.new()
+	limit_option.custom_minimum_size.x = 130
+	limit_option.item_selected.connect(_on_fortress_limit_selected)
+	assign_row.add_child(limit_option)
 	deck_option = OptionButton.new()
 	deck_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	assign_row.add_child(deck_option)
 	var assign_button := Button.new()
-	assign_button.text = "Назначить на %d" % current_limit
+	assign_button.text = "Назначить"
 	assign_button.custom_minimum_size = Vector2(160, 44)
 	assign_button.pressed.connect(_assign_selected_fortress)
 	assign_row.add_child(assign_button)
@@ -174,11 +180,20 @@ func _build_chronicle_page(page: VBoxContainer) -> void:
 
 func _refresh_fortress_tab() -> void:
 	black_decks = deck_storage.list_decks("b")
+	limit_option.clear()
+	for move_limit in range(Constants.MIN_HANDICAP_MOVES, current_limit + 1):
+		limit_option.add_item("%d ходов" % move_limit, move_limit)
+	limit_option.select(clampi(selected_limit - Constants.MIN_HANDICAP_MOVES, 0, limit_option.item_count - 1))
+	_refresh_fortress_deck_options()
+
+
+func _refresh_fortress_deck_options() -> void:
+	selected_limit = int(limit_option.get_item_id(limit_option.selected)) if limit_option.item_count > 0 else current_limit
 	deck_option.clear()
 	var matching: int = 0
 	for index in range(black_decks.size()):
 		var deck: Dictionary = black_decks[index]
-		if int(deck.get("moves_limit", 0)) != current_limit:
+		if int(deck.get("moves_limit", 0)) != selected_limit:
 			continue
 		deck_option.add_item("%s · %d ходов" % [
 			str(deck.get("name", "Крепость")),
@@ -186,13 +201,13 @@ func _refresh_fortress_tab() -> void:
 		])
 		deck_option.set_item_metadata(matching, index)
 		matching += 1
-	var assigned: Dictionary = siege_storage.get_active_fortress(current_limit)
+	var assigned: Dictionary = siege_storage.get_active_fortress(selected_limit)
 	if assigned.is_empty():
-		fortress_status.text = "Для %d ходов пока не назначена защитная крепость." % current_limit
+		fortress_status.text = "Для %d ходов пока не назначена защитная крепость." % selected_limit
 	else:
 		fortress_status.text = "Активная крепость: %s (%d ходов)." % [
 			str(assigned.get("name", "")),
-			current_limit
+			selected_limit
 		]
 
 	for child in fortress_registry.get_children():
@@ -211,9 +226,13 @@ func _refresh_fortress_tab() -> void:
 			fortress_registry.add_child(row)
 
 
+func _on_fortress_limit_selected(_index: int) -> void:
+	_refresh_fortress_deck_options()
+
+
 func _assign_selected_fortress() -> void:
 	if deck_option.item_count == 0 or deck_option.selected < 0:
-		fortress_status.text = "В Книге нет построения Чёрных с лимитом %d. Создайте его в Книге Построений." % current_limit
+		fortress_status.text = "В Книге нет построения Чёрных с лимитом %d. Создайте его в Книге Построений." % selected_limit
 		return
 	var deck_index: int = int(deck_option.get_item_metadata(deck_option.selected))
 	if deck_index < 0 or deck_index >= black_decks.size():
@@ -221,12 +240,12 @@ func _assign_selected_fortress() -> void:
 		_refresh_fortress_tab()
 		return
 	var deck: Dictionary = black_decks[deck_index]
-	if not siege_storage.assign_active_fortress(current_limit, deck):
+	if not siege_storage.assign_active_fortress(selected_limit, deck):
 		fortress_status.text = siege_storage.last_error
 		return
 	fortress_status.text = "Назначена крепость «%s» для %d ходов." % [
 		str(deck.get("name", "")),
-		current_limit
+		selected_limit
 	]
 	_refresh_fortress_tab()
 
