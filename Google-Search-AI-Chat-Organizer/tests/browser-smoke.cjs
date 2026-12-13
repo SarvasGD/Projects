@@ -157,6 +157,21 @@ async function waitForOrganizer(page, expectedDisplay) {
     const qNativeVisibility = await qPage.locator("#history-region").evaluate((node) => getComputedStyle(node).visibility);
     assert.notEqual(qNativeVisibility, "hidden", "native list stays visible for unclassified rows");
 
+    // Ordinary Google Search (without udm=50) must never mount the AI organizer or hide native history.
+    const ordinaryPage = await context.newPage();
+    ordinaryPage.on("pageerror", (error) => browserErrors.push("ordinary-search: " + error.message));
+    await routeFixture(ordinaryPage, stableHtml);
+    await ordinaryPage.goto("https://www.google.com/search?q=ordinary-search", { waitUntil: "domcontentloaded" });
+    await ordinaryPage.waitForTimeout(1400);
+    assert.equal(
+      await ordinaryPage.locator("#google-search-ai-chat-organizer").count(),
+      0,
+      "ordinary Google Search must not mount the AI Mode organizer"
+    );
+    const ordinaryHistoryVisibility = await ordinaryPage.locator("#history-region").evaluate((node) => getComputedStyle(node).visibility);
+    assert.notEqual(ordinaryHistoryVisibility, "hidden", "native Google history must remain visible on ordinary Search");
+    await ordinaryPage.close();
+
     if (browserErrors.length) throw new Error("Browser page errors: " + browserErrors.join(" | "));
     console.log("Playwright extension smoke tests passed: mtid identity, explicit DOM ID, user-turn count, filter, external sync, collapse/restore and q-only fallback.");
   } catch (error) {
