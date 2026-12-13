@@ -820,7 +820,8 @@ func _handle_completed_collision(result: String) -> void:
 				if game_state_machine.update_paradox_validation(repaired_result) and game_state_machine.confirm_paradox_repair():
 					_handle_completed_collision(game_state_machine.last_collision_result)
 					return
-			status_label.text = "ИИ не смог автоматически исправить парадокс. Позиция сохранена для разбора."
+			status_label.text = "ИИ не смог снять взаимный шах. Техническое поражение ИИ."
+			game_state_machine.tick(Constants.PARADOX_BLITZ_SECONDS)
 		elif training_mode and ai_color == "b":
 			_activate_white_paradox_repair()
 		elif ai_opponent_enabled:
