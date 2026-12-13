@@ -32,6 +32,7 @@ var legal_moves: Array[Vector2i] = []
 var last_move_from: Vector2i = Vector2i(-1, -1)
 var last_move_to: Vector2i = Vector2i(-1, -1)
 var checked_king_position: Vector2i = Vector2i(-1, -1)
+var fire_lanes_enabled: bool = false
 
 var _fog_reveal_active: bool = false
 var _fog_reveal_progress: float = 0.0
@@ -84,6 +85,11 @@ func set_battle_overlays(from_position: Vector2i, to_position: Vector2i, king_in
 	last_move_from = from_position
 	last_move_to = to_position
 	checked_king_position = king_in_check
+	queue_redraw()
+
+
+func set_fire_lanes_enabled(enabled: bool) -> void:
+	fire_lanes_enabled = enabled
 	queue_redraw()
 
 
@@ -164,6 +170,7 @@ func _draw() -> void:
 	_draw_squares()
 	_draw_own_zone_tint()
 	_draw_tactical_overlays()
+	_draw_fire_lanes()
 	_draw_selection()
 	_draw_legal_moves()
 	_draw_pieces()
@@ -200,6 +207,44 @@ func _draw_tactical_overlays() -> void:
 		draw_rect(_board_cell_rect(last_move_to), last_move_color, true)
 	if board_model.is_inside(checked_king_position):
 		draw_rect(_board_cell_rect(checked_king_position), check_color, true)
+
+
+func _draw_fire_lanes() -> void:
+	if not fire_lanes_enabled or board_model == null:
+		return
+	var lane_color: Color = Color(0.92, 0.28, 0.20, 0.34)
+	var font_color: Color = Color(0.98, 0.56, 0.34, 0.38)
+	for piece_variant in board_model.pieces.values():
+		var piece: BoardModel.PieceInstance = piece_variant as BoardModel.PieceInstance
+		if piece.color != selected_color and not defender_visible:
+			continue
+		if piece.type_id == "pawn" or piece.type_id == "king":
+			continue
+		var definition: Dictionary = board_model.get_piece_definition(piece.type_id)
+		var origin_center: Vector2 = _board_cell_rect(piece.origin_pos).get_center()
+		var slide_vectors: Variant = definition.get("slide_vectors", [])
+		if slide_vectors is Array:
+			for raw_vector in slide_vectors:
+				if not raw_vector is Array or raw_vector.size() < 2:
+					continue
+				var direction := Vector2i(int(raw_vector[0]), int(raw_vector[1]))
+				var target: Vector2i = piece.origin_pos + direction
+				while board_model.is_inside(target):
+					var target_center: Vector2 = _board_cell_rect(target).get_center()
+					draw_line(origin_center, target_center, lane_color, maxf(2.0, _cell_size * 0.045), true)
+					var occupant = board_model.get_piece_at(target)
+					if occupant != null:
+						break
+					target += direction
+		var step_vectors: Variant = definition.get("step_vectors", [])
+		if step_vectors is Array:
+			for raw_vector in step_vectors:
+				if not raw_vector is Array or raw_vector.size() < 2:
+					continue
+				var target := piece.origin_pos + Vector2i(int(raw_vector[0]), int(raw_vector[1]))
+				if board_model.is_inside(target):
+					var target_center: Vector2 = _board_cell_rect(target).get_center()
+					draw_line(origin_center, target_center, font_color, maxf(1.0, _cell_size * 0.025), true)
 
 
 func _draw_selection() -> void:
