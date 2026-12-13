@@ -1,7 +1,8 @@
 # Google Search AI Chat Organizer
 
-**Версия в main:** 0.4.3  
-**Кандидат в PR #19:** 0.6.0 — importer + первая reconciliation sync итерация. **66/66 DOM-тестов + Playwright Chromium прошли** на head fe94b6d7 в push и PR CI. Независимый AI-review ещё ожидается.
+**Версия в main:** v0.6.0 (PR #19 merged 14.12.2026).  
+**Merge commit:** `a15e6ab6f7594f88d4e05db06127d4afe410b11f`.  
+**Post-merge CI:** [run #49166734002](https://github.com/SarvasGD/Projects/actions/runs/49166734002) — success; Manifest V3, JavaScript syntax, 67/67 DOM smoke tests и Playwright Chromium прошли. Независимое AI-review для этой интеграции не проводилось: владелец явно распорядился выполнить merge без ожидания отдельного review. Это решение не обозначается как review passed.
 
 Расширение Manifest V3 для Яндекс Браузера, Vivaldi, Opera и Chromium. Заменяет штатную область истории Google AI Mode деревом папок и локальным поиском.
 
@@ -47,9 +48,9 @@
 
 Снимок не отправляется на сторонний сервер. Оставшаяся проверка: открыть существующий многоходовой AI Mode-сеанс с несколькими сообщениями пользователя и нажать «Снимок DOM». Вставить сюда весь результат: он не содержит текста сообщений и значений ID, но показывает роли/атрибуты, распознанный ID и число user turns.
 
-## Ограничение текущего прототипа
+## Текущие ограничения
 
-Автоматические тесты проверяют алгоритм на контролируемых DOM-fixtures; они не заменяют проверку открытой сессии в реальном аккаунте. Для истории подтверждены `data-thread-id` на вложенной кнопке и внешний `div[role=listitem]`. Для открытой сессии реальные user/assistant markers и точность счётчика ещё ожидают одного контрольного снимка. Полный импорт всей истории с прогрессом/Resume/retry относится к MVP, а не к прототипу.
+Автоматические тесты проверяют алгоритм на контролируемых DOM-fixtures; они не доказывают все варианты разметки Google в каждом аккаунте. Для истории подтверждены `data-thread-id` на вложенной кнопке и внешний `div[role=listitem]`. v0.6.0 включает последовательный импорт доступных stable-ID диалогов с progress/Resume/Retry и первую reconciliation sync видимой истории. Это не фоновая загрузка закрытых чатов: полный transcript/count захватывается только когда Google отображает сессию в активной вкладке. Для закрытия MVP остаются проверка полного сквозного сценария и один сводный live smoke в поддерживаемых браузерах, если эти условия нельзя доказать автоматикой.
 
 Подробнее: `Документация/Функциональная дорожная карта продукта.md` и `Документация/План-реализации-и-контрольные-вехи.md`.
 
@@ -153,7 +154,7 @@ E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
 
 Текущая верхняя граница индекса — 100 000 символов на одну сессию. Старое ограничение в 100 индексированных чатов снято. Добавлено разрешение Manifest V3 `unlimitedStorage` для локального архива; фактическое свободное место диска всё равно ограничено. Внутреннее хранилище остаётся профильно-локальным (`chrome.storage.local`), а не пользовательским путём на диске.
 
-Импортёр — первый шаг MVP, а не завершённый полный sync. Он требует независимого review и live smoke на реальном Google AI Mode DOM; после него остаётся полная автоматическая синхронизация внешних add/rename/continue/delete без ложного удаления.
+Импортёр и первая реализация reconciliation sync входят в v0.6.0 в main. Reconciliation покрывает видимую историю и активную сессию; она не получает транскрипты закрытых чатов в фоне. Оставшаяся проверка полноты сквозного MVP-сценария описана в Roadmap и не блокировала интеграцию v0.6.0 по прямому решению владельца.
 
 
 ## Источники и метод импорта
@@ -181,9 +182,9 @@ Chrome Storage API: `storage.local` имеет стандартную квоту
 - Texts reaching the 100,000-character extraction limit carry an explicit truncation flag and are not considered fully imported. Existing truncated entries are not silently skipped on the next import.
 - Regression coverage added for in-flight Pause, progress-write failure, transcript-write failure and truncation at the extraction cap.
 
-## v0.6.0 — reconciliation sync checkpoint
+## v0.6.0 — reconciliation sync (merged)
 
-Current candidate is v0.6.0. Push CI and PR CI both passed: 66/66 DOM tests and Playwright Chromium.
+v0.6.0 integrated into `main` via PR #19 on 14.12.2026. Post-merge CI run #49166734002 passed: Manifest V3, JavaScript syntax, 67/67 DOM smoke tests and Playwright Chromium.
 
 Implemented: stable-ID add/rename/order reconciliation, active-thread transcript/count refresh after DOM mutations and tab return, cross-tab storage change propagation within one browser profile, restore data epoch to replace stale tabs, and soft-hide for Google-side deletions after two distinct complete observations (minimum 2.2 seconds). Partial/empty/ambiguous scans cancel pending deletion. The same stable ID returning reactivates the prior entry.
 
@@ -199,3 +200,11 @@ PR CI: https://github.com/SarvasGD/Projects/actions/runs/48176812639
 Клик по native history row создаёт только временную подсказку stable ID. Пока Google не сменил содержимое транскрипта, старый контент не индексируется под ID новой строки. Если SPA-маршрут сменился без нового стабильного ID, pending-подсказка сбрасывается. Если старый URL/DOM ID конфликтует со свежим кликом, захват ждёт изменения текста и не переносит несовпадающий threadId/URL в новую запись.
 
 Регрессии: обычный клик не меняет current chat до прихода нового transcript; unrelated SPA route change сбрасывает старый pending ID; старый URL ID не заменяет stable ID выбранной строки.
+
+## Интеграция v0.6.0 — 14.12.2026
+
+PR #19 [merged](https://github.com/SarvasGD/Projects/pull/19). Merge commit: `a15e6ab6f7594f88d4e05db06127d4afe410b11f`. Ветка `organizer-ui-workflow-0.4.4` автоматически удалена; после cleanup GitHub вернул только `main`.
+
+В PR вошли последовательный importer с восстановлением очереди и retry, stable-ID reconciliation, синхронизация вкладок одного профиля, data epoch после Restore, обратимый soft-hide Google-side удаления, защита от монтирования на обычный Google Search и сериализация одновременных изменений папок через Web Locks.
+
+Владелец отдельно разрешил интеграцию без ожидания независимого AI-review. Фактический review не выполнялся и не помечается как пройденный. Продуктовое решение о постоянном хранении локального текста после Google Delete остаётся открытым.
