@@ -1,7 +1,6 @@
 extends Control
 
-## Siege lobby and personal defense management.
-## Target discovery remains gated by the real online provider required by GDD.
+## Offline siege lobby, personal fortress management and local AI target selection.
 
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
@@ -19,6 +18,9 @@ var fortress_status: Label
 var fortress_registry: VBoxContainer
 var raid_status: Label
 var chronicle_list: VBoxContainer
+var target_list: VBoxContainer
+var scout_check: CheckBox
+var current_targets: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -153,22 +155,36 @@ func _build_fortress_page(page: VBoxContainer) -> void:
 
 func _build_raid_page(page: VBoxContainer) -> void:
 	var title := Label.new()
-	title.text = "Штурм реальных крепостей"
+	title.text = "Три локальные AI-крепости"
 	title.add_theme_font_size_override("font_size", 18)
 	page.add_child(title)
 	raid_status = Label.new()
 	raid_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	raid_status.add_theme_color_override("font_color", Color("#d5b879"))
 	page.add_child(raid_status)
+
 	var explanation := Label.new()
-	explanation.text = "Сетевой подбор временно недоступен до подключения backend. Рейд будет доступен по трём реальным крепостям игроков с подтверждением результата сервером. Локальные боты и вымышленные профили не выдаются за рейтинговые цели."
+	explanation.text = "Это симулируемые гарнизоны ИИ, а не реальные игроки. Все построения создаются локально и проверяются движком расстановки. Рейды полностью офлайн."
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(explanation)
+
+	scout_check = CheckBox.new()
+	scout_check.text = "Разведка: показывать крепость противника до начала штурма"
+	scout_check.button_pressed = false
+	page.add_child(scout_check)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(scroll)
+	target_list = VBoxContainer.new()
+	target_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	target_list.add_theme_constant_override("separation", 8)
+	scroll.add_child(target_list)
 
 
 func _build_chronicle_page(page: VBoxContainer) -> void:
 	var intro := Label.new()
-	intro.text = "Последние 20 подтверждённых сервером рейдов."
+	intro.text = "Последние 20 локальных рейдов против ИИ."
 	page.add_child(intro)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -251,14 +267,74 @@ func _assign_selected_fortress() -> void:
 
 
 func _refresh_raid_tab() -> void:
+	current_targets.clear()
+	for child in target_list.get_children():
+		target_list.remove_child(child)
+		child.queue_free()
+
 	var result: Dictionary = target_provider.fetch_targets(
 		ProfileManager.rating,
 		current_limit
 	)
-	if bool(result.get("ok", false)):
-		raid_status.text = "Доступно целей: %d." % result.get("targets", []).size()
-	else:
-		raid_status.text = str(result.get("message", "Сетевой подбор целей недоступен."))
+	if not bool(result.get("ok", false)):
+		raid_status.text = str(result.get("message", "Не удалось создать локальные AI-цели."))
+		return
+
+	for raw_target in result.get("targets", []):
+		if not raw_target is Dictionary:
+			continue
+		var target: Dictionary = raw_target.duplicate(true)
+		current_targets.append(target)
+		_add_target_card(target)
+
+	raid_status.text = "Доступно локальных AI-целей: %d." % current_targets.size()
+
+
+func _add_target_card(target: Dictionary) -> void:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	target_list.add_child(card)
+
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 4)
+	card.add_child(content)
+
+	var heading := Label.new()
+	heading.text = "ИИ  ·  %s" % str(target.get("name", "AI-крепость"))
+	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_color_override("font_color", Color("#f0dfb8"))
+	content.add_child(heading)
+
+	var details := Label.new()
+	details.text = "%d Эло  ·  %d ходов  ·  %s" % [
+		int(target.get("rating", 1000)),
+		int(target.get("moves_limit", 4)),
+		str(target.get("archetype_name", "Архетип"))
+	]
+	details.add_theme_color_override("font_color", Color("#b8c2ca"))
+	content.add_child(details)
+
+	var attack := Button.new()
+	attack.text = "Начать штурм"
+	attack.custom_minimum_size.y = 40
+	attack.pressed.connect(_start_raid.bind(target.duplicate(true)))
+	content.add_child(attack)
+
+
+func _start_raid(target: Dictionary) -> void:
+	if str(target.get("source", "")) != "local_ai" or str(target.get("id", "")).is_empty():
+		raid_status.text = "Выбрана некорректная цель."
+		return
+	var root: Window = get_tree().root
+	root.set_meta("chess_keep_siege_config", {
+		"target": target.duplicate(true),
+		"player_moves_limit": current_limit,
+		"scout_mode": scout_check.button_pressed
+	})
+	var error: Error = get_tree().change_scene_to_file("res://src/ui/MatchScreen.tscn")
+	if error != OK:
+		root.remove_meta("chess_keep_siege_config")
+		raid_status.text = "Не удалось открыть экран штурма: %s." % error
 
 
 func _refresh_chronicle_tab() -> void:
@@ -268,15 +344,18 @@ func _refresh_chronicle_tab() -> void:
 	var entries: Array[Dictionary] = siege_storage.get_chronicle()
 	if entries.is_empty():
 		var empty := Label.new()
-		empty.text = "Подтверждённых сервером рейдов пока нет."
+		empty.text = "Локальных рейдов пока нет."
 		chronicle_list.add_child(empty)
 		return
 	for entry in entries:
 		var row := Label.new()
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.text = "%s · %s · %s" % [
+		var rating_change: int = int(entry.get("rating_change", 0))
+		var rating_text: String = "%+d Эло" % rating_change
+		row.text = "%s · %s · %s · %s" % [
 			str(entry.get("timestamp", "")),
-			str(entry.get("target_name", "Соперник")),
-			str(entry.get("result", "Матч"))
+			str(entry.get("target_name", "AI-крепость")),
+			str(entry.get("result", "Матч")),
+			rating_text
 		]
 		chronicle_list.add_child(row)
