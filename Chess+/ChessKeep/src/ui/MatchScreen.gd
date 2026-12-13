@@ -374,7 +374,16 @@ func _on_quick_deck_selected(slot_index: int) -> void:
 			match_config.board_width,
 			match_config.board_height
 		)
-		if not replacement_board.initialize_standard_position():
+		if training_mode:
+			if not replacement_board.initialize_side(active_color):
+				status_label.text = "Не удалось создать доску для загружаемого построения."
+				return
+			if training_scout_mode:
+				var opponent_setup = white_setup if ai_color == "w" else black_setup
+				if not _copy_setup_pieces_to_board(opponent_setup, replacement_board, ai_color):
+					status_label.text = "Не удалось восстановить разведданные построения ИИ."
+					return
+		elif not replacement_board.initialize_standard_position():
 			status_label.text = "Не удалось создать доску для загружаемого построения."
 			return
 	var replacement = SetupEngineScript.new(active_color, replacement_board, deck_limit)
