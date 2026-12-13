@@ -35,7 +35,7 @@ func _initialize() -> void:
 	if user_args.has("--stage13-only"):
 		_test_training_settings_and_asymmetric_bot_setups()
 		_test_siege_storage_and_target_provider_contract()
-		call_deferred("_finish_stage13_tests")
+		call_deferred("_run_stage13_ui_smoke_test", true)
 		return
 	if user_args.has("--stage12-only"):
 		_test_profile_progression_and_persistence()
@@ -1452,8 +1452,9 @@ func _run_ai_thread_smoke_test() -> void:
 	await _run_ai_ui_smoke_test()
 	await _run_stage10_ui_smoke_test(false)
 	await _run_stage11_ui_smoke_test(false)
+	await _run_stage13_ui_smoke_test(false)
 	print("")
-	print("Chess Keep regression through Stage 11: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep regression through Stage 13: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
@@ -1889,6 +1890,115 @@ func _run_stage11_ui_smoke_test(finish_stage11: bool = true) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE11_TEST_STORAGE_PATH))
 	if finish_stage11:
 		_finish_stage11_tests()
+
+
+func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:
+	var menu_scene: PackedScene = load("res://src/ui/MainMenu.tscn")
+	var training_scene: PackedScene = load("res://src/ui/TrainingView.tscn")
+	var siege_scene: PackedScene = load("res://src/ui/SiegeModeView.tscn")
+	var match_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
+	_expect(
+		menu_scene != null and training_scene != null and siege_scene != null and match_scene != null,
+		"Main menu, Training, Siege and Match scenes all load."
+	)
+	if menu_scene == null or training_scene == null or siege_scene == null or match_scene == null:
+		if finish_stage13:
+			_finish_stage13_tests()
+		return
+
+	var menu = menu_scene.instantiate()
+	get_root().add_child(menu)
+	await process_frame
+	_expect(
+		menu.get_node_or_null("TrainingButton") != null
+		and menu.get_node_or_null("SiegeButton") != null,
+		"Main menu exposes direct entry points for Training and Siege."
+	)
+	menu.queue_free()
+	await process_frame
+
+	var training = training_scene.instantiate()
+	get_root().add_child(training)
+	await process_frame
+	_expect(
+		training.player_moves_slider.min_value == 4.0
+		and training.player_moves_slider.max_value == 54.0
+		and training.ai_moves_slider.min_value == 4.0
+		and training.ai_moves_slider.max_value == 36.0
+		and training.ai_rating_slider.min_value == 600.0
+		and training.ai_rating_slider.max_value == 2400.0,
+		"Training screen builds all required player, AI and Elo controls."
+	)
+	training.queue_free()
+	await process_frame
+
+	var siege = siege_scene.instantiate()
+	get_root().add_child(siege)
+	await process_frame
+	_expect(
+		siege.limit_option != null and siege.deck_option != null
+		and siege.target_provider != null
+		and siege.raid_status.text.contains("Сетевой подбор целей"),
+		"Siege screen builds fortress management and clearly reports the unavailable online provider."
+	)
+	siege.queue_free()
+	await process_frame
+
+	var training_cases: Array[Dictionary] = [
+		{
+			"player_color": "w",
+			"player_moves_limit": 20,
+			"ai_moves_limit": 16,
+			"ai_rating": 2000,
+			"scout_mode": false,
+			"show_fire_lanes": false,
+			"ai_color": "b"
+		},
+		{
+			"player_color": "b",
+			"player_moves_limit": 20,
+			"ai_moves_limit": 16,
+			"ai_rating": 2000,
+			"scout_mode": true,
+			"show_fire_lanes": true,
+			"ai_color": "w"
+		}
+	]
+	for settings in training_cases:
+		get_root().set_meta("chess_keep_training_config", settings)
+		var screen = match_scene.instantiate()
+		get_root().add_child(screen)
+		await process_frame
+		var expected_ai_color: String = str(settings["ai_color"])
+		var own_engine_ok: bool = (
+			screen.training_mode
+			and screen.ai_color == expected_ai_color
+			and screen.setup_engine != null
+			and screen.setup_engine.color == str(settings["player_color"])
+			and screen.setup_engine.export_moves_uci().is_empty()
+			and screen.game_state_machine.current_state == GameStateMachineScript.State.STATE_SETUP_PHASE
+		)
+		var opponent_setup = screen.white_setup if expected_ai_color == "w" else screen.black_setup
+		var opponent_copied: bool = (
+			opponent_setup != null
+			and screen.setup_engine.board_model.get_pieces_for_color(expected_ai_color).size() == 16
+		) if bool(settings["scout_mode"]) else (
+			screen.setup_engine.board_model.get_pieces_for_color(expected_ai_color).is_empty()
+		)
+		_expect(
+			own_engine_ok and opponent_copied
+			and screen.board_view.fire_lanes_enabled == bool(settings["show_fire_lanes"]),
+			"Training match starts correctly for player %s against AI %s." % [
+				str(settings["player_color"]), expected_ai_color
+			]
+		)
+		screen.queue_free()
+		await process_frame
+		if get_root().has_meta("chess_keep_training_config"):
+			get_root().remove_meta("chess_keep_training_config")
+
+	if finish_stage13:
+		_finish_stage13_tests()
 
 
 func _test_battle_state_machine_completion() -> void:
