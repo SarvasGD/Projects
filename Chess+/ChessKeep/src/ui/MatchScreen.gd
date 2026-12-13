@@ -10,6 +10,7 @@ const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
+const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
@@ -57,6 +58,11 @@ var training_settings: Dictionary = {}
 var training_human_color: String = "w"
 var training_scout_mode: bool = false
 var training_show_fire_lanes: bool = false
+var siege_mode: bool = false
+var siege_settings: Dictionary = {}
+var siege_target: Dictionary = {}
+var siege_storage
+var siege_result_recorded: bool = false
 var promotion_dialog: Window
 var promotion_option: OptionButton
 var result_dialog: AcceptDialog
@@ -112,6 +118,41 @@ func _ready() -> void:
 
 	var root: Window = get_tree().root
 	training_mode = root.has_meta("chess_keep_training_config")
+	siege_mode = root.has_meta("chess_keep_siege_config") and not training_mode
+	if siege_mode:
+		var raw_siege: Variant = root.get_meta("chess_keep_siege_config")
+		root.remove_meta("chess_keep_siege_config")
+		if not raw_siege is Dictionary or not raw_siege.get("target", {}) is Dictionary:
+			status_label.text = "Настройки локального рейда повреждены."
+			return
+		siege_settings = raw_siege.duplicate(true)
+		siege_target = siege_settings.get("target", {}).duplicate(true)
+		var player_limit: int = int(siege_settings.get("player_moves_limit", 0))
+		var target_limit: int = int(siege_target.get("moves_limit", 0))
+		var target_rating: int = int(siege_target.get("rating", 0))
+		if (
+			str(siege_target.get("source", "")) != "local_ai"
+			or str(siege_target.get("id", "")).is_empty()
+			or player_limit < Constants.MIN_HANDICAP_MOVES
+			or player_limit > Constants.MAX_COMPETITIVE_MOVES
+			or target_limit < Constants.MIN_HANDICAP_MOVES
+			or target_limit > Constants.MAX_COMPETITIVE_MOVES
+			or target_rating < 600
+			or target_rating > 2400
+		):
+			status_label.text = "Выбранная AI-крепость содержит недопустимые параметры."
+			return
+		ai_color = "b"
+		ai_rating = target_rating
+		ai_opponent_enabled = true
+		training_scout_mode = bool(siege_settings.get("scout_mode", false))
+		match_config.set_moves_limit_for("w", player_limit)
+		match_config.set_moves_limit_for("b", target_limit)
+		match_config.is_defender_visible = training_scout_mode
+		siege_storage = SiegeStorageScript.new()
+		ai_setup_panel.visible = false
+		debug_panel.visible = false
+		fire_lanes_button.visible = false
 	if training_mode:
 		var raw_training: Variant = root.get_meta("chess_keep_training_config")
 		root.remove_meta("chess_keep_training_config")
@@ -141,6 +182,8 @@ func _ready() -> void:
 	ai_setup_panel.visible = hotseat_mode
 	if training_mode:
 		_prepare_training_match()
+	elif siege_mode:
+		_prepare_siege_match()
 	elif hotseat_mode:
 		match_config.is_defender_visible = false
 		debug_panel.visible = false
@@ -279,6 +322,125 @@ func _prepare_training_match() -> void:
 	_refresh_deck_quick_panel()
 
 
+func _prepare_siege_match() -> void:
+	if not game_state_machine.start_match(true):
+		status_label.text = "Не удалось запустить локальный рейд."
+		return
+
+	var bot_result: Dictionary = bot_director.build_setup(
+		"b",
+		int(siege_target["moves_limit"]),
+		false,
+		null,
+		int(siege_target["seed"])
+	)
+	if not bool(bot_result.get("ok", false)):
+		status_label.text = "Не удалось восстановить AI-крепость: %s" % str(bot_result.get("error", "ошибка пресета"))
+		return
+	if (
+		str(bot_result.get("archetype", "")) != str(siege_target.get("archetype", ""))
+		or str(bot_result.get("preset_id", "")) != str(siege_target.get("preset_id", ""))
+	):
+		status_label.text = "Локальный AI-пресет не совпал с выбранной целью."
+		return
+
+	black_setup = bot_result["setup"]
+	var player_board = BoardModelScript.new(match_config.board_width, match_config.board_height)
+	if not player_board.initialize_side("w"):
+		status_label.text = "Не удалось создать сторону атакующего."
+		return
+	if training_scout_mode and not _copy_setup_pieces_to_board(black_setup, player_board, "b"):
+		status_label.text = "Не удалось загрузить разведданные AI-крепости."
+		return
+
+	setup_engine = SetupEngineScript.new(
+		"w",
+		player_board,
+		match_config.get_moves_limit_for("w")
+	)
+	if setup_engine.board_model == null:
+		status_label.text = "Не удалось инициализировать расстановку атакующего."
+		return
+
+	white_setup = setup_engine
+	active_color = "w"
+	board_model = setup_engine.board_model
+	color_option.select(0)
+	moves_spin_box.set_value_no_signal(match_config.get_moves_limit_for("w"))
+	scout_check.button_pressed = training_scout_mode
+	ai_rating_label.text = "Сила гарнизона ИИ: %d Эло" % ai_rating
+	subtitle_label.text = "Осада · %s · ИИ %d Эло" % [
+		str(siege_target.get("archetype_name", "AI-крепость")),
+		ai_rating
+	]
+	status_label.text = (
+		"Разведка включена: крепость Чёрных видна. Составьте штурмовую расстановку за Белых."
+		if training_scout_mode
+		else "Слепой штурм: составьте расстановку за Белых, не видя крепость ИИ."
+	)
+	board_view.set_board_state(board_model, active_color, training_scout_mode, "", [])
+	_refresh_history()
+	_refresh_controls()
+	_refresh_view()
+	_refresh_deck_quick_panel()
+
+
+func _record_siege_result(reason: String, winning_color: String) -> void:
+	if siege_result_recorded or not siege_mode or siege_storage == null:
+		return
+	siege_result_recorded = true
+
+	var score: float = 0.5
+	if winning_color == "w":
+		score = 1.0
+	elif winning_color == "b":
+		score = 0.0
+	var rating_before: int = ProfileManager.rating
+	var progression: Dictionary = ProfileManager.record_ranked_match(
+		int(siege_target.get("rating", 1000)),
+		score,
+		match_config.get_moves_limit_for("w")
+	)
+	var rating_change: int = int(progression.get("rating_change", 0)) if bool(progression.get("ok", false)) else 0
+	var result_label: String = "ПОБЕДА" if score == 1.0 else ("ПОРАЖЕНИЕ" if score == 0.0 else "НИЧЬЯ")
+	var entry: Dictionary = {
+		"source": "local_ai",
+		"target_id": str(siege_target.get("id", "")),
+		"target_name": str(siege_target.get("name", "AI-крепость")),
+		"target_rating": int(siege_target.get("rating", 1000)),
+		"target_moves_limit": int(siege_target.get("moves_limit", 4)),
+		"player_moves_limit": match_config.get_moves_limit_for("w"),
+		"score": score,
+		"result": result_label,
+		"winner_color": winning_color,
+		"game_reason": reason,
+		"timestamp": Time.get_datetime_string_from_system(),
+		"scout_mode": training_scout_mode,
+		"rating_before": rating_before,
+		"rating_after": ProfileManager.rating,
+		"rating_change": rating_change,
+		"moves_before": int(progression.get("moves_before", ProfileManager.unlocked_max_moves)),
+		"moves_after": int(progression.get("moves_after", ProfileManager.unlocked_max_moves)),
+		"progression_saved": bool(progression.get("ok", false)),
+		"battle_plies": battle_engine.move_history.size() if battle_engine != null else 0
+	}
+	var chronicle_saved: bool = siege_storage.record_raid_result(entry)
+	if bool(progression.get("ok", false)):
+		status_label.text += "\nЛокальный PvE-рейтинг: %+d Эло · %d / 36 ходов." % [
+			rating_change,
+			ProfileManager.unlocked_max_moves
+		]
+	else:
+		status_label.text += "\nНе удалось обновить PvE-профиль: %s." % str(progression.get("reason", "ошибка сохранения"))
+	if not chronicle_saved:
+		status_label.text += "\nНе удалось сохранить хронику: %s." % siege_storage.last_error
+
+
+func _on_result_dialog_confirmed() -> void:
+	if siege_mode:
+		get_tree().change_scene_to_file("res://src/ui/SiegeModeView.tscn")
+
+
 func _copy_setup_pieces_to_board(source_setup, target_board, source_color: String) -> bool:
 	if source_setup == null or source_setup.board_model == null or target_board == null:
 		return false
@@ -374,7 +536,7 @@ func _on_quick_deck_selected(slot_index: int) -> void:
 			match_config.board_width,
 			match_config.board_height
 		)
-		if training_mode:
+		if training_mode or siege_mode:
 			if not replacement_board.initialize_side(active_color):
 				status_label.text = "Не удалось создать доску для загружаемого построения."
 				return
@@ -615,8 +777,8 @@ func _refresh_controls() -> void:
 	else:
 		ready_button.text = "Готов к бою"
 		ready_button.disabled = not is_setup
-		color_option.disabled = hotseat_mode or training_mode or has_moves
-		moves_spin_box.editable = not hotseat_mode and not training_mode and not has_moves
+		color_option.disabled = hotseat_mode or training_mode or siege_mode or has_moves
+		moves_spin_box.editable = not hotseat_mode and not training_mode and not siege_mode and not has_moves
 
 
 func _refresh_view() -> void:
@@ -656,7 +818,7 @@ func _refresh_view() -> void:
 
 
 func _on_color_selected(index: int) -> void:
-	if hotseat_mode or training_mode:
+	if hotseat_mode or training_mode or siege_mode:
 		return
 	active_color = "w" if index == 0 else "b"
 	moves_spin_box.value = match_config.get_moves_limit_for(active_color)
@@ -664,7 +826,7 @@ func _on_color_selected(index: int) -> void:
 
 
 func _on_moves_limit_changed(value: float) -> void:
-	if match_config == null or hotseat_mode or training_mode:
+	if match_config == null or hotseat_mode or training_mode or siege_mode:
 		return
 	if not match_config.set_moves_limit_for(active_color, int(value)):
 		return
@@ -672,7 +834,7 @@ func _on_moves_limit_changed(value: float) -> void:
 
 
 func _on_scout_toggled(enabled: bool) -> void:
-	if hotseat_mode or training_mode:
+	if hotseat_mode or training_mode or siege_mode:
 		return
 	match_config.is_defender_visible = enabled
 	_refresh_view()
@@ -680,7 +842,7 @@ func _on_scout_toggled(enabled: bool) -> void:
 
 
 func _on_reset_pressed() -> void:
-	if training_mode:
+	if training_mode or siege_mode:
 		if setup_engine != null and _is_setup_editable():
 			setup_engine.undo_to_step(0)
 			selected_piece_id = ""
@@ -713,7 +875,7 @@ func _on_ready_pressed() -> void:
 		_refresh_controls()
 		return
 
-	if training_mode:
+	if training_mode or siege_mode:
 		if current_state != GameStateMachineScript.State.STATE_SETUP_PHASE:
 			return
 		if not game_state_machine.complete_setup_phase(active_color):
@@ -955,6 +1117,8 @@ func _on_game_over(reason: String, winning_color: String) -> void:
 			status_label.text = "Время истекло, но соперник не может поставить мат. Ничья."
 		_:
 			status_label.text = "Матч завершён."
+	if siege_mode:
+		_record_siege_result(reason, winning_color)
 	_refresh_history()
 	_refresh_controls()
 	_refresh_view()
@@ -1044,6 +1208,7 @@ func _create_battle_dialogs() -> void:
 
 	result_dialog = AcceptDialog.new()
 	result_dialog.title = "Партия завершена"
+	result_dialog.confirmed.connect(_on_result_dialog_confirmed)
 	add_child(result_dialog)
 
 
