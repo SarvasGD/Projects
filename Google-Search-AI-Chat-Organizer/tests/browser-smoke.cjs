@@ -160,7 +160,7 @@ async function waitForOrganizer(page, expectedDisplay) {
     // Ordinary Google Search (without udm=50) must never mount the AI organizer or hide native history.
     const ordinaryPage = await context.newPage();
     ordinaryPage.on("pageerror", (error) => browserErrors.push("ordinary-search: " + error.message));
-    await routeFixture(ordinaryPage, stableHtml);
+    await routeFixture(ordinaryPage, stableHtml.replace("<title>Режим ИИ — тестовая страница</title>", "<title>Google Search fixture</title>"));
     await ordinaryPage.goto("https://www.google.com/search?q=ordinary-search", { waitUntil: "domcontentloaded" });
     await ordinaryPage.waitForTimeout(1400);
     assert.equal(
