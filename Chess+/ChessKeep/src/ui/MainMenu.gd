@@ -51,7 +51,7 @@ func _refresh_profile() -> void:
 			moves, maximum, wins_to_next, _victory_word(wins_to_next)
 		]
 
-	profile_stats_label.text = "Рейтинговые матчи: %d · Победы: %d · Ничьи: %d · Поражения: %d" % [
+	profile_stats_label.text = "PvE-матчи: %d · Победы: %d · Ничьи: %d · Поражения: %d" % [
 		int(summary["rated_matches"]),
 		int(summary["wins"]),
 		int(summary["draws"]),
