@@ -614,7 +614,7 @@
       target.chat_urls = target.chat_urls || [];
       target.chat_urls.push(cleanUrl);
       return true;
-    }).catch(reportFolderMutationFailure);
+    }).then((changed) => { if (changed) persist(); }).catch(reportFolderMutationFailure);
   }
 
   function getAllChatUrls() {
@@ -2703,6 +2703,7 @@
     Object.assign(window.__GSACO_TEST__, {
       state: state, uiPrefs: uiPrefs, scanForChats: scanForChats, scanHistory: scanHistory, toKey: toKey, buildSnapshot: buildSnapshot,
       getHost: () => host, getNativeHidden: () => nativeHidden, loaded: init(),
+      mutateFolderTree:mutateFolderTree,
       countUserTurns: countUserTurns, toStableThreadKey: toStableThreadKey,
       isStableChatKey: isStableChatKey, currentMessageStats: currentMessageStats,
       getAllChatUrls: getAllChatUrls, assignChat: assignChat, captureCurrentPage: captureCurrentPage, applyScan: applyScan, render: render,
