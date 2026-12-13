@@ -1,7 +1,7 @@
 # Google Search AI Chat Organizer
 
-**Версия:** 0.4.3  
-**Стадия:** технический прототип v0.4.2 merged в `main` (PR #17, 03.12.2026); 36/36 DOM-тестов и Playwright Chromium проходят. Live-история Google подтверждена; реальную разметку и точность счётчика открытой сессии ещё нужно сверить на пользовательском аккаунте.
+**Версия в main:** 0.4.3  
+**Кандидат в PR #19:** 0.6.0 — importer + первая reconciliation sync итерация. **66/66 DOM-тестов + Playwright Chromium прошли** на head fe94b6d7 в push и PR CI. Независимый AI-review ещё ожидается.
 
 Расширение Manifest V3 для Яндекс Браузера, Vivaldi, Opera и Chromium. Заменяет штатную область истории Google AI Mode деревом папок и локальным поиском.
 
@@ -96,13 +96,106 @@ Vivaldi построен на Chromium и позволяет загружать 
 
 ## Перенос данных между браузерами и резервная копия (v0.4.3)
 
-В заголовке органайзера есть кнопка `⇄`:
+В панели есть две отдельные кнопки:
 
 - **Сохранить копию JSON** — открывает системный диалог сохранения, в котором пользователь выбирает диск, папку и имя файла.
 - **Восстановить из JSON** — открывает диалог выбора файла, проверяет формат и после подтверждения заменяет данные текущего браузера.
 
 В резервную копию входят все папки/подпапки, привязки чатов, локальные индексы текста, счётчики и настройки фильтра. Для переноса из Яндекс Браузера в Vivaldi: сохранить JSON в Яндексе, затем выбрать этот файл через «Восстановить из JSON» в Vivaldi. Импорт заменяет существующие данные текущего браузера; перед импортом стоит сохранить его копию, если там уже что-то есть.
 
-**Где находится рабочая база:** сейчас она хранится через `chrome.storage.local` внутри профиля браузера. Это не папка, которую расширение само выбирает на диске C, и не произвольный путь, настраиваемый в органайзере. Расположением управляет профиль браузера; в Vivaldi его можно увидеть на `vivaldi://about` в поле Profile Path. Кнопка `⇄` даёт выбор места для отдельного переносимого файла-копии, но пока не меняет место расположения внутреннего рабочего хранилища.
+**Где находится рабочая база:** сейчас она хранится через `chrome.storage.local` внутри профиля браузера. Это не папка, которую расширение само выбирает на диске C, и не произвольный путь, настраиваемый в органайзере. Расположением управляет профиль браузера; в Vivaldi его можно увидеть на `vivaldi://about` в поле Profile Path. Кнопка «↓ Сохранить» открывает выбор расположения резервной копии, а «↑ Восстановить» — выбор файла JSON. Они не меняют место расположения внутреннего рабочего хранилища.
 
 Источники: https://developer.chrome.com/docs/extensions/reference/api/storage/ ; https://developer.chrome.com/docs/capabilities/web-apis/file-system-access ; https://help.vivaldi.com/desktop/install-update/about-page/.
+
+
+## Какую папку выбирать в Vivaldi / Load unpacked
+
+Выбирай корневую папку проекта расширения — в ней непосредственно лежит manifest.json:
+
+~~~text
+E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
+|-- manifest.json        активный manifest
+|-- content.js           единственный подключённый content script
+|-- package.json         тестовая конфигурация
+|-- README.md            документация
+|-- preview.webp         изображение-превью
+|-- preview (1).webp     изображение-превью
+|-- Org - Claude         отдельная вложенная версия v0.3.0
+|-- Документация         документы проекта
+|-- Meta                 реестр решений и контекста
+|-- tests                автоматические тесты и fixtures
+~~~
+
+Это не конфликтует. Браузер читает manifest.json из выбранного корня; он не обходит вложенные папки в поисках других manifest-файлов. В активном корневом manifest в content_scripts.js указан только content.js из корня. Поэтому Org - Claude, превью, README, Meta, документация и тесты не загружаются как часть расширения и не исполняются.
+
+Не выбирай Projects, Org - Claude, Документация или tests. Выбирай именно Google-Search-AI-Chat-Organizer. Вложенная Org - Claude/manifest.json относится к отдельной версии v0.3.0 и нужна только как исторический материал.
+
+Официальное правило Chrome: manifest находится в корне выбранного каталога; скрипты, запускаемые на страницах, перечислены в content_scripts: https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world/ ; https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts/.
+
+## Регламент разработки
+
+Каждая крупная веха проходит автоматическую проверку, независимое adversarial review другим ИИ, контролируемые исправления и повторный полный CI до обращения к пользователю. Ручная проверка пользователя — один сводный gate только для реального аккаунта/браузера или продуктового решения, если это блокирует следующую зависимую веху.
+
+Подробно: Документация/Регламент-разработки-и-межнейросетевого-QA.md.
+
+
+## Импорт доступной истории Google AI Mode — v0.5.1 candidate
+
+В панели появилась секция **«Импорт истории»**. Она последовательно открывает подтверждённые stable-ID диалоги через штатный список Google в текущей вкладке и сохраняет локальный текстовый индекс и число реплик пользователя.
+
+- Перед запуском требуется завершённое сканирование истории без неизвестных строк. Q-only записи не становятся диалогами.
+- Импорт обрабатывает один диалог за раз. Очередь, позиция, обработанные элементы и ошибки сохраняются в локальном хранилище. При переносе backup v2 cursor сохраняется, но незавершённый переход, текущий target и старый fingerprint сбрасываются: задача приостанавливается и повторно проверяет чат после восстановления.
+- После перезагрузки вкладки активная задача автоматически возобновляется; кнопку **«Пауза»** можно нажать вручную. После паузы и завершения исходная прокрутка списка восстанавливается.
+- **«Retry»** повторяет только неудачные или частично импортированные диалоги.
+- Перед началом и перед каждым переходом проверяется незавершённый ввод в composer. При найденном черновике импорт останавливается, не переключая чат.
+- Импорт не обращается к приватным API, cookies или сетевым endpoint Google: он читает содержимое открытой Google AI Mode страницы после штатного перехода по stable-ID строке.
+- Импортируются только доступные Google сессии. Удалённые, недоступные и не отображённые Google материалы восстановить таким способом нельзя.
+
+Текущая верхняя граница индекса — 100 000 символов на одну сессию. Старое ограничение в 100 индексированных чатов снято. Добавлено разрешение Manifest V3 `unlimitedStorage` для локального архива; фактическое свободное место диска всё равно ограничено. Внутреннее хранилище остаётся профильно-локальным (`chrome.storage.local`), а не пользовательским путём на диске.
+
+Импортёр — первый шаг MVP, а не завершённый полный sync. Он требует независимого review и live smoke на реальном Google AI Mode DOM; после него остаётся полная автоматическая синхронизация внешних add/rename/continue/delete без ложного удаления.
+
+
+## Источники и метод импорта
+
+Внешний референс LLMnesia описывает тот же общий паттерн безопасного импорта видимой истории: поочерёдно открывать чаты в Google-вкладке, сохранять прогресс, продолжать после прерывания и повторять отдельные медленные/частичные чаты. Это ориентир поведения, не заимствование кода: https://www.llmnesia.com/blog/google-ai-mode-history ; https://www.llmnesia.com/changelog.
+
+Chrome Storage API: `storage.local` имеет стандартную квоту 10 MB, которую расширение может увеличить разрешением `unlimitedStorage`: https://developer.chrome.com/docs/extensions/reference/api/storage.
+
+
+Историческая проверка начального кода v0.5.0 (55/55; до v0.5.1 hardening):
+- Push CI: https://github.com/SarvasGD/Projects/actions/runs/47164335924
+- PR CI: https://github.com/SarvasGD/Projects/actions/runs/47164350100
+- Initial importer code head v0.5.0: f586efd008949bef830639729fe0a4e96c185fd4.
+- v0.5.1 hardening commits: 56ad56ca9bf7666447aa0d998c34df8c6ebfa36c and 6d1c8556184192678fbcdc059b04e1c6bed588fe.
+- Push CI: https://github.com/SarvasGD/Projects/actions/runs/47167751327 — 59/59 DOM + Playwright Chromium passed.
+- PR CI: https://github.com/SarvasGD/Projects/actions/runs/47167765603 — 59/59 DOM + Playwright Chromium passed.
+
+
+### v0.5.1 importer hardening
+
+- Run-generation token invalidates stale async steps immediately on Pause/Resume/Retry; an old pending step cannot click or write after a pause.
+- Importer progress writes return an explicit success result. Navigation and cursor advancement stop if queue/progress or captured chat data could not be saved.
+- A stale pending current key is cleared before programmatic native click. When Google omits a usable content ID/URL, fallback acceptance requires a fresh native-row click for the same stable key plus changed conversation content.
+- Loading state has a bounded wait (25 busy passes); permanently busy pages become failed/retryable instead of looping forever.
+- Texts reaching the 100,000-character extraction limit carry an explicit truncation flag and are not considered fully imported. Existing truncated entries are not silently skipped on the next import.
+- Regression coverage added for in-flight Pause, progress-write failure, transcript-write failure and truncation at the extraction cap.
+
+## v0.6.0 — reconciliation sync checkpoint
+
+Current candidate is v0.6.0. Push CI and PR CI both passed: 66/66 DOM tests and Playwright Chromium.
+
+Implemented: stable-ID add/rename/order reconciliation, active-thread transcript/count refresh after DOM mutations and tab return, cross-tab storage change propagation within one browser profile, restore data epoch to replace stale tabs, and soft-hide for Google-side deletions after two distinct complete observations (minimum 2.2 seconds). Partial/empty/ambiguous scans cancel pending deletion. The same stable ID returning reactivates the prior entry.
+
+Soft-hide retains local text and folder bindings in a hidden recovery state. The acceptance document still marks long-term retention of local text after Google Delete as pending user approval. This is a reversible technical fallback to avoid data loss, not an approved permanent archive policy. There is no browse/purge UI for hidden entries yet.
+
+Limits: no background scraping of closed conversations, no private APIs/cookies/hidden endpoints; cross-tab sync is profile-local, Yandex and Vivaldi remain separate profiles. Independent AI review is pending.
+
+Push CI: https://github.com/SarvasGD/Projects/actions/runs/48176802333
+PR CI: https://github.com/SarvasGD/Projects/actions/runs/48176812639
+
+## Защита current chat ID при SPA-переходах — hardening v0.6.0
+
+Клик по native history row создаёт только временную подсказку stable ID. Пока Google не сменил содержимое транскрипта, старый контент не индексируется под ID новой строки. Если SPA-маршрут сменился без нового стабильного ID, pending-подсказка сбрасывается. Если старый URL/DOM ID конфликтует со свежим кликом, захват ждёт изменения текста и не переносит несовпадающий threadId/URL в новую запись.
+
+Регрессии: обычный клик не меняет current chat до прихода нового transcript; unrelated SPA route change сбрасывает старый pending ID; старый URL ID не заменяет stable ID выбранной строки.
