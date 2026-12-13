@@ -21,17 +21,12 @@ color = Color(0.075, 0.09, 0.11, 1)
 
 [node name="Title" type="Label" parent="."]
 layout_mode = 1
-anchors_preset = 8
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
 offset_left = -220.0
-offset_top = -145.0
+offset_top = 25.0
 offset_right = 220.0
-offset_bottom = -78.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_bottom = 82.0
 theme_override_colors/font_color = Color(0.94, 0.91, 0.83, 1)
 theme_override_font_sizes/font_size = 42
 text = "Chess Keep"
@@ -40,84 +35,81 @@ vertical_alignment = 1
 
 [node name="Subtitle" type="Label" parent="."]
 layout_mode = 1
-anchors_preset = 8
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -260.0
-offset_top = -70.0
-offset_right = 260.0
-offset_bottom = -30.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_left = -280.0
+offset_top = 88.0
+offset_right = 280.0
+offset_bottom = 122.0
 theme_override_colors/font_color = Color(0.68, 0.73, 0.76, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 17
 text = "Тактическая стратегия на основе шахмат"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="StartButton" type="Button" parent="."]
 layout_mode = 1
-anchors_preset = 8
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
 offset_left = -180.0
-offset_top = -5.0
+offset_top = 142.0
 offset_right = 180.0
-offset_bottom = 53.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_font_sizes/font_size = 17
+offset_bottom = 190.0
+theme_override_font_sizes/font_size = 16
 text = "Тестовая расстановка"
 
 [node name="HotseatButton" type="Button" parent="."]
 layout_mode = 1
-anchors_preset = 8
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
 offset_left = -180.0
-offset_top = 66.0
+offset_top = 198.0
 offset_right = 180.0
-offset_bottom = 124.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_font_sizes/font_size = 17
+offset_bottom = 246.0
+theme_override_font_sizes/font_size = 16
 text = "Локальная дуэль (Hotseat)"
+
+[node name="TrainingButton" type="Button" parent="."]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -180.0
+offset_top = 254.0
+offset_right = 180.0
+offset_bottom = 302.0
+theme_override_font_sizes/font_size = 16
+text = "Тренировочный полигон"
+
+[node name="SiegeButton" type="Button" parent="."]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -180.0
+offset_top = 310.0
+offset_right = 180.0
+offset_bottom = 358.0
+theme_override_font_sizes/font_size = 16
+text = "Асинхронная осада"
 
 [node name="DeckBuilderButton" type="Button" parent="."]
 layout_mode = 1
-anchors_preset = 8
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
 offset_left = -180.0
-offset_top = 137.0
+offset_top = 366.0
 offset_right = 180.0
-offset_bottom = 195.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_font_sizes/font_size = 17
+offset_bottom = 414.0
+theme_override_font_sizes/font_size = 16
 text = "Книга Построений"
 
 [node name="ProfilePanel" type="PanelContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
 offset_left = -270.0
-offset_top = 198.0
+offset_top = 430.0
 offset_right = 270.0
-offset_bottom = 348.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_bottom = 600.0
 
 [node name="ProfileMargin" type="MarginContainer" parent="ProfilePanel"]
 layout_mode = 2
