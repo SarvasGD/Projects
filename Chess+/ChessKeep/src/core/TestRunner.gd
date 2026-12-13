@@ -15,7 +15,11 @@ const WinConditionEvaluatorScript = preload("res://src/core/WinConditionEvaluato
 const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
+const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
+const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
+const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
 const STAGE11_TEST_STORAGE_PATH: String = "user://chess_keep_stage11_test_decks.json"
+const STAGE13_TEST_STORAGE_PATH: String = "user://chess_keep_stage13_test_siege.json"
 
 var _passed: int = 0
 var _failed: int = 0
@@ -28,6 +32,11 @@ var _ai_test_elapsed_msec: int = 0
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage13-only"):
+		_test_training_settings_and_asymmetric_bot_setups()
+		_test_siege_storage_and_target_provider_contract()
+		call_deferred("_finish_stage13_tests")
+		return
 	if user_args.has("--stage12-only"):
 		_test_profile_progression_and_persistence()
 		call_deferred("_finish_stage12_tests")
@@ -53,6 +62,12 @@ func _run_stage10_tests() -> void:
 
 func _run_stage11_tests() -> void:
 	_test_deck_storage_roundtrip_and_slots()
+
+
+func _finish_stage13_tests() -> void:
+	print("")
+	print("Chess Keep Stage 13: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
 func _finish_stage12_tests() -> void:
@@ -124,6 +139,124 @@ func _run_all_tests() -> void:
 	_test_deck_storage_roundtrip_and_slots()
 	_test_battle_state_machine_completion()
 	_test_profile_progression_and_persistence()
+	_test_training_settings_and_asymmetric_bot_setups()
+	_test_siege_storage_and_target_provider_contract()
+
+
+func _test_training_settings_and_asymmetric_bot_setups() -> void:
+	var settings: Dictionary = TrainingViewScript.normalize_match_settings({
+		"player_color": "w",
+		"player_moves_limit": 20,
+		"ai_moves_limit": 16,
+		"ai_rating": 2000,
+		"scout_mode": true,
+		"show_fire_lanes": true
+	})
+	_expect(
+		bool(settings.get("ok", false))
+		and int(settings["config"]["player_moves_limit"]) == 20
+		and int(settings["config"]["ai_moves_limit"]) == 16
+		and int(settings["config"]["ai_rating"]) == 2000,
+		"Training configuration accepts the documented 20-vs-16 scout scenario."
+	)
+	var invalid_settings: Dictionary = TrainingViewScript.normalize_match_settings({
+		"player_color": "b",
+		"player_moves_limit": 20,
+		"ai_moves_limit": 54,
+		"ai_rating": 2000
+	})
+	_expect(not bool(invalid_settings.get("ok", true)), "Training rejects an AI handicap above 36.")
+
+	var director = BotDirectorScript.new()
+	var white_bot: Dictionary = director.build_setup("w", 16, false, null, 13013)
+	var black_bot: Dictionary = director.build_setup("b", 16, false, null, 13014)
+	_expect(
+		bool(white_bot.get("ok", false))
+		and bool(black_bot.get("ok", false))
+		and white_bot["setup"].export_moves_uci().size() == 16
+		and black_bot["setup"].export_moves_uci().size() == 16,
+		"BotDirector can prepare either AI color at the configured training limit."
+	)
+	if not bool(white_bot.get("ok", false)) or not bool(black_bot.get("ok", false)):
+		return
+
+	var white_player_board = BoardModelScript.new()
+	var black_player_board = BoardModelScript.new()
+	_expect(
+		white_player_board.initialize_side("w")
+		and black_player_board.initialize_side("b"),
+		"Training can initialize a player's half independently of the AI fortress."
+	)
+	for piece in black_bot["setup"].board_model.get_pieces_for_color("b"):
+		var copy = BoardModelScript.PieceInstance.new(
+			piece.id, piece.type_id, piece.color, piece.origin_pos, piece.size
+		)
+		copy.has_moved = piece.has_moved
+		copy.modifiers = piece.modifiers.duplicate()
+		white_player_board.add_piece(copy)
+	for piece in white_bot["setup"].board_model.get_pieces_for_color("w"):
+		var copy = BoardModelScript.PieceInstance.new(
+			piece.id, piece.type_id, piece.color, piece.origin_pos, piece.size
+		)
+		copy.has_moved = piece.has_moved
+		copy.modifiers = piece.modifiers.duplicate()
+		black_player_board.add_piece(copy)
+	var white_training_engine = SetupEngineScript.new("w", white_player_board, 20)
+	var black_training_engine = SetupEngineScript.new("b", black_player_board, 20)
+	_expect(
+		white_training_engine.board_model.get_pieces_for_color("b").size() == 16
+		and black_training_engine.board_model.get_pieces_for_color("w").size() == 16
+		and not white_training_engine.get_legal_moves("w_knight_b1").is_empty()
+		and not black_training_engine.get_legal_moves("b_knight_b8").is_empty(),
+		"Scout visibility can include an opponent setup without corrupting own-side move generation."
+	)
+
+
+func _test_siege_storage_and_target_provider_contract() -> void:
+	if FileAccess.file_exists(STAGE13_TEST_STORAGE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE13_TEST_STORAGE_PATH))
+	var storage = SiegeStorageScript.new(STAGE13_TEST_STORAGE_PATH)
+	var fortress: Dictionary = {
+		"name": "Проверочная крепость",
+		"color": "b",
+		"moves_limit": 4,
+		"moves_sequence": []
+	}
+	_expect(storage.assign_active_fortress(4, fortress), "A valid Black setup can be assigned to its handicap slot.")
+	var reloaded = SiegeStorageScript.new(STAGE13_TEST_STORAGE_PATH)
+	var saved: Dictionary = reloaded.get_active_fortress(4)
+	_expect(
+		saved.get("name", "") == "Проверочная крепость"
+		and saved.get("color", "") == "b"
+		and saved.get("moves_limit", 0) == 4,
+		"Active fortress assignments persist and reload."
+	)
+	_expect(
+		not storage.assign_active_fortress(5, fortress)
+		and not storage.assign_active_fortress(4, {
+			"name": "Повреждённая",
+			"color": "b",
+			"moves_limit": 4,
+			"moves_sequence": ["a1a1"]
+		}),
+		"Siege storage rejects mismatched limits and illegal setup sequences."
+	)
+	_expect(
+		not storage.record_raid_result({"target_id": "local-bot", "score": 1.0, "verified_online": false})
+		and storage.get_chronicle().is_empty(),
+		"Unverified local matches cannot enter the ranked raid chronicle."
+	)
+
+	var provider = TargetProviderScript.new()
+	var unavailable: Dictionary = provider.fetch_targets(1000, 4)
+	_expect(
+		not bool(unavailable.get("ok", true))
+		and str(unavailable.get("code", "")) == "network_provider_unavailable",
+		"TargetProvider reports the missing online service instead of inventing opponents."
+	)
+	reloaded = null
+	storage = null
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE13_TEST_STORAGE_PATH))
 
 
 func _test_data_registries_and_standard_position() -> void:
