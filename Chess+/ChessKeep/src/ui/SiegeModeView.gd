@@ -153,7 +153,7 @@ func _build_fortress_page(page: VBoxContainer) -> void:
 
 func _build_raid_page(page: VBoxContainer) -> void:
 	var title := Label.new()
-	title.text = "Подбор трёх соперников"
+	title.text = "Штурм реальных крепостей"
 	title.add_theme_font_size_override("font_size", 18)
 	page.add_child(title)
 	raid_status = Label.new()
@@ -161,7 +161,7 @@ func _build_raid_page(page: VBoxContainer) -> void:
 	raid_status.add_theme_color_override("font_color", Color("#d5b879"))
 	page.add_child(raid_status)
 	var explanation := Label.new()
-	explanation.text = "Осада по правилам GDD требует реальные защитные крепости игроков и подтверждение результата сервером. Локальные боты и вымышленные профили не выдаются за рейтинговые цели."
+	explanation.text = "Сетевой подбор временно недоступен до подключения backend. Рейд будет доступен по трём реальным крепостям игроков с подтверждением результата сервером. Локальные боты и вымышленные профили не выдаются за рейтинговые цели."
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(explanation)
 
