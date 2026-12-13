@@ -3,8 +3,11 @@ extends Control
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const BoardModelScript = preload("res://src/core/BoardModel.gd")
 const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
+const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 
+@onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
+@onready var sidebar: Control = $ContentScroll/MarginContainer/MainLayout/Sidebar
 @onready var name_edit: LineEdit = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/NameEdit
 @onready var color_option: OptionButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ColorOption
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/MovesRow/MovesSpinBox
@@ -46,6 +49,30 @@ func _ready() -> void:
 	_refresh_slots()
 	if not storage.last_error.is_empty():
 		status_label.text = storage.last_error
+	if not get_viewport().size_changed.is_connected(_update_layout):
+		get_viewport().size_changed.connect(_update_layout)
+	_update_layout()
+	ResponsiveLayoutScript.apply_touch_targets(self)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		_update_layout()
+
+
+func _update_layout() -> void:
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var portrait: bool = ResponsiveLayoutScript.is_portrait(viewport_size)
+	main_layout.vertical = portrait
+	main_layout.add_theme_constant_override("separation", 8 if portrait else 20)
+	if portrait:
+		var board_extent: float = maxf(280.0, viewport_size.x - 32.0)
+		board_view.custom_minimum_size = Vector2(board_extent, board_extent)
+		sidebar.custom_minimum_size = Vector2(0.0, 0.0)
+	else:
+		board_view.custom_minimum_size = Vector2(360.0, 420.0)
+		sidebar.custom_minimum_size = Vector2(340.0, 620.0)
+	ResponsiveLayoutScript.apply_touch_targets(self)
 
 
 func _start_setup(color: String, limit: int, moves: Array[String] = []) -> bool:
@@ -184,6 +211,7 @@ func _refresh_slots() -> void:
 			int(deck.get("moves_limit", 0))
 		]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size = Vector2(48.0, 48.0)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_slot_selected.bind(index))
 		slot_list.add_child(button)

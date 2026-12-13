@@ -5,6 +5,7 @@ extends Control
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
+const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 
 var deck_storage
 var siege_storage
@@ -21,6 +22,9 @@ var chronicle_list: VBoxContainer
 var target_list: VBoxContainer
 var scout_check: CheckBox
 var current_targets: Array[Dictionary] = []
+var _root_margin: MarginContainer
+var _main_layout: VBoxContainer
+var _assign_row: BoxContainer
 
 
 func _ready() -> void:
@@ -32,6 +36,10 @@ func _ready() -> void:
 	_refresh_fortress_tab()
 	_refresh_raid_tab()
 	_refresh_chronicle_tab()
+	if not get_viewport().size_changed.is_connected(_update_layout):
+		get_viewport().size_changed.connect(_update_layout)
+	_update_layout()
+	ResponsiveLayoutScript.apply_touch_targets(self)
 
 
 func _build_interface() -> void:
@@ -41,19 +49,26 @@ func _build_interface() -> void:
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	add_child(margin)
+	_root_margin = MarginContainer.new()
+	_root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root_margin.add_theme_constant_override("margin_left", 24)
+	_root_margin.add_theme_constant_override("margin_right", 24)
+	_root_margin.add_theme_constant_override("margin_top", 20)
+	_root_margin.add_theme_constant_override("margin_bottom", 20)
+	add_child(_root_margin)
 
-	var layout := VBoxContainer.new()
-	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	layout.add_theme_constant_override("separation", 10)
-	margin.add_child(layout)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_root_margin.add_child(scroll)
+
+	_main_layout = VBoxContainer.new()
+	_main_layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_main_layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_main_layout.add_theme_constant_override("separation", 10)
+	scroll.add_child(_main_layout)
+	var layout: VBoxContainer = _main_layout
 
 	var title := Label.new()
 	title.text = "Асинхронная Осада"
@@ -115,26 +130,49 @@ func _build_interface() -> void:
 	actions.add_child(training)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		_update_layout()
+
+
+func _update_layout() -> void:
+	if _root_margin == null or _assign_row == null:
+		return
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var portrait: bool = ResponsiveLayoutScript.is_portrait(viewport_size)
+	var horizontal_inset: int = 8 if portrait else 24
+	var vertical_inset: int = 12 if portrait else 20
+	_root_margin.add_theme_constant_override("margin_left", horizontal_inset)
+	_root_margin.add_theme_constant_override("margin_right", horizontal_inset)
+	_root_margin.add_theme_constant_override("margin_top", vertical_inset)
+	_root_margin.add_theme_constant_override("margin_bottom", vertical_inset)
+	_main_layout.custom_minimum_size.x = maxf(280.0, viewport_size.x - horizontal_inset * 2.0 - 8.0) if portrait else 0.0
+	_assign_row.vertical = portrait
+	ResponsiveLayoutScript.apply_touch_targets(self)
+
+
 func _build_fortress_page(page: VBoxContainer) -> void:
 	var intro := Label.new()
 	intro.text = "Назначьте сохранённое построение Чёрных защитой для каждого достигнутого лимита."
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(intro)
 
-	var assign_row := HBoxContainer.new()
-	page.add_child(assign_row)
+	_assign_row = HBoxContainer.new()
+	page.add_child(_assign_row)
 	limit_option = OptionButton.new()
-	limit_option.custom_minimum_size.x = 130
+	limit_option.custom_minimum_size = Vector2(0, 48)
+	limit_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	limit_option.item_selected.connect(_on_fortress_limit_selected)
-	assign_row.add_child(limit_option)
+	_assign_row.add_child(limit_option)
 	deck_option = OptionButton.new()
 	deck_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	assign_row.add_child(deck_option)
+	_assign_row.add_child(deck_option)
 	var assign_button := Button.new()
 	assign_button.text = "Назначить"
-	assign_button.custom_minimum_size = Vector2(160, 44)
+	assign_button.custom_minimum_size = Vector2(0, 48)
+	assign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	assign_button.pressed.connect(_assign_selected_fortress)
-	assign_row.add_child(assign_button)
+	_assign_row.add_child(assign_button)
 
 	fortress_status = Label.new()
 	fortress_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -316,7 +354,7 @@ func _add_target_card(target: Dictionary) -> void:
 
 	var attack := Button.new()
 	attack.text = "Начать штурм"
-	attack.custom_minimum_size.y = 40
+	attack.custom_minimum_size = Vector2(0, 48)
 	attack.pressed.connect(_start_raid.bind(target.duplicate(true)))
 	content.add_child(attack)
 

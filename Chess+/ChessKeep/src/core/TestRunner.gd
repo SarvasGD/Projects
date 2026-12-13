@@ -18,6 +18,7 @@ const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
 const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
+const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 const STAGE11_TEST_STORAGE_PATH: String = "user://chess_keep_stage11_test_decks.json"
 const STAGE13_TEST_STORAGE_PATH: String = "user://chess_keep_stage13_test_siege.json"
 
@@ -32,6 +33,9 @@ var _ai_test_elapsed_msec: int = 0
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage14-only"):
+		call_deferred("_run_stage14_ui_smoke_test", true)
+		return
 	if user_args.has("--stage13-only"):
 		_test_training_settings_and_asymmetric_bot_setups()
 		_test_siege_storage_and_target_provider_contract()
@@ -1613,8 +1617,9 @@ func _run_ai_thread_smoke_test() -> void:
 	await _run_stage10_ui_smoke_test(false)
 	await _run_stage11_ui_smoke_test(false)
 	await _run_stage13_ui_smoke_test(false)
+	await _run_stage14_ui_smoke_test(false)
 	print("")
-	print("Chess Keep regression through Stage 13: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep regression through Stage 14: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
@@ -2201,6 +2206,136 @@ func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:
 
 	if finish_stage13:
 		_finish_stage13_tests()
+
+
+func _finish_stage14_tests() -> void:
+	print("")
+	print("Chess Keep Stage 14 UI: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _run_stage14_ui_smoke_test(finish_stage14: bool = true) -> void:
+	var original_window_size: Vector2i = get_root().size
+	get_root().size = Vector2i(390, 844)
+	await process_frame
+	var portrait_size: Vector2 = get_root().size
+	_expect(
+		ResponsiveLayoutScript.is_portrait(portrait_size)
+		and not ResponsiveLayoutScript.is_portrait(Vector2(1280.0, 720.0)),
+		"Responsive breakpoint distinguishes portrait mobile and landscape desktop viewports."
+	)
+
+	var menu_scene: PackedScene = load("res://src/ui/MainMenu.tscn")
+	var deck_scene: PackedScene = load("res://src/ui/DeckBuilderView.tscn")
+	var training_scene: PackedScene = load("res://src/ui/TrainingView.tscn")
+	var siege_scene: PackedScene = load("res://src/ui/SiegeModeView.tscn")
+	var match_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
+	_expect(
+		menu_scene != null and deck_scene != null and training_scene != null
+		and siege_scene != null and match_scene != null,
+		"All five Stage 14 screens load as PackedScenes."
+	)
+	if menu_scene == null or deck_scene == null or training_scene == null or siege_scene == null or match_scene == null:
+		get_root().size = original_window_size
+		if finish_stage14:
+			_finish_stage14_tests()
+		return
+
+	var menu = menu_scene.instantiate()
+	get_root().add_child(menu)
+	await process_frame
+	menu._update_layout()
+	var menu_bounds_ok: bool = (
+		menu.get_node("Title").position.x >= 0.0
+		and menu.get_node("Title").position.x + menu.get_node("Title").size.x <= menu.get_viewport_rect().size.x + 1.0
+		and menu.get_node("ProfilePanel").position.x >= 0.0
+		and menu.get_node("ProfilePanel").position.x + menu.get_node("ProfilePanel").size.x <= menu.get_viewport_rect().size.x + 1.0
+	)
+	_expect(menu_bounds_ok and _touch_targets_are_compliant(menu), "Main menu fits the portrait viewport and its buttons meet 48×48 touch targets.")
+	menu.queue_free()
+	await process_frame
+
+	var deck = deck_scene.instantiate()
+	get_root().add_child(deck)
+	await process_frame
+	deck._update_layout()
+	_expect(
+		deck.main_layout.vertical
+		and deck.sidebar.custom_minimum_size.x == 0.0
+		and deck.board_view.custom_minimum_size.x <= deck.get_viewport_rect().size.x
+		and _touch_targets_are_compliant(deck),
+		"Deck Builder stacks the board and controls on mobile without undersized buttons."
+	)
+	deck.queue_free()
+	await process_frame
+
+	var training = training_scene.instantiate()
+	get_root().add_child(training)
+	await process_frame
+	training._update_layout()
+	_expect(
+		training._color_row.vertical
+		and training._actions_row.vertical
+		and training._content_layout.custom_minimum_size.x <= training.get_viewport_rect().size.x
+		and _touch_targets_are_compliant(training),
+		"Training adapts its option and action rows to portrait and preserves touch targets."
+	)
+	training.queue_free()
+	await process_frame
+
+	var siege = siege_scene.instantiate()
+	get_root().add_child(siege)
+	await process_frame
+	siege._update_layout()
+	_expect(
+		siege._assign_row.vertical
+		and siege.get_node_or_null("MarginContainer/ScrollContainer") != null
+		and _touch_targets_are_compliant(siege),
+		"Siege uses a scrollable portrait layout and touch-sized controls."
+	)
+	siege.queue_free()
+	await process_frame
+
+	var screen = match_scene.instantiate()
+	get_root().add_child(screen)
+	await process_frame
+	screen._update_layout()
+	var mobile_layout_ok: bool = (
+		screen.main_layout.vertical
+		and screen._responsive_hud.visible
+		and screen.tempo_label.get_parent() == screen._responsive_hud_row
+		and screen.board_view.custom_minimum_size.x <= screen.get_viewport_rect().size.x
+		and _touch_targets_are_compliant(screen)
+	)
+	get_root().size = Vector2i(1280, 720)
+	await process_frame
+	screen._update_layout()
+	var desktop_restore_ok: bool = (
+		not screen.main_layout.vertical
+		and not screen._responsive_hud.visible
+		and screen.tempo_label.get_parent() == screen.sidebar_contents
+	)
+	_expect(mobile_layout_ok and desktop_restore_ok, "Match switches to a mobile HUD/board stack and restores the desktop sidebar after rotation.")
+	screen.queue_free()
+	await process_frame
+
+	get_root().size = original_window_size
+	await process_frame
+	if finish_stage14:
+		_finish_stage14_tests()
+
+
+func _touch_targets_are_compliant(root: Node) -> bool:
+	if root is BaseButton:
+		var button: BaseButton = root as BaseButton
+		if button.custom_minimum_size.x < 48.0 or button.custom_minimum_size.y < 48.0:
+			return false
+	for child in root.get_children():
+		if not _touch_targets_are_compliant(child):
+			return false
+	return true
+
+
 
 
 func _test_battle_state_machine_completion() -> void:

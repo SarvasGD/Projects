@@ -11,8 +11,11 @@ const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
+const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
+@onready var sidebar: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar
+@onready var sidebar_contents: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
 @onready var color_option: OptionButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ColorOption
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/MovesRow/MovesSpinBox
@@ -68,6 +71,8 @@ var promotion_option: OptionButton
 var result_dialog: AcceptDialog
 var pending_promotion_piece_id: String = ""
 var pending_promotion_move: Dictionary = {}
+var _responsive_hud: PanelContainer
+var _responsive_hud_row: HBoxContainer
 
 var hotseat_mode: bool = false
 var active_color: String = "w"
@@ -115,6 +120,10 @@ func _ready() -> void:
 	handover_button.pressed.connect(_on_handover_continue_pressed)
 	fire_lanes_button.toggled.connect(_on_fire_lanes_toggled)
 	_create_battle_dialogs()
+	_setup_responsive_hud()
+	if not get_viewport().size_changed.is_connected(_update_layout):
+		get_viewport().size_changed.connect(_update_layout)
+	ResponsiveLayoutScript.apply_touch_targets(self)
 
 	var root: Window = get_tree().root
 	training_mode = root.has_meta("chess_keep_training_config")
@@ -219,7 +228,57 @@ func _exit_tree() -> void:
 
 
 func _update_layout() -> void:
-	main_layout.vertical = size.x < size.y * 1.05
+	if _responsive_hud == null:
+		return
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var portrait: bool = ResponsiveLayoutScript.is_portrait(viewport_size)
+	main_layout.vertical = portrait
+	main_layout.add_theme_constant_override("separation", 8 if portrait else 20)
+	_responsive_hud.visible = portrait
+
+	if portrait:
+		var board_extent: float = maxf(280.0, viewport_size.x - 24.0)
+		board_view.custom_minimum_size = Vector2(board_extent, board_extent)
+		sidebar.custom_minimum_size = Vector2(0.0, 0.0)
+		if tempo_label.get_parent() != _responsive_hud_row:
+			tempo_label.reparent(_responsive_hud_row, false)
+		if blitz_panel.get_parent() != _responsive_hud_row:
+			blitz_panel.reparent(_responsive_hud_row, false)
+	else:
+		board_view.custom_minimum_size = Vector2(340.0, 340.0)
+		sidebar.custom_minimum_size = Vector2(292.0, 520.0)
+		if tempo_label.get_parent() != sidebar_contents:
+			tempo_label.reparent(sidebar_contents, false)
+			sidebar_contents.move_child(tempo_label, 2)
+		if blitz_panel.get_parent() != sidebar_contents:
+			blitz_panel.reparent(sidebar_contents, false)
+			sidebar_contents.move_child(blitz_panel, 6)
+
+	var handover_card: Control = get_node_or_null("HandoverOverlay/CenterContainer/HandoverCard")
+	if handover_card != null:
+		handover_card.custom_minimum_size = Vector2(minf(420.0, maxf(280.0, viewport_size.x - 32.0)), 220.0)
+	var handover_title_control: Control = get_node_or_null("HandoverOverlay/CenterContainer/HandoverCard/HandoverContents/HandoverTitle")
+	if handover_title_control != null:
+		handover_title_control.custom_minimum_size.x = 0.0
+	if promotion_dialog != null:
+		var dialog_width: int = mini(340, maxi(280, int(viewport_size.x - 24.0)))
+		promotion_dialog.size = Vector2i(dialog_width, 190)
+		promotion_dialog.min_size = Vector2i(dialog_width, 190)
+	ResponsiveLayoutScript.apply_touch_targets(self)
+
+
+func _setup_responsive_hud() -> void:
+	_responsive_hud = PanelContainer.new()
+	_responsive_hud.name = "ResponsiveHUD"
+	_responsive_hud.visible = false
+	_responsive_hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_responsive_hud.custom_minimum_size = Vector2(0.0, 48.0)
+	_responsive_hud_row = HBoxContainer.new()
+	_responsive_hud_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_responsive_hud_row.add_theme_constant_override("separation", 8)
+	_responsive_hud.add_child(_responsive_hud_row)
+	main_layout.add_child(_responsive_hud)
+	main_layout.move_child(_responsive_hud, 0)
 
 
 func _create_session() -> void:
@@ -512,6 +571,7 @@ func _refresh_deck_quick_panel() -> void:
 				int(deck.get("moves_limit", 0))
 			]
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.custom_minimum_size = Vector2(48.0, 48.0)
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.pressed.connect(_on_quick_deck_selected.bind(index))
 			deck_quick_list.add_child(button)
@@ -726,7 +786,7 @@ func _make_history_button(label_text: String, step_index: int) -> Button:
 	button.text = label_text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size.y = 34.0
+	button.custom_minimum_size = Vector2(48.0, 48.0)
 	button.pressed.connect(_on_history_step_selected.bind(step_index))
 	return button
 
@@ -1188,7 +1248,7 @@ func _create_battle_dialogs() -> void:
 	promotion_option.add_item("Слон", 2)
 	promotion_option.add_item("Конь", 3)
 	promotion_option.select(0)
-	promotion_option.custom_minimum_size = Vector2(280, 38)
+	promotion_option.custom_minimum_size = Vector2(0, 48)
 	promotion_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	promotion_layout.add_child(promotion_option)
 
@@ -1228,7 +1288,7 @@ func _on_battle_square_clicked(position: Vector2i) -> void:
 				pending_promotion_piece_id = selected_piece_id
 				pending_promotion_move = move.duplicate(true)
 				promotion_option.select(0)
-				promotion_dialog.popup_centered(Vector2i(340, 190))
+				promotion_dialog.popup_centered(promotion_dialog.size)
 			else:
 				_commit_battle_move(selected_piece_id, position, "queen")
 			return
@@ -1363,10 +1423,13 @@ func _refresh_battle_clock() -> void:
 	if battle_engine == null:
 		return
 	blitz_panel.visible = not battle_engine.is_game_over
-	blitz_label.text = "Белые %s  |  Чёрные %s  ·  +2 с/ход" % [
-		_format_clock(battle_engine.get_clock_seconds("w")),
-		_format_clock(battle_engine.get_clock_seconds("b"))
-	]
+	var white_clock: String = _format_clock(battle_engine.get_clock_seconds("w"))
+	var black_clock: String = _format_clock(battle_engine.get_clock_seconds("b"))
+	blitz_label.text = (
+		"Б %s · Ч %s" % [white_clock, black_clock]
+		if ResponsiveLayoutScript.is_portrait(get_viewport_rect().size)
+		else "Белые %s  |  Чёрные %s  ·  +2 с/ход" % [white_clock, black_clock]
+	)
 	tempo_label.text = "Ход: %s" % (
 		"Белые" if battle_engine.side_to_move == "w" else "Чёрные"
 	)

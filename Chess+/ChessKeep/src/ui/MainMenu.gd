@@ -1,5 +1,7 @@
 extends Control
 
+const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
+
 ## Entry point for the Phase 1 setup screen and local Hotseat flow.
 
 @onready var profile_rating_label: Label = $ProfilePanel/ProfileMargin/ProfileContent/RatingLabel
@@ -28,6 +30,50 @@ func _ready() -> void:
 	if not ProfileManager.profile_updated.is_connected(_refresh_profile):
 		ProfileManager.profile_updated.connect(_refresh_profile)
 	_refresh_profile()
+	if not get_viewport().size_changed.is_connected(_update_layout):
+		get_viewport().size_changed.connect(_update_layout)
+	_update_layout()
+	ResponsiveLayoutScript.apply_touch_targets(self)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		_update_layout()
+
+
+func _update_layout() -> void:
+	var viewport_size: Vector2 = get_viewport_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	var content_width: float = minf(560.0, viewport_size.x - 16.0)
+	content_width = maxf(280.0, content_width)
+	var left: float = (viewport_size.x - content_width) * 0.5
+	var total_height: float = 572.0
+	var top: float = maxf(8.0, (viewport_size.y - total_height) * 0.5)
+	_set_menu_rect($Title as Control, left, top, content_width, 54.0)
+	_set_menu_rect($Subtitle as Control, left, top + 62.0, content_width, 38.0)
+
+	var buttons: Array[Control] = [
+		$StartButton as Control,
+		$HotseatButton as Control,
+		$TrainingButton as Control,
+		$SiegeButton as Control,
+		$DeckBuilderButton as Control
+	]
+	for index in range(buttons.size()):
+		_set_menu_rect(buttons[index], left, top + 112.0 + index * 54.0, content_width, 48.0)
+
+	_set_menu_rect($ProfilePanel as Control, left, top + 388.0, content_width, 184.0)
+	profile_plateau_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	profile_progress_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	profile_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ResponsiveLayoutScript.apply_touch_targets(self)
+
+
+func _set_menu_rect(control: Control, left: float, top: float, width: float, height: float) -> void:
+	control.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	control.position = Vector2(left, top)
+	control.size = Vector2(width, height)
 
 
 func _refresh_profile() -> void:
