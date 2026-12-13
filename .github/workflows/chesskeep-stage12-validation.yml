@@ -8,6 +8,7 @@ on:
       - "Chess+/ChessKeep/src/storage/ProfileManager.gd"
       - "Chess+/ChessKeep/src/core/TestRunner.gd"
       - "Chess+/ChessKeep/src/core/Constants.gd"
+      - "Chess+/ChessKeep/docs/STAGE12_VALIDATION.md"
       - ".github/workflows/chesskeep-stage12-validation.yml"
   pull_request:
     branches:
