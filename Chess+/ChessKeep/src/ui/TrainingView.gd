@@ -3,6 +3,7 @@ extends Control
 ## Offline training configuration. No rating or handicap progression is awarded here.
 
 const MatchScreenPath: String = "res://src/ui/MatchScreen.tscn"
+const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 
 var player_color_option: OptionButton
 var player_moves_slider: HSlider
@@ -14,6 +15,11 @@ var ai_rating_value: Label
 var scout_check: CheckBox
 var fire_lanes_check: CheckBox
 var status_label: Label
+var margin_container: MarginContainer
+var scroll_container: ScrollContainer
+var layout_container: VBoxContainer
+var color_row_container: BoxContainer
+var actions_container: BoxContainer
 
 
 static func normalize_match_settings(settings: Dictionary) -> Dictionary:
@@ -44,6 +50,9 @@ static func normalize_match_settings(settings: Dictionary) -> Dictionary:
 
 func _ready() -> void:
 	_build_interface()
+	get_viewport().size_changed.connect(_update_layout)
+	_update_layout()
+	ResponsiveLayoutScript.apply_touch_targets(self)
 
 
 func _build_interface() -> void:
@@ -53,56 +62,56 @@ func _build_interface() -> void:
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	add_child(margin)
+	margin_container = MarginContainer.new()
+	margin_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin_container.add_theme_constant_override("margin_left", 24)
+	margin_container.add_theme_constant_override("margin_right", 24)
+	margin_container.add_theme_constant_override("margin_top", 20)
+	margin_container.add_theme_constant_override("margin_bottom", 20)
+	add_child(margin_container)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	margin.add_child(scroll)
+	scroll_container = ScrollContainer.new()
+	scroll_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin_container.add_child(scroll_container)
 
-	var layout := VBoxContainer.new()
-	layout.custom_minimum_size.x = 520
-	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layout.add_theme_constant_override("separation", 12)
-	scroll.add_child(layout)
+	layout_container = VBoxContainer.new()
+	layout_container.custom_minimum_size.x = 520
+	layout_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout_container.add_theme_constant_override("separation", 12)
+	scroll_container.add_child(layout_container)
 
 	var title := Label.new()
 	title.text = "Тренировочный полигон"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color("#f0dfb8"))
-	layout.add_child(title)
+	layout_container.add_child(title)
 
 	var subtitle := Label.new()
 	subtitle.text = "Офлайн-матч против ИИ. Настройки тренировки не меняют рейтинг и прогрессию."
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_color_override("font_color", Color("#b8c2ca"))
-	layout.add_child(subtitle)
+	layout_container.add_child(subtitle)
 
 	var settings_panel := PanelContainer.new()
-	layout.add_child(settings_panel)
+	layout_container.add_child(settings_panel)
 	var settings_layout := VBoxContainer.new()
 	settings_layout.add_theme_constant_override("separation", 14)
 	settings_panel.add_child(settings_layout)
 
-	var color_row := HBoxContainer.new()
-	settings_layout.add_child(color_row)
+	color_row_container = HBoxContainer.new()
+	settings_layout.add_child(color_row_container)
 	var color_label := Label.new()
 	color_label.text = "Цвет игрока"
 	color_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	color_row.add_child(color_label)
+	color_row_container.add_child(color_label)
 	player_color_option = OptionButton.new()
 	player_color_option.add_item("Белые", 0)
 	player_color_option.add_item("Чёрные", 1)
 	player_color_option.custom_minimum_size.x = 170
-	color_row.add_child(player_color_option)
+	color_row_container.add_child(player_color_option)
 
 	player_moves_slider = _add_slider_row(settings_layout, "Ходы игрока", 4, 54, 1, 20)
 	player_moves_value = _last_value_label
@@ -118,9 +127,9 @@ func _build_interface() -> void:
 	fire_lanes_check.text = "Включить подсветку прострелов в Фазе 1"
 	settings_layout.add_child(fire_lanes_check)
 
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 10)
-	layout.add_child(actions)
+	actions_container = HBoxContainer.new()
+	actions_container.add_theme_constant_override("separation", 10)
+	layout_container.add_child(actions_container)
 	var back_button := Button.new()
 	back_button.text = "В меню"
 	back_button.custom_minimum_size = Vector2(0, 48)
@@ -128,19 +137,19 @@ func _build_interface() -> void:
 	back_button.pressed.connect(func() -> void:
 		get_tree().change_scene_to_file("res://src/ui/MainMenu.tscn")
 	)
-	actions.add_child(back_button)
+	actions_container.add_child(back_button)
 	var start_button := Button.new()
 	start_button.text = "Начать тренировку"
 	start_button.custom_minimum_size = Vector2(0, 48)
 	start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_button.pressed.connect(_start_training)
-	actions.add_child(start_button)
+	actions_container.add_child(start_button)
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Color("#d5b879"))
-	layout.add_child(status_label)
+	layout_container.add_child(status_label)
 
 	player_moves_slider.value_changed.connect(func(value: float) -> void:
 		player_moves_value.text = str(int(value)) + " ходов"
@@ -151,6 +160,22 @@ func _build_interface() -> void:
 	ai_rating_slider.value_changed.connect(func(value: float) -> void:
 		ai_rating_value.text = str(int(value)) + " Эло"
 	)
+
+
+func _update_layout() -> void:
+	var viewport_size: Vector2 = get_viewport_rect().size
+	if size.x > 0.0 and size.y > 0.0:
+		viewport_size = size
+	var portrait: bool = ResponsiveLayoutScript.is_portrait(viewport_size)
+	layout_container.custom_minimum_size.x = maxf(240.0, minf(520.0, viewport_size.x - 32.0))
+	color_row_container.vertical = portrait
+	actions_container.vertical = portrait
+	player_color_option.custom_minimum_size = Vector2(0.0 if portrait else 170.0, 48.0)
+	margin_container.add_theme_constant_override("margin_left", 12 if portrait else 24)
+	margin_container.add_theme_constant_override("margin_right", 12 if portrait else 24)
+	margin_container.add_theme_constant_override("margin_top", 12 if portrait else 20)
+	margin_container.add_theme_constant_override("margin_bottom", 12 if portrait else 20)
+	ResponsiveLayoutScript.apply_touch_targets(self)
 
 
 var _last_value_label: Label
@@ -171,7 +196,7 @@ func _add_slider_row(parent: VBoxContainer, title_text: String, minimum: float, 
 	slider.step = step_value
 	slider.value = initial
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.custom_minimum_size.y = 28
+	slider.custom_minimum_size.y = 36
 	controls.add_child(slider)
 	_last_value_label = Label.new()
 	_last_value_label.custom_minimum_size.x = 90

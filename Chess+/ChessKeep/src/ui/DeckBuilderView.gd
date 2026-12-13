@@ -3,8 +3,13 @@ extends Control
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const BoardModelScript = preload("res://src/core/BoardModel.gd")
 const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
+const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 
+@onready var content_scroll: ScrollContainer = $ContentScroll
+@onready var margin_container: MarginContainer = $ContentScroll/MarginContainer
+@onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
+@onready var sidebar: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar
 @onready var name_edit: LineEdit = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/NameEdit
 @onready var color_option: OptionButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ColorOption
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/MovesRow/MovesSpinBox
@@ -42,10 +47,47 @@ func _ready() -> void:
 	$ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/CodeActions/ExportButton.pressed.connect(_on_export_pressed)
 	$ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/CodeActions/ImportButton.pressed.connect(_on_import_pressed)
 	$ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/BackButton.pressed.connect(_on_back_pressed)
+	get_viewport().size_changed.connect(_update_layout)
+	_update_layout()
+	ResponsiveLayoutScript.apply_touch_targets(self)
 	_start_setup(active_color, int(moves_spin_box.value))
 	_refresh_slots()
 	if not storage.last_error.is_empty():
 		status_label.text = storage.last_error
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		_update_layout()
+
+
+func _update_layout() -> void:
+	var viewport_size: Vector2 = get_viewport_rect().size
+	if size.x > 0.0 and size.y > 0.0:
+		viewport_size = size
+	var portrait: bool = ResponsiveLayoutScript.is_portrait(viewport_size)
+	main_layout.vertical = portrait
+	content_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	if portrait:
+		var board_side: float = maxf(280.0, viewport_size.x - 48.0)
+		board_view.custom_minimum_size = Vector2(board_side, board_side)
+		board_view.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		sidebar.custom_minimum_size = Vector2(0.0, 580.0)
+		sidebar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		margin_container.add_theme_constant_override("margin_left", 8)
+		margin_container.add_theme_constant_override("margin_right", 8)
+		margin_container.add_theme_constant_override("margin_top", 8)
+		margin_container.add_theme_constant_override("margin_bottom", 8)
+	else:
+		board_view.custom_minimum_size = Vector2(360.0, 420.0)
+		board_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sidebar.custom_minimum_size = Vector2(340.0, 620.0)
+		sidebar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		margin_container.add_theme_constant_override("margin_left", 12)
+		margin_container.add_theme_constant_override("margin_right", 12)
+		margin_container.add_theme_constant_override("margin_top", 12)
+		margin_container.add_theme_constant_override("margin_bottom", 12)
+	ResponsiveLayoutScript.apply_touch_targets(self)
 
 
 func _start_setup(color: String, limit: int, moves: Array[String] = []) -> bool:
@@ -185,6 +227,7 @@ func _refresh_slots() -> void:
 		]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = 48.0
 		button.pressed.connect(_on_slot_selected.bind(index))
 		slot_list.add_child(button)
 	$ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/SlotsTitle.text = (
