@@ -1,8 +1,8 @@
 extends RefCounted
 class_name SiegeStorage
 
-## Local assignment of the player's saved Black fortress to each unlocked handicap level.
-## Actual raid results are accepted only from a provider that marks them as verified online.
+## Local player fortress assignments and the last 20 locally completed AI raids.
+## Online results remain a separate future source and must be server-verified.
 
 const DEFAULT_PATH: String = "user://siege.json"
 const SCHEMA_VERSION: int = 1
@@ -45,7 +45,16 @@ func load_storage() -> bool:
 
 	var history: Array[Dictionary] = []
 	for entry in raw_chronicle:
-		if entry is Dictionary and bool(entry.get("verified_online", false)):
+		if not entry is Dictionary:
+			continue
+		var source: String = str(entry.get("source", ""))
+		var score: float = float(entry.get("score", -1.0))
+		var valid_source: bool = source == "local_ai" or bool(entry.get("verified_online", false))
+		if (
+			valid_source
+			and not str(entry.get("target_id", "")).is_empty()
+			and (score == 0.0 or score == 0.5 or score == 1.0)
+		):
 			history.append(entry.duplicate(true))
 	_fortresses = loaded
 	_chronicle = history.slice(maxi(0, history.size() - 20))
@@ -92,12 +101,22 @@ func remove_active_fortress(move_limit: int) -> bool:
 	return true
 
 
-## Local history intentionally ignores unverified/simulated matches.
+## Local AI matches are stored honestly as local_ai, never as verified_online.
 func record_raid_result(entry: Dictionary) -> bool:
-	if not bool(entry.get("verified_online", false)):
-		return _fail("В хронику можно записывать только подтверждённые сервером рейды.")
-	if str(entry.get("target_id", "")).is_empty() or not entry.has("score"):
-		return _fail("В результате рейда отсутствует идентификатор цели или исход.")
+	last_error = ""
+	var source: String = str(entry.get("source", ""))
+	var score: float = float(entry.get("score", -1.0))
+	var valid_source: bool = source == "local_ai" or (
+		source == "online" and bool(entry.get("verified_online", false))
+	)
+	if not valid_source:
+		return _fail("Для локального рейда нужен source=local_ai; онлайн-результат требует серверного подтверждения.")
+	if (
+		str(entry.get("target_id", "")).is_empty()
+		or (score != 0.0 and score != 0.5 and score != 1.0)
+	):
+		return _fail("В результате рейда отсутствует идентификатор цели или корректный исход.")
+
 	var previous: Array[Dictionary] = _chronicle.duplicate(true)
 	_chronicle.append(entry.duplicate(true))
 	if _chronicle.size() > 20:
