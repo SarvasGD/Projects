@@ -18,7 +18,6 @@ const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
 const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
-const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 const STAGE11_TEST_STORAGE_PATH: String = "user://chess_keep_stage11_test_decks.json"
 const STAGE13_TEST_STORAGE_PATH: String = "user://chess_keep_stage13_test_siege.json"
 
@@ -33,10 +32,6 @@ var _ai_test_elapsed_msec: int = 0
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
-	if user_args.has("--stage14-only"):
-		_test_responsive_layout_contracts()
-		call_deferred("_run_stage14_ui_smoke_test", true)
-		return
 	if user_args.has("--stage13-only"):
 		_test_training_settings_and_asymmetric_bot_setups()
 		_test_siege_storage_and_target_provider_contract()
@@ -69,26 +64,10 @@ func _run_stage11_tests() -> void:
 	_test_deck_storage_roundtrip_and_slots()
 
 
-func _finish_stage14_tests() -> void:
-	print("")
-	print("Chess Keep Stage 14: %d passed, %d failed." % [_passed, _failed])
-	call_deferred("quit", 0 if _failed == 0 else 1)
-
-
 func _finish_stage13_tests() -> void:
 	print("")
 	print("Chess Keep Stage 13: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
-
-
-func _test_responsive_layout_contracts() -> void:
-	_expect(ResponsiveLayoutScript.is_portrait(Vector2(390.0, 844.0)), "Responsive layout detects portrait orientation.")
-	_expect(not ResponsiveLayoutScript.is_portrait(Vector2(1280.0, 720.0)), "Responsive layout detects landscape orientation.")
-	var touch_button := Button.new()
-	touch_button.custom_minimum_size = Vector2(24.0, 32.0)
-	ResponsiveLayoutScript.apply_touch_targets(touch_button)
-	_expect(touch_button.custom_minimum_size.x >= 48.0 and touch_button.custom_minimum_size.y >= 48.0, "Interactive buttons receive a minimum 48x48 touch target.")
-	touch_button.free()
 
 
 func _finish_stage12_tests() -> void:
@@ -1474,9 +1453,8 @@ func _run_ai_thread_smoke_test() -> void:
 	await _run_stage10_ui_smoke_test(false)
 	await _run_stage11_ui_smoke_test(false)
 	await _run_stage13_ui_smoke_test(false)
-	await _run_stage14_ui_smoke_test(false)
 	print("")
-	print("Chess Keep regression through Stage 14: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep regression through Stage 13: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
@@ -1912,61 +1890,6 @@ func _run_stage11_ui_smoke_test(finish_stage11: bool = true) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE11_TEST_STORAGE_PATH))
 	if finish_stage11:
 		_finish_stage11_tests()
-
-
-func _run_stage14_ui_smoke_test(finish_stage14: bool = true) -> void:
-	var menu = load("res://src/ui/MainMenu.tscn").instantiate()
-	var match_scene = load("res://src/ui/MatchScreen.tscn").instantiate()
-	var deck = load("res://src/ui/DeckBuilderView.tscn").instantiate()
-	var siege = load("res://src/ui/SiegeModeView.tscn").instantiate()
-	var training = load("res://src/ui/TrainingView.tscn").instantiate()
-	get_root().add_child(menu)
-	await process_frame
-	menu.size = Vector2(390.0, 844.0)
-	menu._update_responsive_layout()
-	_expect(menu.get_node("ProfilePanel").offset_right - menu.get_node("ProfilePanel").offset_left <= 390.0, "Main menu fits a phone-width viewport.")
-	menu.queue_free()
-	await process_frame
-
-	get_root().add_child(deck)
-	await process_frame
-	deck.size = Vector2(390.0, 844.0)
-	deck._update_layout()
-	_expect(deck.main_layout.vertical and deck.board_view.custom_minimum_size.x == deck.board_view.custom_minimum_size.y, "Deck Builder stacks a square board above controls in portrait.")
-	deck.size = Vector2(1280.0, 720.0)
-	deck._update_layout()
-	_expect(not deck.main_layout.vertical, "Deck Builder restores the desktop split layout.")
-	deck.queue_free()
-	await process_frame
-
-	get_root().add_child(siege)
-	await process_frame
-	siege.size = Vector2(390.0, 844.0)
-	siege._update_layout()
-	_expect(siege.assign_row.vertical, "Siege assignment controls stack vertically on portrait screens.")
-	siege.queue_free()
-	await process_frame
-
-	get_root().add_child(training)
-	await process_frame
-	training.size = Vector2(390.0, 844.0)
-	training._update_layout()
-	_expect(training.color_row_container.vertical and training.actions_container.vertical, "Training controls stack vertically on portrait screens.")
-	training.queue_free()
-	await process_frame
-
-	get_root().add_child(match_scene)
-	await process_frame
-	match_scene.size = Vector2(390.0, 844.0)
-	match_scene._update_layout()
-	_expect(match_scene.main_layout.vertical and match_scene.portrait_hud.visible, "Match screen shows portrait HUD and vertical board/sidebar layout.")
-	match_scene.size = Vector2(1280.0, 720.0)
-	match_scene._update_layout()
-	_expect(not match_scene.main_layout.vertical and not match_scene.portrait_hud.visible, "Match screen restores landscape split layout.")
-	match_scene.queue_free()
-	await process_frame
-	if finish_stage14:
-		_finish_stage14_tests()
 
 
 func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:

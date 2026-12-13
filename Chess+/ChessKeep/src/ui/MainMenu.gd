@@ -1,7 +1,5 @@
 extends Control
 
-const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
-
 ## Entry point for the Phase 1 setup screen and local Hotseat flow.
 
 @onready var profile_rating_label: Label = $ProfilePanel/ProfileMargin/ProfileContent/RatingLabel
@@ -30,34 +28,6 @@ func _ready() -> void:
 	if not ProfileManager.profile_updated.is_connected(_refresh_profile):
 		ProfileManager.profile_updated.connect(_refresh_profile)
 	_refresh_profile()
-	get_viewport().size_changed.connect(_update_responsive_layout)
-	_update_responsive_layout()
-	ResponsiveLayoutScript.apply_touch_targets(self)
-
-
-func _update_responsive_layout() -> void:
-	var viewport_size: Vector2 = get_viewport_rect().size
-	if size.x > 0.0 and size.y > 0.0:
-		viewport_size = size
-	var available_width: float = maxf(0.0, viewport_size.x - 32.0)
-	var compact: bool = viewport_size.y < 620.0
-	_set_centered_rect($Title, minf(440.0, available_width), 18.0 if compact else 25.0, 66.0 if compact else 82.0)
-	_set_centered_rect($Subtitle, minf(560.0, available_width), 68.0 if compact else 88.0, 98.0 if compact else 122.0)
-	var button_paths: Array[String] = ["StartButton", "HotseatButton", "TrainingButton", "SiegeButton", "DeckBuilderButton"]
-	var first_button_y: float = 108.0 if compact else 142.0
-	for index in range(button_paths.size()):
-		var button := get_node(button_paths[index]) as Control
-		_set_centered_rect(button, minf(360.0, available_width), first_button_y + index * 56.0, first_button_y + index * 56.0 + 48.0)
-	var profile_top: float = first_button_y + button_paths.size() * 48.0 + (button_paths.size() - 1) * 8.0 + 16.0
-	var profile_bottom: float = maxf(profile_top + 120.0, minf(600.0, viewport_size.y - 12.0))
-	_set_centered_rect($ProfilePanel, minf(540.0, available_width), profile_top, profile_bottom)
-
-
-func _set_centered_rect(control: Control, width: float, top: float, bottom: float) -> void:
-	control.offset_left = -width * 0.5
-	control.offset_right = width * 0.5
-	control.offset_top = top
-	control.offset_bottom = bottom
 
 
 func _refresh_profile() -> void:

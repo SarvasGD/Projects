@@ -10,14 +10,8 @@ const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
-const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 
-@onready var content_scroll: ScrollContainer = $ContentScroll
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
-@onready var sidebar: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar
-@onready var portrait_hud: PanelContainer = $PortraitHUD
-@onready var portrait_tempo_label: Label = $PortraitHUD/PortraitHUDContents/PortraitTempoLabel
-@onready var portrait_clock_label: Label = $PortraitHUD/PortraitHUDContents/PortraitClockLabel
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
 @onready var color_option: OptionButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ColorOption
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/MovesRow/MovesSpinBox
@@ -114,8 +108,6 @@ func _ready() -> void:
 	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
 	handover_button.pressed.connect(_on_handover_continue_pressed)
 	fire_lanes_button.toggled.connect(_on_fire_lanes_toggled)
-	get_viewport().size_changed.connect(_update_layout)
-	ResponsiveLayoutScript.apply_touch_targets(self)
 	_create_battle_dialogs()
 
 	var root: Window = get_tree().root
@@ -184,46 +176,7 @@ func _exit_tree() -> void:
 
 
 func _update_layout() -> void:
-	var viewport_size: Vector2 = get_viewport_rect().size
-	if size.x > 0.0 and size.y > 0.0:
-		viewport_size = size
-	var portrait: bool = ResponsiveLayoutScript.is_portrait(viewport_size)
-	main_layout.vertical = portrait
-	portrait_hud.visible = portrait
-	if portrait:
-		content_scroll.offset_top = 64.0
-		var board_side: float = maxf(280.0, viewport_size.x - 48.0)
-		board_view.custom_minimum_size = Vector2(board_side, board_side)
-		board_view.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		sidebar.custom_minimum_size = Vector2(0.0, 520.0)
-		sidebar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	else:
-		content_scroll.offset_top = 12.0
-		board_view.custom_minimum_size = Vector2(340.0, 340.0)
-		board_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		sidebar.custom_minimum_size = Vector2(292.0, 520.0)
-		sidebar.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	ResponsiveLayoutScript.apply_touch_targets(self)
-	_sync_responsive_hud()
-
-
-func _sync_responsive_hud() -> void:
-	var viewport_size: Vector2 = get_viewport_rect().size
-	if size.x > 0.0 and size.y > 0.0:
-		viewport_size = size
-	var portrait: bool = ResponsiveLayoutScript.is_portrait(viewport_size)
-	portrait_hud.visible = portrait
-	tempo_label.visible = not portrait
-	var current_state: int = game_state_machine.current_state if game_state_machine != null else -1
-	var show_clock: bool = current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX or (battle_engine != null and not battle_engine.is_game_over)
-	blitz_panel.visible = show_clock and not portrait
-	portrait_tempo_label.text = tempo_label.text
-	if current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
-		portrait_clock_label.text = blitz_label.text
-	elif battle_engine != null:
-		portrait_clock_label.text = blitz_label.text if not battle_engine.is_game_over else "Партия завершена"
-	else:
-		portrait_clock_label.text = subtitle_label.text
+	main_layout.vertical = size.x < size.y * 1.05
 
 
 func _create_session() -> void:
@@ -398,7 +351,6 @@ func _refresh_deck_quick_panel() -> void:
 			]
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			button.custom_minimum_size.y = 48.0
 			button.pressed.connect(_on_quick_deck_selected.bind(index))
 			deck_quick_list.add_child(button)
 
@@ -609,7 +561,7 @@ func _make_history_button(label_text: String, step_index: int) -> Button:
 	button.text = label_text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size.y = 48.0
+	button.custom_minimum_size.y = 34.0
 	button.pressed.connect(_on_history_step_selected.bind(step_index))
 	return button
 
@@ -637,7 +589,6 @@ func _refresh_controls() -> void:
 		)
 		tempo_label.text = "Ход: %s" % ("Белые" if battle_engine.side_to_move == "w" else "Чёрные")
 		blitz_panel.visible = not battle_engine.is_game_over
-		_sync_responsive_hud()
 		return
 	claim_draw_button.visible = false
 
@@ -646,7 +597,6 @@ func _refresh_controls() -> void:
 	if setup_engine == null:
 		ready_button.disabled = true
 		reset_button.disabled = true
-		_sync_responsive_hud()
 		return
 
 	reset_button.disabled = not _is_setup_editable()
@@ -667,7 +617,6 @@ func _refresh_controls() -> void:
 		ready_button.disabled = not is_setup
 		color_option.disabled = hotseat_mode or training_mode or has_moves
 		moves_spin_box.editable = not hotseat_mode and not training_mode and not has_moves
-	_sync_responsive_hud()
 
 
 func _refresh_view() -> void:
@@ -963,7 +912,6 @@ func _on_handover_continue_pressed() -> void:
 
 func _on_paradox_timer_updated(seconds_remaining: float) -> void:
 	blitz_label.text = "Блиц Белых: %.1f с" % seconds_remaining
-	_sync_responsive_hud()
 
 
 func _on_game_over(reason: String, winning_color: String) -> void:
@@ -1012,7 +960,6 @@ func _on_game_over(reason: String, winning_color: String) -> void:
 	_refresh_view()
 	result_dialog.dialog_text = status_label.text
 	result_dialog.popup_centered()
-	_sync_responsive_hud()
 
 
 func _piece_name(piece) -> String:
@@ -1255,7 +1202,6 @@ func _refresh_battle_clock() -> void:
 	tempo_label.text = "Ход: %s" % (
 		"Белые" if battle_engine.side_to_move == "w" else "Чёрные"
 	)
-	_sync_responsive_hud()
 
 
 func _format_clock(seconds: float) -> String:

@@ -245,37 +245,6 @@ text = "Параметры для проверки Фазы 1."
 autowrap_mode = 2
 
 
-[node name="PortraitHUD" type="PanelContainer" parent="."]
-visible = false
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 12.0
-offset_top = 8.0
-offset_right = -12.0
-offset_bottom = 56.0
-
-[node name="PortraitHUDContents" type="HBoxContainer" parent="PortraitHUD"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="PortraitTempoLabel" type="Label" parent="PortraitHUD/PortraitHUDContents"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.94, 0.79, 0.48, 1)
-theme_override_font_sizes/font_size = 18
-text = "Осталось: 4 / 4"
-vertical_alignment = 1
-
-[node name="PortraitClockLabel" type="Label" parent="PortraitHUD/PortraitHUDContents"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.93, 0.91, 0.85, 1)
-theme_override_font_sizes/font_size = 16
-text = "Фаза 1"
-horizontal_alignment = 2
-vertical_alignment = 1
-
 [node name="HandoverOverlay" type="ColorRect" parent="."]
 visible = false
 layout_mode = 1
