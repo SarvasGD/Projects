@@ -587,6 +587,39 @@ test("cross-tab storage changes merge newer chat records and preserve local unsy
   assert.ok(T.state.chats["id:thread-local"],"a locally newer chat is not lost when another tab writes");
   assert.ok(saved.google_ai_chats["id:thread-local"],"merged chat map is written back to converge all tabs");
 });
+test("cross-tab chat merge converges deterministically when concurrent records share updatedAt",async()=>{
+  const updatedAt=123456;
+  const makeRecord=(title,text,userMessageCount)=>({
+    title,text,textTruncated:false,updatedAt,
+    url:"https://www.google.com/search?mtid=shared-thread",
+    threadId:"shared-thread",order:0,
+    missing:false,missingPending:false,missingScanCount:0,missingSince:0,
+    missingLastObservationId:"",googleMissingAt:0,
+    userMessageCount,countSource:"dom-role",
+    classification:userMessageCount>=2?"multi-turn":"single-turn"
+  });
+  const first=makeRecord("Concurrent title A","Transcript snapshot A with a complete indexed conversation body.",1);
+  const second=makeRecord("Concurrent title B","Transcript snapshot B with a later visible conversation body.",2);
+
+  const left=await boot();
+  left.T.state.chats["id:shared-thread"]=structuredClone(first);
+  left.T.handleExternalStorageChanges({
+    google_ai_chats:{newValue:{"id:shared-thread":structuredClone(second)}}
+  },"local");
+
+  const right=await boot();
+  right.T.state.chats["id:shared-thread"]=structuredClone(second);
+  right.T.handleExternalStorageChanges({
+    google_ai_chats:{newValue:{"id:shared-thread":structuredClone(first)}}
+  },"local");
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(left.T.state.chats["id:shared-thread"])),
+    JSON.parse(JSON.stringify(right.T.state.chats["id:shared-thread"])),
+    "the merge result must not depend on which tab receives the other record"
+  );
+});
+
 test("restoring data in another tab uses the data epoch to replace rather than merge stale records",async()=>{
   const {T,saved}=await boot({titles:["Old tab state"]});
   const oldEpoch=saved.google_ai_data_epoch||"";
