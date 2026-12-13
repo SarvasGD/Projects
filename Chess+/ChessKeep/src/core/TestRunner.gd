@@ -195,12 +195,12 @@ func _test_training_settings_and_asymmetric_bot_setups() -> void:
 		copy.modifiers = piece.modifiers.duplicate()
 		white_player_board.add_piece(copy)
 	for piece in white_bot["setup"].board_model.get_pieces_for_color("w"):
-		var copy = BoardModelScript.PieceInstance.new(
+		var black_view_copy = BoardModelScript.PieceInstance.new(
 			piece.id, piece.type_id, piece.color, piece.origin_pos, piece.size
 		)
-		copy.has_moved = piece.has_moved
-		copy.modifiers = piece.modifiers.duplicate()
-		black_player_board.add_piece(copy)
+		black_view_copy.has_moved = piece.has_moved
+		black_view_copy.modifiers = piece.modifiers.duplicate()
+		black_player_board.add_piece(black_view_copy)
 	var white_training_engine = SetupEngineScript.new("w", white_player_board, 20)
 	var black_training_engine = SetupEngineScript.new("b", black_player_board, 20)
 	_expect(
