@@ -607,14 +607,17 @@
     const cleanUrl = normalizeKey(url);
     if (!cleanUrl || !folder || !isStableChatKey(cleanUrl)) return;
     if (!state.chats[cleanUrl]) state.chats[cleanUrl] = { title: titleForUrl(cleanUrl), text: "", updatedAt: Date.now() };
-    mutateFolderTree((folders) => {
+    return mutateFolderTree((folders) => {
       const target = findFolder(folders, folder.id);
       if (!target) return false;
       removeChatFromFolders(folders, cleanUrl);
       target.chat_urls = target.chat_urls || [];
       target.chat_urls.push(cleanUrl);
       return true;
-    }).then((changed) => { if (changed) persist(); }).catch(reportFolderMutationFailure);
+    }).then((changed) => { if (changed) persist(); return changed; }).catch((error) => {
+      reportFolderMutationFailure(error);
+      return false;
+    });
   }
 
   function getAllChatUrls() {
