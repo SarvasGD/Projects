@@ -44,19 +44,32 @@ function pageHtml(kind, titles) {
 async function boot(opts = {}) {
   const kind = opts.kind || "thread";
   const titles = opts.titles || [];
-  const saved = structuredClone(opts.stored || {});
+  const saved = opts.storageStore || structuredClone(opts.stored || {});
+  const storageBus = opts.storageBus || { listeners: [] };
   const dom = new JSDOM("<!doctype html><body>" + pageHtml(kind, titles) + "</body>", {
     url: opts.url || "https://www.google.com/search?udm=50&q=test",
     runScripts: "outside-only", pretendToBeVisual: true
   });
   const w = dom.window;
   let storageSetHandler=null;
-  const storageListeners=[];
+  const defaultLockManager = {
+    request:(_name,_options,callback)=>Promise.resolve().then(callback)
+  };
+  Object.defineProperty(w.navigator,"locks",{
+    value:opts.lockManager||defaultLockManager, configurable:true
+  });
   w.chrome = { runtime:{}, storage:{ local:{
     get:(keys,cb)=>{ const o={}; [].concat(keys).forEach(k=>{if(k in saved)o[k]=structuredClone(saved[k]);}); cb(o); },
     set:(v,cb)=>{
       const finish=(error)=>{
-        if(!error) Object.assign(saved,structuredClone(v));
+        if(!error) {
+          const changes={};
+          Object.keys(v).forEach(key=>{
+            changes[key]={oldValue:Object.prototype.hasOwnProperty.call(saved,key)?structuredClone(saved[key]):undefined,newValue:structuredClone(v[key])};
+          });
+          Object.assign(saved,structuredClone(v));
+          for (const listener of storageBus.listeners.slice()) listener(changes,"local");
+        }
         if(error) w.chrome.runtime.lastError={message:String(error)};
         if(cb) cb();
         if(error) delete w.chrome.runtime.lastError;
@@ -65,14 +78,14 @@ async function boot(opts = {}) {
       else finish(null);
     }
   }, onChanged:{
-    addListener:(listener)=>storageListeners.push(listener),
-    removeListener:(listener)=>{const index=storageListeners.indexOf(listener);if(index>=0)storageListeners.splice(index,1);}
+    addListener:(listener)=>storageBus.listeners.push(listener),
+    removeListener:(listener)=>{const index=storageBus.listeners.indexOf(listener);if(index>=0)storageBus.listeners.splice(index,1);}
   } } };
   w.eval(PATCH);
   w.__GSACO_TEST__ = {};
   w.eval(CODE);
   await w.__GSACO_TEST__.loaded;
-  return { w, T:w.__GSACO_TEST__, saved, setStorageSetHandler:(handler)=>{storageSetHandler=handler;}, dispatchStorageChanges:(changes,area="local")=>storageListeners.forEach(listener=>listener(changes,area)) };
+  return { w, T:w.__GSACO_TEST__, saved, setStorageSetHandler:(handler)=>{storageSetHandler=handler;}, dispatchStorageChanges:(changes,area="local")=>storageBus.listeners.slice().forEach(listener=>listener(changes,area)) };
 }
 const tests=[];
 function test(name, fn){tests.push([name,fn]);}
@@ -518,6 +531,32 @@ test("partial and ambiguous scans cancel pending Google deletion confirmation",a
   assert.equal(T.state.chats["id:thread-1"].missingPending,true);
   assert.equal(T.state.chats["id:thread-1"].missing,false);
   assert.ok(T.state.chats["id:thread-1"].text!==undefined);
+});
+test("concurrent folder edits in separate tabs serialize against the latest stored tree",async()=>{
+  const storageStore={
+    google_ai_folders:[{id:"base",name:"Base",color:"#4285F4",children:[],chat_urls:[]}],
+    google_ai_chats:{}
+  };
+  const storageBus={listeners:[]};
+  let lockQueue=Promise.resolve();
+  const lockManager={
+    request:(_name,_options,callback)=>{
+      const next=lockQueue.then(callback);
+      lockQueue=next.catch(()=>{});
+      return next;
+    }
+  };
+  const a=await boot({storageStore,storageBus,lockManager});
+  const b=await boot({storageStore,storageBus,lockManager});
+  await Promise.all([
+    a.T.mutateFolderTree((folders)=>{folders.push({id:"tab-a",name:"Tab A",color:"#34A853",children:[],chat_urls:[]});return true;}),
+    b.T.mutateFolderTree((folders)=>{folders.push({id:"tab-b",name:"Tab B",color:"#FBBC04",children:[],chat_urls:[]});return true;})
+  ]);
+  const ids=storageStore.google_ai_folders.map(folder=>folder.id).sort();
+  assert.deepEqual(ids,["base","tab-a","tab-b"],"last writer must not erase the other tab's folder edit");
+  await sleep(20);
+  assert.deepEqual(a.T.state.folders.map(folder=>folder.id).sort(),["base","tab-a","tab-b"]);
+  assert.deepEqual(b.T.state.folders.map(folder=>folder.id).sort(),["base","tab-a","tab-b"]);
 });
 test("cross-tab storage changes merge newer chat records and preserve local unsynced stable-ID entries",async()=>{
   const {T,saved}=await boot({titles:["One"]});
