@@ -264,17 +264,17 @@ func _test_siege_storage_and_target_provider_contract() -> void:
 		}),
 		"Raid results without the local_ai source or server verification are rejected."
 	)
+	var appended_all: bool = true
 	for index in range(21):
-		_expect(
-			storage.record_raid_result({
-				"source": "local_ai",
-				"target_id": "archive-%d" % index,
-				"score": 0.5,
-				"result": "НИЧЬЯ"
-			}),
-			"Local raid chronicle accepts valid result %d." % index
-		)
+		if not storage.record_raid_result({
+			"source": "local_ai",
+			"target_id": "archive-%d" % index,
+			"score": 0.5,
+			"result": "НИЧЬЯ"
+		}):
+			appended_all = false
 	var history: Array[Dictionary] = storage.get_chronicle()
+	_expect(appended_all, "Valid local raid results are accepted by the chronicle.")
 	_expect(
 		history.size() == 20
 		and str(history[0].get("target_id", "")) == "archive-1"
