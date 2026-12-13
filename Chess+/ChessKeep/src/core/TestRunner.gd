@@ -2218,7 +2218,7 @@ func _run_stage14_ui_smoke_test(finish_stage14: bool = true) -> void:
 	var original_window_size: Vector2i = get_root().size
 	get_root().size = Vector2i(390, 844)
 	await process_frame
-	var portrait_size: Vector2 = get_root().size
+	var portrait_size: Vector2 = Vector2(get_root().size)
 	_expect(
 		ResponsiveLayoutScript.is_portrait(portrait_size)
 		and not ResponsiveLayoutScript.is_portrait(Vector2(1280.0, 720.0)),
@@ -2241,15 +2241,18 @@ func _run_stage14_ui_smoke_test(finish_stage14: bool = true) -> void:
 			_finish_stage14_tests()
 		return
 
-	var menu = menu_scene.instantiate()
+	var menu: Control = menu_scene.instantiate() as Control
 	get_root().add_child(menu)
 	await process_frame
 	menu._update_layout()
+	var title_control: Control = menu.get_node("Title") as Control
+	var profile_panel: Control = menu.get_node("ProfilePanel") as Control
+	var menu_viewport_size: Vector2 = menu.get_viewport_rect().size
 	var menu_bounds_ok: bool = (
-		menu.get_node("Title").position.x >= 0.0
-		and menu.get_node("Title").position.x + menu.get_node("Title").size.x <= menu.get_viewport_rect().size.x + 1.0
-		and menu.get_node("ProfilePanel").position.x >= 0.0
-		and menu.get_node("ProfilePanel").position.x + menu.get_node("ProfilePanel").size.x <= menu.get_viewport_rect().size.x + 1.0
+		title_control.position.x >= 0.0
+		and title_control.position.x + title_control.size.x <= menu_viewport_size.x + 1.0
+		and profile_panel.position.x >= 0.0
+		and profile_panel.position.x + profile_panel.size.x <= menu_viewport_size.x + 1.0
 	)
 	_expect(menu_bounds_ok and _touch_targets_are_compliant(menu), "Main menu fits the portrait viewport and its buttons meet 48×48 touch targets.")
 	menu.queue_free()
