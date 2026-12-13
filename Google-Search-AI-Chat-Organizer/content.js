@@ -2563,6 +2563,14 @@
 
   function scanForChats() {
     scanTimer = null;
+    // The content script is injected on Google /search for MV3 routing, but the
+    // organizer itself belongs only to AI Mode. Never mount over ordinary Search,
+    // even when its sidebar happens to contain a generic "Recent" heading.
+    if (!isCurrentAiPage()) {
+      if (host || nativeHidden) teardown();
+      removeDetectionDiagnostic();
+      return;
+    }
     let changed = false;
     const scan = scanHistory();
     if (!scan) {
