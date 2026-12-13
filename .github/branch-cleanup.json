@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "approved": [
+    {
+      "name": "feature/aimode-classification-prototype-v0.4.0",
+      "sha": "8fb24561edf80069e4efff3eaeb609c837b45fec",
+      "reason": "Superseded Organizer experiment; its current implementation is represented by PR #19."
+    },
+    {
+      "name": "feature/google-ai-chat-organizer-prototype-gate",
+      "sha": "824f6ca6cd4f4a4dc88b517b41f8f73b5351520a",
+      "reason": "Its unique ordinary-Google-Search negative browser case has been ported to PR #19 and passes CI."
+    },
+    {
+      "name": "feature/prototype-v0.4.1-live-dom-audit",
+      "sha": "d0a83e8e127ca749fa6a468e794d6135775ecc1e",
+      "reason": "Already integrated in main; branch compare had zero ahead commits and no unique diff."
+    },
+    {
+      "name": "probe/edit-access-check",
+      "sha": "32132639cea5bcaa1fa2af40eafa14b5aa03f661",
+      "reason": "Temporary permission probe; tree is identical to main and has no project work."
+    }
+  ]
+}
