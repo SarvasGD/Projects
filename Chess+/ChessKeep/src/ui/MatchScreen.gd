@@ -530,6 +530,9 @@ func _on_quick_deck_selected(slot_index: int) -> void:
 		return
 
 	var deck_limit: int = int(deck.get("moves_limit", 0))
+	if siege_mode and deck_limit > ProfileManager.unlocked_max_moves:
+		status_label.text = "В Осаде нельзя использовать построение выше текущего открытого гандикапа."
+		return
 	var replacement_board = null
 	if not hotseat_mode:
 		replacement_board = BoardModelScript.new(
