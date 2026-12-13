@@ -9,6 +9,7 @@ const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
+const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
@@ -16,6 +17,7 @@ const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/MovesRow/MovesSpinBox
 @onready var scout_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ScoutCheck
 @onready var tempo_label: Label = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/TempoLabel
+@onready var fire_lanes_button: CheckButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/FireLanesButton
 @onready var deck_quick_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel
 @onready var deck_quick_list: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DeckQuickPanel/DeckQuickContents/DeckQuickScroll/DeckQuickList
 @onready var blitz_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/BlitzPanel
@@ -49,6 +51,12 @@ var bot_director
 var deck_storage
 var ai_opponent_enabled: bool = false
 var ai_rating: int = 1200
+var ai_color: String = "b"
+var training_mode: bool = false
+var training_settings: Dictionary = {}
+var training_human_color: String = "w"
+var training_scout_mode: bool = false
+var training_show_fire_lanes: bool = false
 var promotion_dialog: Window
 var promotion_option: OptionButton
 var result_dialog: AcceptDialog
@@ -99,15 +107,41 @@ func _ready() -> void:
 	ai_rating_slider.value_changed.connect(_on_ai_rating_changed)
 	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
 	handover_button.pressed.connect(_on_handover_continue_pressed)
+	fire_lanes_button.toggled.connect(_on_fire_lanes_toggled)
 	_create_battle_dialogs()
 
 	var root: Window = get_tree().root
-	hotseat_mode = bool(root.get_meta("chess_keep_hotseat", false))
-	if root.has_meta("chess_keep_hotseat"):
+	training_mode = root.has_meta("chess_keep_training_config")
+	if training_mode:
+		var raw_training: Variant = root.get_meta("chess_keep_training_config")
+		root.remove_meta("chess_keep_training_config")
+		var normalized: Dictionary = TrainingViewScript.normalize_match_settings(
+			raw_training if raw_training is Dictionary else {}
+		)
+		if not bool(normalized.get("ok", false)):
+			status_label.text = str(normalized.get("error", "Настройки тренировки недопустимы."))
+			return
+		training_settings = normalized["config"]
+		training_human_color = str(training_settings["player_color"])
+		ai_color = "b" if training_human_color == "w" else "w"
+		ai_rating = int(training_settings["ai_rating"])
+		training_scout_mode = bool(training_settings["scout_mode"])
+		training_show_fire_lanes = bool(training_settings["show_fire_lanes"])
+		match_config.set_moves_limit_for(training_human_color, int(training_settings["player_moves_limit"]))
+		match_config.set_moves_limit_for(ai_color, int(training_settings["ai_moves_limit"]))
+		match_config.is_defender_visible = training_scout_mode
+		ai_opponent_enabled = true
+		ai_setup_panel.visible = false
+		debug_panel.visible = false
+		fire_lanes_button.button_pressed = training_show_fire_lanes
+		fire_lanes_button.visible = true
+	elif bool(root.get_meta("chess_keep_hotseat", false)):
+		hotseat_mode = true
 		root.remove_meta("chess_keep_hotseat")
-
 	ai_setup_panel.visible = hotseat_mode
-	if hotseat_mode:
+	if training_mode:
+		_prepare_training_match()
+	elif hotseat_mode:
 		match_config.is_defender_visible = false
 		debug_panel.visible = false
 		game_state_machine.start_match(true)
@@ -179,6 +213,96 @@ func _create_session() -> void:
 	_refresh_history()
 	_refresh_controls()
 	_refresh_deck_quick_panel()
+
+
+func _prepare_training_match() -> void:
+	if not game_state_machine.start_match(true):
+		status_label.text = "Не удалось запустить тренировочный матч."
+		return
+
+	var bot_result: Dictionary = bot_director.build_setup(
+		ai_color,
+		int(training_settings["ai_moves_limit"]),
+		false,
+		null
+	)
+	if not bool(bot_result.get("ok", false)):
+		status_label.text = "Не удалось построить позицию ИИ: %s" % str(bot_result.get("error", "неизвестная ошибка"))
+		return
+
+	var opponent_setup = bot_result["setup"]
+	if ai_color == "w":
+		white_setup = opponent_setup
+		if not game_state_machine.complete_setup_phase("w"):
+			status_label.text = "Не удалось подготовить ход расстановки за Чёрных."
+			return
+	else:
+		black_setup = opponent_setup
+
+	var player_board = BoardModelScript.new()
+	if not player_board.initialize_side(training_human_color):
+		status_label.text = "Не удалось создать доску игрока."
+		return
+	if training_scout_mode and not _copy_setup_pieces_to_board(opponent_setup, player_board, ai_color):
+		status_label.text = "Не удалось показать разведданные построения ИИ."
+		return
+
+	setup_engine = SetupEngineScript.new(
+		training_human_color,
+		player_board,
+		int(training_settings["player_moves_limit"])
+	)
+	if setup_engine.board_model == null:
+		status_label.text = "Не удалось инициализировать тренировочную расстановку."
+		return
+
+	active_color = training_human_color
+	board_model = setup_engine.board_model
+	if active_color == "w":
+		white_setup = setup_engine
+	else:
+		black_setup = setup_engine
+	subtitle_label.text = "Тренировка · %s против ИИ %d Эло" % [
+		"Белые" if active_color == "w" else "Чёрные",
+		ai_rating
+	]
+	status_label.text = (
+		"Разведка включена: построение ИИ видно. Составьте контр-позицию."
+		if training_scout_mode
+		else "Слепая тренировка: постройте свою позицию, не видя крепость ИИ."
+	)
+	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
+	board_view.set_board_state(board_model, active_color, training_scout_mode, "", [])
+	_refresh_view()
+	_refresh_history()
+	_refresh_controls()
+	_refresh_deck_quick_panel()
+
+
+func _copy_setup_pieces_to_board(source_setup, target_board, source_color: String) -> bool:
+	if source_setup == null or source_setup.board_model == null or target_board == null:
+		return false
+	for source_piece in source_setup.board_model.get_pieces_for_color(source_color):
+		var copy = BoardModelScript.PieceInstance.new(
+			source_piece.id,
+			source_piece.type_id,
+			source_piece.color,
+			source_piece.origin_pos,
+			source_piece.size
+		)
+		copy.has_moved = source_piece.has_moved
+		copy.modifiers = source_piece.modifiers.duplicate()
+		if not target_board.add_piece(copy):
+			return false
+	return true
+
+
+func _run_training_collision_check() -> void:
+	var result: String = collision_resolver.evaluate_collision(white_setup, black_setup)
+	if not game_state_machine.complete_collision_check(result):
+		status_label.text = "Не удалось выполнить стыковку тренировочных построений."
+		return
+	_handle_completed_collision(result)
 
 
 func _start_hotseat_side_setup(color: String) -> void:
@@ -435,12 +559,18 @@ func _make_history_button(label_text: String, step_index: int) -> Button:
 
 func _refresh_controls() -> void:
 	var current_state: int = game_state_machine.current_state
+	var in_setup_or_repair: bool = (
+		current_state == GameStateMachineScript.State.STATE_SETUP_PHASE
+		or current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX
+	)
+	fire_lanes_button.visible = training_mode and in_setup_or_repair
 	var in_battle: bool = (
 		current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
 		or current_state == GameStateMachineScript.State.STATE_GAME_OVER
 	) and battle_engine != null
 	if in_battle:
 		deck_quick_panel.visible = false
+		fire_lanes_button.visible = false
 		ready_button.visible = false
 		reset_button.visible = false
 		claim_draw_button.visible = not battle_engine.is_game_over
@@ -476,8 +606,8 @@ func _refresh_controls() -> void:
 	else:
 		ready_button.text = "Готов к бою"
 		ready_button.disabled = not is_setup
-		color_option.disabled = hotseat_mode or has_moves
-		moves_spin_box.editable = not hotseat_mode and not has_moves
+		color_option.disabled = hotseat_mode or training_mode or has_moves
+		moves_spin_box.editable = not hotseat_mode and not training_mode and not has_moves
 
 
 func _refresh_view() -> void:
@@ -488,6 +618,11 @@ func _refresh_view() -> void:
 		or game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
 		or game_state_machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER
 	)
+	var in_battle: bool = (
+		game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
+		or game_state_machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER
+	)
+	board_view.set_fire_lanes_enabled(training_mode and training_show_fire_lanes and not in_battle)
 	board_view.set_board_state(
 		board_model,
 		active_color,
@@ -512,7 +647,7 @@ func _refresh_view() -> void:
 
 
 func _on_color_selected(index: int) -> void:
-	if hotseat_mode:
+	if hotseat_mode or training_mode:
 		return
 	active_color = "w" if index == 0 else "b"
 	moves_spin_box.value = match_config.get_moves_limit_for(active_color)
@@ -520,7 +655,7 @@ func _on_color_selected(index: int) -> void:
 
 
 func _on_moves_limit_changed(value: float) -> void:
-	if match_config == null or hotseat_mode:
+	if match_config == null or hotseat_mode or training_mode:
 		return
 	if not match_config.set_moves_limit_for(active_color, int(value)):
 		return
@@ -528,7 +663,7 @@ func _on_moves_limit_changed(value: float) -> void:
 
 
 func _on_scout_toggled(enabled: bool) -> void:
-	if hotseat_mode:
+	if hotseat_mode or training_mode:
 		return
 	match_config.is_defender_visible = enabled
 	_refresh_view()
@@ -536,6 +671,15 @@ func _on_scout_toggled(enabled: bool) -> void:
 
 
 func _on_reset_pressed() -> void:
+	if training_mode:
+		if setup_engine != null and _is_setup_editable():
+			setup_engine.undo_to_step(0)
+			selected_piece_id = ""
+			selected_moves.clear()
+			_refresh_view()
+			_refresh_history()
+			_refresh_controls()
+		return
 	if hotseat_mode:
 		if setup_engine != null and _is_setup_editable():
 			setup_engine.undo_to_step(0)
@@ -558,6 +702,20 @@ func _on_ready_pressed() -> void:
 		else:
 			status_label.text = "Сначала снимите шах со своего короля."
 		_refresh_controls()
+		return
+
+	if training_mode:
+		if current_state != GameStateMachineScript.State.STATE_SETUP_PHASE:
+			return
+		if not game_state_machine.complete_setup_phase(active_color):
+			status_label.text = "Не удалось завершить расстановку игрока."
+			return
+		if game_state_machine.current_state == GameStateMachineScript.State.STATE_SETUP_PHASE:
+			if not game_state_machine.complete_setup_phase(ai_color):
+				status_label.text = "Не удалось завершить расстановку ИИ."
+				return
+		if game_state_machine.current_state == GameStateMachineScript.State.STATE_COLLISION_CHECK:
+			_run_training_collision_check()
 		return
 
 	if not hotseat_mode:
@@ -646,7 +804,17 @@ func _run_hotseat_collision_check() -> void:
 func _handle_completed_collision(result: String) -> void:
 	var current_state: int = game_state_machine.current_state
 	if current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
-		if ai_opponent_enabled:
+		if training_mode and ai_color == "w":
+			var repair: Dictionary = bot_director.resolve_white_paradox(white_setup, black_setup, collision_resolver)
+			if bool(repair.get("resolved", false)):
+				var repaired_result: String = str(repair.get("result", ""))
+				if game_state_machine.update_paradox_validation(repaired_result) and game_state_machine.confirm_paradox_repair():
+					_handle_completed_collision(game_state_machine.last_collision_result)
+					return
+			status_label.text = "ИИ не смог автоматически исправить парадокс. Позиция сохранена для разбора."
+		elif training_mode and ai_color == "b":
+			_activate_white_paradox_repair()
+		elif ai_opponent_enabled:
 			_activate_white_paradox_repair()
 		else:
 			_show_handover(
@@ -690,6 +858,8 @@ func _handle_completed_collision(result: String) -> void:
 			)
 		_refresh_history()
 		_refresh_controls()
+		if _is_ai_turn() and not battle_engine.is_game_over:
+			_request_ai_turn()
 		return
 
 	if current_state == GameStateMachineScript.State.STATE_GAME_OVER:
@@ -953,8 +1123,15 @@ func _is_ai_turn() -> bool:
 	return (
 		ai_opponent_enabled
 		and battle_engine != null
-		and battle_engine.side_to_move == "b"
+		and battle_engine.side_to_move == ai_color
 	)
+
+
+func _on_fire_lanes_toggled(enabled: bool) -> void:
+	if not training_mode:
+		return
+	training_show_fire_lanes = enabled
+	_refresh_view()
 
 
 func _request_ai_turn() -> void:
@@ -965,7 +1142,7 @@ func _request_ai_turn() -> void:
 	status_label.text = "ИИ (%d Эло) выбирает ход…" % ai_rating
 	_refresh_view()
 	if not ai_controller.request_move(battle_engine, ai_rating, get_tree()):
-		status_label.text = "Не удалось запустить поиск ИИ. Ход остаётся за Чёрными."
+		status_label.text = "Не удалось запустить поиск ИИ. Ход остаётся за ИИ."
 
 
 func _on_ai_move_ready(move: Dictionary, promotion_type: String, stats: Dictionary) -> void:
@@ -981,6 +1158,7 @@ func _on_ai_move_ready(move: Dictionary, promotion_type: String, stats: Dictiona
 
 func _on_ai_enabled_toggled(enabled: bool) -> void:
 	ai_opponent_enabled = enabled and hotseat_mode
+	ai_color = "b"
 	ai_rating_slider.editable = ai_opponent_enabled
 	if ai_opponent_enabled:
 		status_label.text = "ИИ строит позицию Чёрных в Фазе 1 и играет за Чёрных в Фазе 2."
