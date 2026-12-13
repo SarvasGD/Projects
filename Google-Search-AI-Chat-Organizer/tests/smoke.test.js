@@ -256,6 +256,7 @@ test("migration maps legacy URL to matching stable ID and preserves folder/index
     google_ai_folders:[{id:"f",name:"Work",color:"#4285F4",children:[],chat_urls:[oldUrl]}]
   };
   const {T}=await boot({titles:["Renamed title"],stored});
+  await sleep(20);
   assert.ok(T.state.chats["id:thread-0"]);
   assert.equal(T.state.chats["id:thread-0"].text,"Indexed content");
   assert.deepEqual(Array.from(T.state.folders[0].chat_urls),["id:thread-0"]);
@@ -306,10 +307,11 @@ test("organizer click proxies to exact native row by ID",async()=>{
 });
 test("folder assignment rejects unverified title keys",async()=>{
   const folder={id:"f",name:"Folder",color:"#4285F4",children:[],chat_urls:[]};
-  const {T}=await boot({titles:["Stable chat"],stored:{google_ai_folders:[folder]}});
+  const {T,saved}=await boot({titles:["Stable chat"],stored:{google_ai_folders:[folder]}});
   await T.assignChat("t:some title",T.state.folders[0]);
   assert.deepEqual(T.state.folders[0].chat_urls,[]);
-  await T.assignChat("id:thread-0",T.state.folders[0]);
+  const assigned=await T.assignChat("id:thread-0",T.state.folders[0]);
+  assert.equal(assigned,true,"valid folder assignment should persist; state="+JSON.stringify(T.state.folders)+" saved="+JSON.stringify(saved.google_ai_folders));
   assert.deepEqual(T.state.folders[0].chat_urls,["id:thread-0"]);
 });
 test("DOM snapshot reports role count without exposing conversation text",async()=>{
