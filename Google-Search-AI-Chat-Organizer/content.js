@@ -509,7 +509,6 @@
 
   function persist() {
     const value = {};
-    value[FOLDERS_KEY] = state.folders;
     value[CHATS_KEY] = state.chats;
     value[IMPORT_KEY] = importJob;
     const write=storageQueue.then(()=>storageSet(value));
@@ -518,6 +517,33 @@
       return false;
     });
     return storageQueue;
+  }
+
+  function withFolderTreeLock(task) {
+    const locks = window.navigator && window.navigator.locks;
+    if (!locks || typeof locks.request !== "function") {
+      return Promise.reject(new Error("Web Locks API is required for safe cross-tab folder updates."));
+    }
+    return locks.request("google-search-ai-chat-organizer:folder-tree", { mode: "exclusive" }, task);
+  }
+
+  async function mutateFolderTree(mutator) {
+    return withFolderTreeLock(async () => {
+      await storageQueue;
+      const stored = await storageGet([FOLDERS_KEY]);
+      const folders = normalizeFolderList(stored[FOLDERS_KEY], 1, null);
+      const changed = mutator(folders);
+      if (changed === false) return false;
+      await storageSet({ [FOLDERS_KEY]: folders });
+      state.folders = folders;
+      render();
+      return true;
+    });
+  }
+
+  function reportFolderMutationFailure(error) {
+    console.warn("[GSACO] Could not safely update folder tree:", error);
+    showPageToast("Папки не изменены: не удалось безопасно синхронизировать их между вкладками. Повторите действие.");
   }
 
   function getFolderDepth(folders, id, depth) {
@@ -540,14 +566,19 @@
       children: [],
       chat_urls: []
     };
-    (parent ? parent.children : state.folders).push(folder);
-    openFolders.add(folder.id);
-    if (parentId) openFolders.add(parentId);
-    render();
     const name = window.prompt("Название папки:", folder.name);
     if (name && name.trim()) folder.name = name.trim();
-    persist();
-    render();
+    mutateFolderTree((folders) => {
+      const currentParent = parentId ? findFolder(folders, parentId) : null;
+      if (parentId && (!currentParent || getFolderDepth(folders, parentId, 1) >= MAX_DEPTH)) return false;
+      (currentParent ? currentParent.children : folders).push(folder);
+      return true;
+    }).then((changed) => {
+      if (!changed) return;
+      openFolders.add(folder.id);
+      if (parentId) openFolders.add(parentId);
+      render();
+    }).catch(reportFolderMutationFailure);
   }
 
   function removeFolderFromList(list, id, parentList) {
@@ -576,11 +607,14 @@
     const cleanUrl = normalizeKey(url);
     if (!cleanUrl || !folder || !isStableChatKey(cleanUrl)) return;
     if (!state.chats[cleanUrl]) state.chats[cleanUrl] = { title: titleForUrl(cleanUrl), text: "", updatedAt: Date.now() };
-    removeChatFromFolders(state.folders, cleanUrl);
-    folder.chat_urls = folder.chat_urls || [];
-    folder.chat_urls.push(cleanUrl);
-    persist();
-    render();
+    mutateFolderTree((folders) => {
+      const target = findFolder(folders, folder.id);
+      if (!target) return false;
+      removeChatFromFolders(folders, cleanUrl);
+      target.chat_urls = target.chat_urls || [];
+      target.chat_urls.push(cleanUrl);
+      return true;
+    }).catch(reportFolderMutationFailure);
   }
 
   function getAllChatUrls() {
@@ -1172,10 +1206,12 @@
 
     const filter=["all","single","multi","unknown"].includes(incoming.ui.messageFilter)?incoming.ui.messageFilter:"all";
     const nextUi={open:true,diagHidden:false,diagVersion:VERSION,messageFilter:filter};
-    await storageQueue;
     incoming.importJob=pauseRestoredImportJob(incoming.importJob);
     dataEpoch=Date.now().toString(36)+"-"+makeId();
-    await storageSet({[FOLDERS_KEY]:incoming.folders,[CHATS_KEY]:incoming.chats,[UI_KEY]:nextUi,[IMPORT_KEY]:incoming.importJob,[DATA_EPOCH_KEY]:dataEpoch});
+    await withFolderTreeLock(async () => {
+      await storageQueue;
+      await storageSet({[FOLDERS_KEY]:incoming.folders,[CHATS_KEY]:incoming.chats,[UI_KEY]:nextUi,[IMPORT_KEY]:incoming.importJob,[DATA_EPOCH_KEY]:dataEpoch});
+    });
     state.folders=[];
     state.chats={};
     uiPrefs.open=true;
@@ -1409,19 +1445,28 @@
     if (depth < MAX_DEPTH) actions.appendChild(createButton("+", "Создать подпапку", () => addFolder(folder.id)));
     actions.appendChild(createButton("✎", "Переименовать папку", () => {
       const next = window.prompt("Название папки:", folder.name);
-      if (next && next.trim()) { folder.name = next.trim(); persist(); render(); }
+      if (next && next.trim()) mutateFolderTree((folders) => {
+        const target = findFolder(folders, folder.id);
+        if (!target) return false;
+        target.name = next.trim();
+        return true;
+      }).catch(reportFolderMutationFailure);
     }));
     actions.appendChild(createButton("●", "Изменить цвет папки", () => {
       const next = window.prompt("Цвет в формате HEX:", folder.color || FOLDER_COLORS[0]);
-      if (next && /^#[0-9a-f]{6}$/i.test(next.trim())) { folder.color = next.trim(); persist(); render(); }
+      if (next && /^#[0-9a-f]{6}$/i.test(next.trim())) mutateFolderTree((folders) => {
+        const target = findFolder(folders, folder.id);
+        if (!target) return false;
+        target.color = next.trim();
+        return true;
+      }).catch(reportFolderMutationFailure);
       else if (next) window.alert("Укажите цвет в формате #4285F4.");
     }));
     actions.appendChild(createButton("×", "Удалить папку", () => {
       if (!window.confirm("Удалить папку «" + folder.name + "»? Вложенные папки будут подняты на уровень выше.")) return;
-      removeFolderFromList(state.folders, folder.id, null);
-      openFolders.delete(folder.id);
-      persist();
-      render();
+      mutateFolderTree((folders) => removeFolderFromList(folders, folder.id, null))
+        .then((changed) => { if (changed) openFolders.delete(folder.id); })
+        .catch(reportFolderMutationFailure);
     }));
     summary.append(marker, name, badge, actions);
     details.appendChild(summary);
@@ -1838,7 +1883,10 @@
           item=entries[oldKey];
           delete entries[oldKey];
           entries[row.key]=item;
-          renameKeyInFolders(state.folders,oldKey,row.key);
+          mutateFolderTree((folders) => {
+            renameKeyInFolders(folders,oldKey,row.key);
+            return true;
+          }).catch(reportFolderMutationFailure);
         } else {
           item={
             title:row.title,text:"",textTruncated:false,updatedAt:now,url:row.href,
