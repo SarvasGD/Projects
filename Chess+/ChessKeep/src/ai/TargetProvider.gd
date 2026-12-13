@@ -7,6 +7,7 @@ class_name TargetProvider
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
 const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
+const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const MIN_RATING: int = 600
 const MAX_RATING: int = 2400
 const ARCHETYPE_NAMES: Dictionary = {
@@ -55,6 +56,9 @@ func fetch_targets(player_rating: int, move_limit: int) -> Dictionary:
 				candidate.get("setup")
 			)
 			if opening_result != CollisionResolverScript.CLEAN_START and opening_result != CollisionResolverScript.WHITE_IN_CHECK:
+				continue
+			var opening_engine = BattleEngineScript.new(collision.last_merged_board)
+			if opening_engine.is_game_over:
 				continue
 			generated = candidate
 			chosen_seed = seed
