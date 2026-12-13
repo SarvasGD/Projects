@@ -197,7 +197,7 @@ func _refresh_fortress_deck_options() -> void:
 			continue
 		deck_option.add_item("%s · %d ходов" % [
 			str(deck.get("name", "Крепость")),
-			current_limit
+			selected_limit
 		])
 		deck_option.set_item_metadata(matching, index)
 		matching += 1
