@@ -8,7 +8,7 @@
 |---|---|
 | [PROJECT_REGISTRY.md](PROJECT_REGISTRY.md) | Проекты, стадии, статусы, точки входа и активная работа |
 | [BRANCH_REGISTRY.md](BRANCH_REGISTRY.md) | Ветки, ahead/behind, PR, зависимости и решения |
-| [BRANCH_WORKFLOW.md](BRANCH_WORKFLOW.md) | Жизненный цикл рабочих веток, merge, передача интегратору и cleanup |
+| [BRANCH_WORKFLOW.md](BRANCH_WORKFLOW.md) | Прямой main по умолчанию для закреплённых исполнителей; feature-ветки/PR как исключение, merge и cleanup |
 | [ARTIFACT_REGISTRY.md](ARTIFACT_REGISTRY.md) | Канонические, вспомогательные и исторические артефакты |
 | [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) | Git, границы ответственности, интеграция и безопасное удаление |
 | [AI_WORKFLOW.md](AI_WORKFLOW.md) | Роли, порядок выполнения и передача контекста |
