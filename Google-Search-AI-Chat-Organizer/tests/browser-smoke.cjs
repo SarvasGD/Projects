@@ -94,11 +94,13 @@ async function waitForOrganizer(page, expectedDisplay) {
 
     // Exercise MVP organization/search/export flows against the actual MV3 UI in Chromium.
     const host = page.locator("#google-search-ai-chat-organizer");
-    const folderDialogPromise = page.waitForEvent("dialog");
+    const folderDialogPromise = page.waitForEvent("dialog").then(async (dialog) => {
+      assert.equal(dialog.type(), "prompt");
+      await dialog.accept("MVP Work");
+      return dialog;
+    });
     await host.locator('button[aria-label="Создать папку верхнего уровня"]').click();
-    const folderDialog = await folderDialogPromise;
-    assert.equal(folderDialog.type(), "prompt");
-    await folderDialog.accept("MVP Work");
+    await folderDialogPromise;
 
     const folder = host.locator("details.folder").filter({
       has: host.locator(".folder-name").filter({ hasText: "MVP Work" })
