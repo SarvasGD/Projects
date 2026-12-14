@@ -969,7 +969,9 @@ test("history importer processes multiple stable-ID chats sequentially through n
   main.innerHTML=firstHtml;
 
   const secondNativeRow=w.document.querySelector('nav button[data-thread-id="thread-1"]');
+  let clickedSecond=0;
   secondNativeRow.addEventListener("click",()=>{
+    clickedSecond+=1;
     w.history.pushState({},"","/search?udm=50&mtid=thread-1");
     main.innerHTML=secondHtml;
   });
@@ -989,7 +991,21 @@ test("history importer processes multiple stable-ID chats sequentially through n
     const startedAt=Date.now();
     const poll=()=>{
       if(T.getImportJob()&&T.getImportJob().status==="completed"){resolve();return;}
-      if(Date.now()-startedAt>12000){reject(new Error("Importer did not complete two-session queue within 12 seconds"));return;}
+      if(Date.now()-startedAt>12000){
+        const job=T.getImportJob()||{};
+        reject(new Error("Importer did not complete two-session queue within 12 seconds: "+JSON.stringify({
+          url:w.location.href,
+          clickedSecond,
+          status:job.status,cursor:job.cursor,currentKey:job.currentKey,phase:job.phase,
+          attempts:job.attempts,locateAttempts:job.locateAttempts,busyPasses:job.busyPasses,
+          stablePasses:job.stablePasses,baselineFingerprint:job.baselineFingerprint,
+          lastFingerprint:job.lastFingerprint,lastError:job.lastError,pauseReason:job.pauseReason,
+          processed:job.processed,failed:job.failed,
+          captureDebug:T.getLastCaptureDebug(),
+          chats:Object.fromEntries(Object.entries(T.state.chats).map(([key,item])=>[key,{title:item.title,textLength:item.text&&item.text.length,count:item.userMessageCount,updatedAt:item.updatedAt}]))
+        })));
+        return;
+      }
       w.setTimeout(poll,40);
     };
     poll();
