@@ -11,7 +11,7 @@
 3. [План реализации](docs/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md) — 19 этапов и порядок исполнения.
 4. [Баланс](docs/GAME_BALANCE.md) — параметры и математика.
 5. [Backlog](docs/PRODUCT_BACKLOG.md) — обязательная отдалённая онлайн-фаза и необязательные улучшения после локального MVP.
-6. [Stage 10–16 validation records](docs/STAGE10_VALIDATION.md) — профильные заметки этапов и результаты проверок; [Stage 15](docs/STAGE15_VALIDATION.md), [Stage 16](docs/STAGE16_VALIDATION.md).
+6. Отчёты этапов: [10](docs/STAGE10_VALIDATION.md), [11](docs/STAGE11_VALIDATION.md), [12](docs/STAGE12_VALIDATION.md), [13](docs/STAGE13_VALIDATION.md), [14](docs/STAGE14_VALIDATION.md), [15](docs/STAGE15_VALIDATION.md), [16](docs/STAGE16_VALIDATION.md).
 
 ## Текущее состояние main
 

@@ -22,7 +22,7 @@ Android orientation задаётся проектной настройкой `di
 
 - Android preset выпускает APK, что соответствует указанному в roadmap пути `.apk`. Gradle/AAB не включены.
 - Release keystore и секреты подписи не добавляются в Git; при необходимости они задаются локально через export credentials / Editor Settings.
-- Web без threads избегает cross-origin isolation requirement, но потенциально проигрывает threaded build по производительности и аудио. Это сознательный обмен ради более простой конфигурации хостинга.
+- Web без threads не требует COOP/COEP cross-origin isolation headers, но на обычном хостинге должен раздаваться по HTTPS (localhost подходит для разработки); потенциально проигрывает threaded build по производительности и аудио. Это сознательный обмен ради более простой конфигурации хостинга.
 - Публикация Steam, Google Play, домены, серверы и платные сервисы не входят в этап.
 
 ## Проверка и профилирование
