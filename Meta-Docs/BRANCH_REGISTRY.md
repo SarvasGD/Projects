@@ -9,7 +9,7 @@
 
 | Ветка | HEAD на момент проверки | Назначение | Статус |
 |---|---|---|---|
-| main | ae1aeaf2feaf0967ac287647b0039744c48a8273 | Каноническая ветка проектов | active / canonical |
+| main | Проверять live через GitHub refs перед действием | Каноническая ветка проектов | active / canonical |
 | organizer-sync-convergence-0.6.1 | 7bc63594f258cc5ef6213d7422edd404392d2647 | Крупная веха Organizer v0.6.1 | active / PR #30 open |
 
 ## Активный PR
@@ -19,7 +19,7 @@
 | [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — исправления межвкладочной синхронизации и завершение workflow-вехи | Open; branch organizer-sync-convergence-0.6.1; head 7bc6359 |
 
 Состояние GitHub API на момент проверки:
-- PR #30 открыт, не merged; PR metadata всё ещё ссылались на старый base SHA 25250a512adc976480045eaf3fcd49a1c2806b7f. Live compare на срезе показал 34 commits ahead / 21 behind; merge-base aa45d7d83ce3eadd659cebf64f497c4dc96a93ec. Diff относительно актуального main — 11 файлов только Organizer.
+- PR #30 открыт, не merged; PR metadata всё ещё ссылались на старый base SHA 25250a512adc976480045eaf3fcd49a1c2806b7f. На срезе compare merge-base был aa45d7d83ce3eadd659cebf64f497c4dc96a93ec. Diff относительно актуального main — 11 файлов только Organizer. Точные ahead/behind и mergeability не фиксировать как постоянные значения: проверять live непосредственно перед интеграцией.
 - PR #30 описывает работу в крупной вехе и прямо фиксирует распоряжение владельца не проводить промежуточное независимое AI-review до завершения вехи и отдельного поручения.
 - Точный CI [#49186540637](https://github.com/SarvasGD/Projects/actions/runs/49186540637) завершился success на HEAD 7bc63594f258cc5ef6213d7422edd404392d2647.
 - Перед интеграцией требуется сверить live compare/changed files, обновить ветку от актуального main и повторить CI на новом HEAD. Не использовать устаревший PR files list как единственный diff, если base metadata рассинхронизирована.
