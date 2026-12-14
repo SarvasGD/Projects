@@ -620,9 +620,9 @@ func animate_fog_reveal(duration: float = 0.86) -> void:
 	_fog_instance.visible = true
 	var safe_duration: float = maxf(0.05, duration)
 	_fog_tween = create_tween()
-	_fog_tween.tween_method(_set_fog_progress, _fog_progress, 1.0, safe_duration)
 	_fog_tween.set_trans(Tween.TRANS_CUBIC)
 	_fog_tween.set_ease(Tween.EASE_IN_OUT)
+	_fog_tween.tween_method(_set_fog_progress, _fog_progress, 1.0, safe_duration)
 	_fog_tween.tween_callback(_finish_fog_reveal)
 
 
