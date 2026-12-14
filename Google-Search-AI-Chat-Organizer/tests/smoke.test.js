@@ -1108,6 +1108,30 @@ test("history importer processes multiple stable-ID chats sequentially through n
   assert.equal(saved.google_ai_chats["id:thread-1"].userMessageCount,2);
 });
 
+test("importer normalization preserves queues, progress and positions beyond the former 20000-item cap",async()=>{
+  const count=20005;
+  const keys=Array.from({length:count},(_,index)=>"id:large-history-"+index);
+  const processed=keys.map(key=>({key,status:"complete",textLength:80,userMessageCount:1}));
+  const failed=keys.map(key=>({key,error:"retryable test failure"}));
+  const positions=Object.fromEntries(keys.map((key,index)=>[key,index+1]));
+  const {T}=await boot();
+  T.setImportJobForTest({
+    schemaVersion:1,status:"paused",queue:keys,cursor:count,
+    processed,failed,total:count,skipped:0,positions,
+    currentKey:"",phase:"idle",attempts:0,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"",baselineFingerprint:"",lastFingerprint:"",stablePasses:0,
+    lastError:"",pauseReason:"manual",createdAt:1,updatedAt:2,finishedAt:0,retryRun:0
+  });
+  const normalized=T.getImportJob();
+  assert.equal(normalized.queue.length,count,"reload normalization must retain all stable IDs");
+  assert.equal(normalized.processed.length,count,"processed records must not be truncated at the legacy limit");
+  assert.equal(normalized.failed.length,count,"retryable failures must not be silently discarded");
+  assert.equal(Object.keys(normalized.positions).length,count,"virtualized row positions must survive reload");
+  assert.equal(normalized.queue[count-1],keys[count-1]);
+  assert.equal(normalized.positions[keys[count-1]],count);
+  assert.equal(normalized.cursor,count);
+});
+
 test("history importer starts only from a complete stable-ID scan and persists its queue",async()=>{
   const {T,saved}=await boot({titles:["One","Two"]});
   const scan=T.scanHistory();
