@@ -17,6 +17,7 @@ var wins: int = 0
 var losses: int = 0
 var draws: int = 0
 var rated_matches: int = 0
+var board_view_mode: String = "2d"
 
 
 func _init(path: String = DEFAULT_PROFILE_PATH) -> void:
@@ -63,6 +64,7 @@ func load_profile() -> bool:
 	losses = maxi(0, int(stats.get("losses", 0)))
 	draws = maxi(0, int(stats.get("draws", 0)))
 	rated_matches = maxi(0, int(stats.get("rated_matches", wins + losses + draws)))
+	board_view_mode = "3d" if str(data.get("board_view_mode", "2d")).to_lower() == "3d" else "2d"
 	profile_updated.emit()
 	return true
 
@@ -80,6 +82,25 @@ func save_profile() -> bool:
 	if write_error != OK:
 		push_error("ProfileManager: failed to write profile: %s" % storage_path)
 		return false
+	return true
+
+
+## Read the user's persisted renderer preference.
+func get_board_view_mode() -> String:
+	return board_view_mode
+
+
+## Persist the renderer preference without changing the profile progression schema.
+func set_board_view_mode(mode: String) -> bool:
+	var normalized: String = "3d" if mode.to_lower() == "3d" else "2d"
+	if normalized == board_view_mode:
+		return true
+	var previous_mode: String = board_view_mode
+	board_view_mode = normalized
+	if not save_profile():
+		board_view_mode = previous_mode
+		return false
+	profile_updated.emit()
 	return true
 
 
@@ -196,6 +217,7 @@ func _reset_profile() -> void:
 	losses = 0
 	draws = 0
 	rated_matches = 0
+	board_view_mode = "2d"
 
 
 func _serialize_profile() -> Dictionary:
@@ -203,6 +225,7 @@ func _serialize_profile() -> Dictionary:
 		"schema_version": PROFILE_SCHEMA_VERSION,
 		"rating": rating,
 		"unlocked_max_moves": unlocked_max_moves,
+		"board_view_mode": board_view_mode,
 		"stats": {
 			"wins": wins,
 			"losses": losses,

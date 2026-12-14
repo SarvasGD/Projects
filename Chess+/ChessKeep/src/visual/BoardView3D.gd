@@ -12,6 +12,11 @@ const FOG_OF_WAR_SHADER = preload("res://src/visual/shaders/fog_of_war_3d.gdshad
 
 const BOARD_SURFACE_Y: float = 0.015
 const PIECE_BASE_Y: float = 0.025
+const DEFAULT_CAMERA_PITCH: float = 0.9424778
+const MIN_CAMERA_PITCH: float = 0.48
+const MAX_CAMERA_PITCH: float = 1.30
+const CAMERA_ORBIT_SENSITIVITY: float = 0.008
+const TOUCH_DRAG_THRESHOLD: float = 12.0
 const INVALID_POSITION: Vector2i = Vector2i(-1, -1)
 
 const LIGHT_SQUARE: Color = Color("#e8e4d8")
@@ -43,6 +48,16 @@ var _fog_tween: Tween
 var _fog_progress: float = 0.0
 var _piece_nodes: Dictionary = {}
 var _piece_animation_tween: Tween
+var _piece_visual_signature: String = ""
+var _camera_distance: float = 12.0
+var _camera_yaw: float = 0.0
+var _camera_pitch: float = DEFAULT_CAMERA_PITCH
+var _mouse_orbit_active: bool = false
+var _touch_positions: Dictionary = {}
+var _touch_orbit_active: bool = false
+var _single_touch_pending: bool = false
+var _single_touch_index: int = -1
+var _single_touch_position: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -100,7 +115,9 @@ func set_board_state(
 		_rebuild_pieces()
 		return
 	_ensure_board_geometry()
-	_rebuild_pieces()
+	var next_piece_signature: String = _make_piece_visual_signature()
+	if next_piece_signature != _piece_visual_signature:
+		_rebuild_pieces()
 	_sync_fog_state(previous_defender_visible)
 
 
@@ -356,6 +373,7 @@ func _ensure_board_geometry() -> void:
 	_fog_instance = null
 	_fog_material = null
 	_fog_progress = 0.0
+	_piece_visual_signature = ""
 	if _board_geometry != null:
 		remove_child(_board_geometry)
 		_board_geometry.queue_free()
@@ -421,6 +439,34 @@ func _ensure_board_geometry() -> void:
 	_build_fog_overlay(width, height)
 
 
+func _make_piece_visual_signature() -> String:
+	if board_model == null:
+		return ""
+	var signature_parts: Array[String] = [
+		selected_color,
+		"defender:%s" % str(defender_visible),
+		"selected:%s" % selected_piece_id
+	]
+	var piece_ids: Array = board_model.pieces.keys()
+	piece_ids.sort()
+	for raw_id in piece_ids:
+		var piece = board_model.get_piece(str(raw_id))
+		if piece == null or (piece.color != selected_color and not defender_visible):
+			continue
+		signature_parts.append(
+			"%s:%s:%s:%d:%d:%d:%d" % [
+				str(piece.id),
+				str(piece.type_id),
+				str(piece.color),
+				piece.origin_pos.x,
+				piece.origin_pos.y,
+				piece.size.x,
+				piece.size.y
+			]
+		)
+	return "|".join(signature_parts)
+
+
 func _rebuild_pieces() -> void:
 	if _pieces_root == null:
 		return
@@ -430,6 +476,7 @@ func _rebuild_pieces() -> void:
 		_pieces_root.remove_child(child)
 		child.queue_free()
 	if board_model == null:
+		_piece_visual_signature = ""
 		return
 
 	for piece_variant in board_model.pieces.values():
@@ -452,6 +499,7 @@ func _rebuild_pieces() -> void:
 		_build_piece_visual(
 			piece_root, str(piece.type_id), str(piece.color), str(piece.id) == selected_piece_id
 		)
+	_piece_visual_signature = _make_piece_visual_signature()
 
 
 func _build_piece_visual(
@@ -808,9 +856,39 @@ func _fit_camera() -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	var aspect: float = viewport_size.x / maxf(1.0, viewport_size.y)
 	var longest: float = float(maxi(width, height))
-	_camera.position = Vector3(0.0, longest * 1.55, longest * 1.12)
-	_camera.look_at(Vector3.ZERO, Vector3.UP)
+	_camera_distance = maxf(4.0, longest * 1.91)
 	_camera.size = maxf(float(height) * 1.7, (float(width) / maxf(0.35, aspect)) * 1.22)
+	_apply_camera_pose()
+
+
+func _apply_camera_pose() -> void:
+	if _camera == null:
+		return
+	var horizontal_distance: float = cos(_camera_pitch) * _camera_distance
+	_camera.position = Vector3(
+		sin(_camera_yaw) * horizontal_distance,
+		sin(_camera_pitch) * _camera_distance,
+		cos(_camera_yaw) * horizontal_distance
+	)
+	_camera.look_at(Vector3.ZERO, Vector3.UP)
+
+
+func reset_camera() -> void:
+	_camera_yaw = 0.0
+	_camera_pitch = DEFAULT_CAMERA_PITCH
+	_fit_camera()
+
+
+func _rotate_camera(delta: Vector2) -> void:
+	_camera_yaw -= delta.x * CAMERA_ORBIT_SENSITIVITY
+	_camera_pitch = clampf(
+		_camera_pitch - delta.y * CAMERA_ORBIT_SENSITIVITY * 0.72,
+		MIN_CAMERA_PITCH,
+		MAX_CAMERA_PITCH
+	)
+	_apply_camera_pose()
+
+
 
 
 func _add_box_mesh(
@@ -929,16 +1007,78 @@ func _make_material(color: Color, metallic: float, roughness: float) -> Standard
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
-		var mouse_event: InputEventMouseButton = event as InputEventMouseButton
+		var mouse_event := event as InputEventMouseButton
+		if mouse_event.button_index == MOUSE_BUTTON_RIGHT:
+			_mouse_orbit_active = mouse_event.pressed
+			get_viewport().set_input_as_handled()
+			return
 		if mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed:
 			if _last_screen_touch_msec >= 0 and Time.get_ticks_msec() - _last_screen_touch_msec < 250:
 				return
 			_emit_square_from_screen(mouse_event.position)
+	elif event is InputEventMouseMotion and _mouse_orbit_active:
+		var mouse_motion := event as InputEventMouseMotion
+		_rotate_camera(mouse_motion.relative)
+		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenTouch:
-		var touch_event: InputEventScreenTouch = event as InputEventScreenTouch
+		var touch_event := event as InputEventScreenTouch
 		if touch_event.pressed:
+			var prior_touches: int = _touch_positions.size()
+			_touch_positions[touch_event.index] = touch_event.position
+			if prior_touches == 0:
+				_single_touch_pending = true
+				_single_touch_index = touch_event.index
+				_single_touch_position = touch_event.position
+			else:
+				_single_touch_pending = false
+			if _touch_positions.size() >= 2:
+				_touch_orbit_active = true
+				_single_touch_pending = false
+				get_viewport().set_input_as_handled()
+		else:
+			if (
+				_single_touch_pending
+				and not _touch_orbit_active
+				and touch_event.index == _single_touch_index
+			):
+				_emit_square_from_screen(touch_event.position)
 			_last_screen_touch_msec = Time.get_ticks_msec()
-			_emit_square_from_screen(touch_event.position)
+			_touch_positions.erase(touch_event.index)
+			if _touch_positions.size() < 2:
+				_touch_orbit_active = false
+			if _touch_positions.is_empty():
+				_single_touch_pending = false
+				_single_touch_index = -1
+	elif event is InputEventScreenDrag:
+		var touch_drag := event as InputEventScreenDrag
+		if not _touch_positions.has(touch_drag.index):
+			return
+		if _touch_positions.size() >= 2:
+			var previous_centroid: Vector2 = _touch_centroid()
+			_touch_positions[touch_drag.index] = touch_drag.position
+			var next_centroid: Vector2 = _touch_centroid()
+			_rotate_camera(next_centroid - previous_centroid)
+			_touch_orbit_active = true
+			_single_touch_pending = false
+			get_viewport().set_input_as_handled()
+		else:
+			_touch_positions[touch_drag.index] = touch_drag.position
+			if (
+				_single_touch_pending
+				and touch_drag.position.distance_to(_single_touch_position) > TOUCH_DRAG_THRESHOLD
+			):
+				_single_touch_pending = false
+
+
+func _touch_centroid() -> Vector2:
+	if _touch_positions.is_empty():
+		return Vector2.ZERO
+	var centroid: Vector2 = Vector2.ZERO
+	for position_variant in _touch_positions.values():
+		centroid += position_variant
+	return centroid / float(_touch_positions.size())
+
+
 
 
 func _emit_square_from_screen(screen_position: Vector2) -> void:
