@@ -621,6 +621,36 @@ test("external Google add and rename reconcile by stable ID without losing folde
   assert.ok(T.state.chats["id:thread-external"],"a new stable-ID row is added automatically");
   assert.equal(T.state.chats["id:thread-external"].title,"New external Google chat");
 });
+test("re-keyed Google history identity preserves transcript, count and folder binding by verified threadId",async()=>{
+  const stored={
+    google_ai_folders:[{id:"work",name:"Work",color:"#4285F4",children:[],chat_urls:["id:old-key"]}],
+    google_ai_chats:{
+      "id:old-key":{
+        title:"Original title",text:"Previously indexed body remains attached to the same conversation.",
+        updatedAt:100,url:"https://www.google.com/search?mtid=old-key",
+        threadId:"verified-thread",userMessageCount:3,countSource:"dom-role",classification:"multi-turn"
+      }
+    }
+  };
+  const {w,T,saved}=await boot({titles:["Conversation with changed Google key"],stored});
+  delete T.state.chats["id:thread-0"];
+  T.state.chats["id:old-key"]=Object.assign({},stored.google_ai_chats["id:old-key"]);
+  T.state.folders=structuredClone(stored.google_ai_folders);
+
+  const nativeRow=w.document.querySelector('nav button[data-thread-id="thread-0"]');
+  nativeRow.setAttribute("data-thread-id","verified-thread");
+  const scan=T.scanHistory();
+  assert.equal(scan.rows[0].key,"id:verified-thread");
+  T.applyScan(scan);
+  await sleep(40);
+
+  assert.equal(T.state.chats["id:old-key"],undefined,"the obsolete key must not remain as a duplicate");
+  assert.equal(T.state.chats["id:verified-thread"].text,stored.google_ai_chats["id:old-key"].text);
+  assert.equal(T.state.chats["id:verified-thread"].userMessageCount,3);
+  assert.equal(T.state.chats["id:verified-thread"].threadId,"verified-thread");
+  assert.deepEqual(Array.from(saved.google_ai_folders[0].chat_urls),["id:verified-thread"]);
+});
+
 test("confirmed Google deletion hides a chat but keeps its text and folder binding; returning ID restores it",async()=>{
   const {T}=await boot({titles:["Keep","Remove candidate"]});
   T.state.folders.push({id:"f",name:"Folder",color:"#4285F4",children:[],chat_urls:["id:thread-1"]});
