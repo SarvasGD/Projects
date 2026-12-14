@@ -35,6 +35,10 @@ var _ai_thread_stats: Dictionary = {}
 var _ai_test_elapsed_msec: int = 0
 
 
+func _script_can_instantiate(script_resource: Script) -> bool:
+	return script_resource != null and script_resource.can_instantiate()
+
+
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
 	if user_args.has("--stage19-only"):
@@ -195,8 +199,8 @@ func _finish_stage17_tests() -> void:
 
 
 func _test_stage17_visual_contracts() -> void:
-	_expect(BoardView3DScript.can_instantiate(), "BoardView3D GDScript compiles.")
-	if not BoardView3DScript.can_instantiate():
+	_expect(_script_can_instantiate(BoardView3DScript), "BoardView3D GDScript compiles.")
+	if not _script_can_instantiate(BoardView3DScript):
 		return
 	_expect(
 		BoardView3DScript.local_to_board_position(Vector3(-3.5, 0.0, 3.5), 8, 8) == Vector2i(0, 0),
@@ -234,10 +238,10 @@ func _test_stage17_visual_contracts() -> void:
 
 func _test_stage19_board_container_contracts() -> void:
 	_expect(
-		BoardContainerScript.can_instantiate() and BoardView3DScript.can_instantiate(),
+		_script_can_instantiate(BoardContainerScript) and _script_can_instantiate(BoardView3DScript),
 		"Stage 19 controller and both renderer scripts compile."
 	)
-	if not BoardContainerScript.can_instantiate() or not BoardView3DScript.can_instantiate():
+	if not _script_can_instantiate(BoardContainerScript) or not _script_can_instantiate(BoardView3DScript):
 		return
 	var profile_path: String = "user://chess_keep_stage19_view_preference.json"
 	if FileAccess.file_exists(profile_path):
@@ -333,8 +337,8 @@ func _test_stage19_board_container_contracts() -> void:
 
 
 func _test_stage18_visual_contracts() -> void:
-	_expect(BoardView3DScript.can_instantiate(), "BoardView3D GDScript compiles for Stage 18.")
-	if not BoardView3DScript.can_instantiate():
+	_expect(_script_can_instantiate(BoardView3DScript), "BoardView3D GDScript compiles for Stage 18.")
+	if not _script_can_instantiate(BoardView3DScript):
 		return
 	var board_shader: Shader = load("res://src/visual/shaders/board_marble.gdshader") as Shader
 	var piece_shader: Shader = load("res://src/visual/shaders/piece_material.gdshader") as Shader
