@@ -417,7 +417,11 @@
     }
     if (changes[IMPORT_KEY]) {
       const incoming=normalizeImportJob(changes[IMPORT_KEY].newValue);
-      if (JSON.stringify(incoming)!==JSON.stringify(importJob)) {
+      // storage.onChanged also fires in the writing tab. Normalize both values
+      // before comparison so object insertion order cannot make our own write
+      // look like a remote job mutation and cancel the freshly scheduled step.
+      const current=normalizeImportJob(importJob);
+      if (JSON.stringify(incoming)!==JSON.stringify(current)) {
         importGeneration+=1;
         if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
         importJob=incoming;
