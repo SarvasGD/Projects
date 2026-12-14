@@ -516,15 +516,17 @@ func _collect_model_bounds(node: Node, parent_transform: Transform3D, bounds: Di
 					local_bounds.size.z if (corner_index & 4) != 0 else 0.0
 				)
 				var world_corner: Vector3 = current_transform * corner
+				var current_min: Vector3 = bounds["min"]
+				var current_max: Vector3 = bounds["max"]
 				bounds["min"] = Vector3(
-					minf((bounds["min"] as Vector3).x, world_corner.x),
-					minf((bounds["min"] as Vector3).y, world_corner.y),
-					minf((bounds["min"] as Vector3).z, world_corner.z)
+					minf(current_min.x, world_corner.x),
+					minf(current_min.y, world_corner.y),
+					minf(current_min.z, world_corner.z)
 				)
 				bounds["max"] = Vector3(
-					maxf((bounds["max"] as Vector3).x, world_corner.x),
-					maxf((bounds["max"] as Vector3).y, world_corner.y),
-					maxf((bounds["max"] as Vector3).z, world_corner.z)
+					maxf(current_max.x, world_corner.x),
+					maxf(current_max.y, world_corner.y),
+					maxf(current_max.z, world_corner.z)
 				)
 				bounds["has_mesh"] = true
 	for child in node.get_children():
