@@ -11,6 +11,8 @@
   const BACKUP_FORMAT_VERSION = 2;
   const MAX_DEPTH = 4;
   const MAX_INDEX_TEXT = 100000;
+  // Match the history scanner's bounded aria-setsize range; never truncate a persisted job at 20k.
+  const MAX_IMPORT_ITEMS = 100000;
   const HOST_Z_INDEX = 2147483000;
   const FOLDER_COLORS = ["#4285F4", "#34A853", "#FBBC04", "#EA4335", "#A142F4", "#00ACC1", "#F4511E", "#8D6E63"];
   const RECENT_LABEL = /^(recent|recent chats|recent searches|недавние|недавнее|récents|recientes|zuletzt|最近|最近の会話|최근|son aramalar)(?: *[0-9]+)?$/i;
@@ -697,16 +699,16 @@
 
   function normalizeImportJob(value) {
     if (!value || typeof value!=="object" || Array.isArray(value) || value.schemaVersion!==1) return null;
-    const queue=Array.isArray(value.queue)?value.queue.filter(key=>typeof key==="string"&&isStableChatKey(key)).slice(0,20000):[];
+    const queue=Array.isArray(value.queue)?value.queue.filter(key=>typeof key==="string"&&isStableChatKey(key)).slice(0,MAX_IMPORT_ITEMS):[];
     const processed=Array.isArray(value.processed)?value.processed.filter(item=>
       item&&typeof item==="object"&&typeof item.key==="string"&&isStableChatKey(item.key)
-    ).slice(0,20000):[];
+    ).slice(0,MAX_IMPORT_ITEMS):[];
     const failed=Array.isArray(value.failed)?value.failed.filter(item=>
       item&&typeof item==="object"&&typeof item.key==="string"&&isStableChatKey(item.key)
-    ).slice(0,20000):[];
+    ).slice(0,MAX_IMPORT_ITEMS):[];
     const positions={};
     if (value.positions&&typeof value.positions==="object") {
-      Object.keys(value.positions).slice(0,20000).forEach(key=>{
+      Object.keys(value.positions).slice(0,MAX_IMPORT_ITEMS).forEach(key=>{
         const position=Number(value.positions[key]);
         if (isStableChatKey(key)&&Number.isInteger(position)&&position>0) positions[key]=position;
       });
@@ -2270,7 +2272,7 @@
     if (!root) return 0;
     const nodes = [root,...Array.from(root.querySelectorAll("[aria-setsize]"))];
     const sizes = nodes.map(node => Number(node.getAttribute && node.getAttribute("aria-setsize")))
-      .filter(value => Number.isInteger(value) && value>0 && value<100000);
+      .filter(value => Number.isInteger(value) && value>0 && value<=MAX_IMPORT_ITEMS);
     return sizes.length ? Math.max(...sizes) : 0;
   }
 
