@@ -1,6 +1,6 @@
 # Google Search AI Chat Organizer
 
-**Версия в main:** v0.6.0. **Кандидат в этой ветке:** v0.6.1 (77/77 DOM + Chromium CI прошли; продолжается крупная MVP-веха).  
+**Версия в main:** v0.6.0. **Кандидат в этой ветке:** v0.6.1 (79/79 DOM + Chromium CI прошли; продолжается крупная MVP-веха).  
 **Merge commit:** `a15e6ab6f7594f88d4e05db06127d4afe410b11f`.  
 **Post-merge CI:** [run #49166734002](https://github.com/SarvasGD/Projects/actions/runs/49166734002) — success; Manifest V3, JavaScript syntax, 67/67 DOM smoke tests и Playwright Chromium прошли. Независимое AI-review для этой интеграции не проводилось: владелец явно распорядился выполнить merge без ожидания отдельного review. Это решение не обозначается как review passed.
 
@@ -216,7 +216,7 @@ PR #19 [merged](https://github.com/SarvasGD/Projects/pull/19). Merge commit: `a1
 
 Теперь при равном `updatedAt` применяется детерминированная сигнатура нормализованных полей записи. При большем timestamp по-прежнему побеждает более новое обновление. Это обеспечивает одинаковый результат при слиянии A←B и B←A, но не восстанавливает реальную хронологию двух конкурентных обновлений с одинаковой меткой времени.
 
-Добавлены регрессии на симметричное слияние, много-сессионный importer и пользовательские сценарии папок/поиска/экспорта. На текущем HEAD b0ddea73dada8f96bcf5e94de7b163c09ecd289c push CI [#49184161312](https://github.com/SarvasGD/Projects/actions/runs/49184161312) и PR CI [#49184166349](https://github.com/SarvasGD/Projects/actions/runs/49184166349) прошли: Manifest V3, JS syntax, 77/77 DOM tests и Chromium Playwright. По поручению владельца независимое review не инициируется до завершения всей MVP-вехи и отдельного заказа.
+Добавлены регрессии на симметричное слияние, много-сессионный importer и пользовательские сценарии папок/поиска/экспорта. На текущем HEAD 987e99229eb231deee3389c481d7e7d2489970aa push CI [#49185529142](https://github.com/SarvasGD/Projects/actions/runs/49185529142) и PR CI [#49185533684](https://github.com/SarvasGD/Projects/actions/runs/49185533684) прошли: Manifest V3, JS syntax, 79/79 DOM tests и Chromium Playwright. По поручению владельца независимое review не инициируется до завершения всей MVP-вехи и отдельного заказа.
 
 
 ### v0.6.1 — current MVP automation checkpoint
@@ -230,6 +230,6 @@ PR #19 [merged](https://github.com/SarvasGD/Projects/pull/19). Merge commit: `a1
 - папки до четырёх уровней, drag-and-drop без открытия чата, удаление родительской папки с сохранением дочерних папок/чатов;
 - полнотекстовый поиск и Markdown export.
 
-Chromium browser smoke дополнительно проходит создание папки, перенос чата, поиск по transcript, скачивание .md, фильтр, внешние изменения Google history, collapse/restore, q-only и обычный Search fallback. CI evidence: push [#49184161312](https://github.com/SarvasGD/Projects/actions/runs/49184161312), PR [#49184166349](https://github.com/SarvasGD/Projects/actions/runs/49184166349), exact HEAD b0ddea73dada8f96bcf5e94de7b163c09ecd289c; 77/77 DOM + Playwright Chromium passed.
+Chromium browser smoke дополнительно проходит создание папки, перенос чата, поиск по transcript, скачивание .md, фильтр, внешние изменения Google history, collapse/restore, q-only и обычный Search fallback. CI evidence: push [#49185529142](https://github.com/SarvasGD/Projects/actions/runs/49185529142), PR [#49185533684](https://github.com/SarvasGD/Projects/actions/runs/49185533684), exact HEAD 987e99229eb231deee3389c481d7e7d2489970aa; 79/79 DOM + Playwright Chromium passed. Equal-timestamp conflict resolution explicitly prefers an active, non-pending-delete record over a hidden/pending recovery snapshot.
 
 Кандидат ещё не в main: main остаётся v0.6.0. MVP Gate не объявляется пройденным до проверки всей доступной истории в реальном Google DOM и закрытия продуктовых решений из критериев приёмки. Независимое ревью до завершения этой крупной вехи не проводится по прямому указанию владельца.
