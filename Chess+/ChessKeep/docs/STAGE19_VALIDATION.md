@@ -10,6 +10,7 @@
 - The board toolbar toggles Вид: 2D / Вид: 3D; the renderer preference is saved in ProfileManager. Existing v1 profiles without a view field load as 2d.
 - BoardContainer consumes EventBus board, piece and terrain events. Batched piece movement notifications are coalesced and sent to both renderers using id/from/to.
 - A reset-camera button is visible in 3D mode. Right-mouse drag and two-finger swipe orbit the isometric camera; a single tap remains a board click.
+- The 3D viewport stays behind the reserved toolbar strip so the toggle never covers playable cells; the shared control keeps a 280 px minimum board width for compact portrait layouts.
 - BoardView3D now rebuilds procedural/external piece nodes only when the visual piece signature changes. A second UI refresh no longer cancels an active move Tween. When BoardContainer supplies the initial model after the 3D node is ready, the camera fits the new board dimensions instead of retaining its uninitialized origin pose.
 - The event-bus renderer sync does not move model ownership into presentation code. MatchScreen / DeckBuilderView still own and mutate their respective model/setup engines.
 

@@ -275,6 +275,10 @@ func _test_stage19_board_container_contracts() -> void:
 	var deck_scene: PackedScene = load("res://src/ui/DeckBuilderView.tscn") as PackedScene
 	var match_instance: Node = match_scene.instantiate() if match_scene != null else null
 	var deck_instance: Node = deck_scene.instantiate() if deck_scene != null else null
+	if match_instance != null:
+		root.add_child(match_instance)
+	if deck_instance != null:
+		root.add_child(deck_instance)
 	var match_board_node: Node = (
 		match_instance.get_node_or_null("ContentScroll/MarginContainer/MainLayout/BoardContainer")
 		if match_instance != null else null
@@ -317,7 +321,7 @@ func _test_stage19_board_container_contracts() -> void:
 	_expect(
 		board_container.is_3d_view_active()
 		and not board_container.get_2d_view().visible
-		and board_container.get_node("Board3DViewport").visible,
+		and board_container.get_node("BoardSurface/Board3DViewport").visible,
 		"Switching to 3D changes only presentation visibility."
 	)
 	board_container.set_view_mode("2d", false)
@@ -2312,7 +2316,7 @@ func _run_stage11_ui_smoke_test(finish_stage11: bool = true) -> void:
 		get_root().add_child(editor)
 		await process_frame
 		ui_ok = (
-			editor.get_node_or_null("ContentScroll/MarginContainer/MainLayout/BoardView") != null
+			editor.get_node_or_null("ContentScroll/MarginContainer/MainLayout/BoardContainer") != null
 			and editor.storage.get_slot_count("w") == 1
 			and editor.get_node_or_null("ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/CodeActions/ImportButton") != null
 		)
@@ -2448,7 +2452,7 @@ func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:
 		)
 		_expect(
 			own_engine_ok and opponent_copied
-			and screen.board_view.fire_lanes_enabled == bool(settings["show_fire_lanes"]),
+			and screen.board_container.get_fire_lanes_enabled() == bool(settings["show_fire_lanes"]),
 			"Training match starts correctly for player %s against AI %s." % [
 				str(settings["player_color"]), expected_ai_color
 			]
@@ -2555,7 +2559,7 @@ func _run_stage14_ui_smoke_test(finish_stage14: bool = true) -> void:
 	_expect(
 		deck.main_layout.vertical
 		and deck.sidebar.custom_minimum_size.x == 0.0
-		and deck.board_view.custom_minimum_size.x <= deck.get_viewport_rect().size.x
+		and deck.board_container.custom_minimum_size.x <= deck.get_viewport_rect().size.x
 		and _touch_targets_are_compliant(deck),
 		"Deck Builder stacks the board and controls on mobile without undersized buttons."
 	)
@@ -2597,7 +2601,7 @@ func _run_stage14_ui_smoke_test(finish_stage14: bool = true) -> void:
 		screen.main_layout.vertical
 		and screen._responsive_hud.visible
 		and screen.tempo_label.get_parent() == screen._responsive_hud_row
-		and screen.board_view.custom_minimum_size.x <= screen.get_viewport_rect().size.x
+		and screen.board_container.custom_minimum_size.x <= screen.get_viewport_rect().size.x
 		and _touch_targets_are_compliant(screen)
 	)
 	get_root().size = Vector2i(1280, 720)

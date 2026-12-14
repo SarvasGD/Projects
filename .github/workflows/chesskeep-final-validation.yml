@@ -1,4 +1,4 @@
-name: Chess Keep Final Runtime Scene Validation
+name: Chess Keep Final Responsive Board Validation
 
 on:
   push:

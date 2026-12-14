@@ -121,7 +121,7 @@ func _build_interface() -> void:
 	settings_layout.add_theme_constant_override("separation", 14)
 	settings_panel.add_child(settings_layout)
 
-	_color_row = HBoxContainer.new()
+	_color_row = BoxContainer.new()
 	settings_layout.add_child(_color_row)
 	var color_label := Label.new()
 	color_label.text = "Цвет игрока"
@@ -147,7 +147,7 @@ func _build_interface() -> void:
 	fire_lanes_check.text = "Включить подсветку прострелов в Фазе 1"
 	settings_layout.add_child(fire_lanes_check)
 
-	_actions_row = HBoxContainer.new()
+	_actions_row = BoxContainer.new()
 	_actions_row.add_theme_constant_override("separation", 10)
 	_content_layout.add_child(_actions_row)
 	var back_button := Button.new()

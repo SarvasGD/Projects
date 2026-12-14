@@ -39,7 +39,7 @@ theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 4
 theme_override_constants/margin_bottom = 4
 
-[node name="MainLayout" type="HBoxContainer" parent="ContentScroll/MarginContainer"]
+[node name="MainLayout" type="BoxContainer" parent="ContentScroll/MarginContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 20

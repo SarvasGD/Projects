@@ -157,7 +157,7 @@ func _build_fortress_page(page: VBoxContainer) -> void:
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(intro)
 
-	_assign_row = HBoxContainer.new()
+	_assign_row = BoxContainer.new()
 	page.add_child(_assign_row)
 	limit_option = OptionButton.new()
 	limit_option.custom_minimum_size = Vector2(0, 48)

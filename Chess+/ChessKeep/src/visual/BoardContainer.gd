@@ -35,7 +35,7 @@ var _profile_manager: Node
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(320.0, 372.0)
+	custom_minimum_size = Vector2(280.0, 332.0)
 	_event_bus = get_node_or_null("/root/EventBus")
 	_profile_manager = get_node_or_null("/root/ProfileManager")
 	_build_views()
@@ -246,6 +246,10 @@ func get_2d_view() -> BoardView2D:
 
 func get_3d_view() -> BoardView3D:
 	return _view_3d
+
+
+func get_fire_lanes_enabled() -> bool:
+	return _fire_lanes_enabled
 
 
 func get_board_dimensions() -> Vector2i:
