@@ -1,6 +1,6 @@
 # Google Search AI Chat Organizer
 
-**Версия в main:** v0.6.0. **Кандидат в этой ветке:** v0.6.1 (79/79 DOM + Chromium CI прошли; продолжается крупная MVP-веха).  
+**Версия в main:** v0.6.0. **Кандидат в этой ветке:** v0.6.1 (80/80 DOM + Chromium CI прошли; продолжается крупная MVP-веха).  
 **Merge commit:** `a15e6ab6f7594f88d4e05db06127d4afe410b11f`.  
 **Post-merge CI:** [run #49166734002](https://github.com/SarvasGD/Projects/actions/runs/49166734002) — success; Manifest V3, JavaScript syntax, 67/67 DOM smoke tests и Playwright Chromium прошли. Независимое AI-review для этой интеграции не проводилось: владелец явно распорядился выполнить merge без ожидания отдельного review. Это решение не обозначается как review passed.
 
@@ -216,7 +216,7 @@ PR #19 [merged](https://github.com/SarvasGD/Projects/pull/19). Merge commit: `a1
 
 Теперь при равном `updatedAt` применяется детерминированная сигнатура нормализованных полей записи. При большем timestamp по-прежнему побеждает более новое обновление. Это обеспечивает одинаковый результат при слиянии A←B и B←A, но не восстанавливает реальную хронологию двух конкурентных обновлений с одинаковой меткой времени.
 
-Добавлены регрессии на симметричное слияние, много-сессионный importer и пользовательские сценарии папок/поиска/экспорта. На текущем HEAD 987e99229eb231deee3389c481d7e7d2489970aa push CI [#49185529142](https://github.com/SarvasGD/Projects/actions/runs/49185529142) и PR CI [#49185533684](https://github.com/SarvasGD/Projects/actions/runs/49185533684) прошли: Manifest V3, JS syntax, 79/79 DOM tests и Chromium Playwright. По поручению владельца независимое review не инициируется до завершения всей MVP-вехи и отдельного заказа.
+Добавлены регрессии на симметричное слияние, много-сессионный importer и пользовательские сценарии папок/поиска/экспорта. На текущем HEAD d2262c0d3a4a66ca9a339718bdd44e6c81b88765 push CI [#49186263748](https://github.com/SarvasGD/Projects/actions/runs/49186263748) и PR CI [#49186269731](https://github.com/SarvasGD/Projects/actions/runs/49186269731) прошли: Manifest V3, JS syntax, 80/80 DOM tests и Chromium Playwright. По поручению владельца независимое review не инициируется до завершения всей MVP-вехи и отдельного заказа.
 
 
 ### v0.6.1 — current MVP automation checkpoint
@@ -230,6 +230,9 @@ PR #19 [merged](https://github.com/SarvasGD/Projects/pull/19). Merge commit: `a1
 - папки до четырёх уровней, drag-and-drop без открытия чата, удаление родительской папки с сохранением дочерних папок/чатов;
 - полнотекстовый поиск и Markdown export.
 
-Chromium browser smoke дополнительно проходит создание папки, перенос чата, поиск по transcript, скачивание .md, фильтр, внешние изменения Google history, collapse/restore, q-only и обычный Search fallback. CI evidence: push [#49185529142](https://github.com/SarvasGD/Projects/actions/runs/49185529142), PR [#49185533684](https://github.com/SarvasGD/Projects/actions/runs/49185533684), exact HEAD 987e99229eb231deee3389c481d7e7d2489970aa; 79/79 DOM + Playwright Chromium passed. Equal-timestamp conflict resolution explicitly prefers an active, non-pending-delete record over a hidden/pending recovery snapshot.
+Chromium browser smoke дополнительно проходит создание папки, перенос чата, поиск по transcript, скачивание .md, фильтр, внешние изменения Google history, collapse/restore, q-only и обычный Search fallback. CI evidence: push [#49186263748](https://github.com/SarvasGD/Projects/actions/runs/49186263748), PR [#49186269731](https://github.com/SarvasGD/Projects/actions/runs/49186269731), exact HEAD d2262c0d3a4a66ca9a339718bdd44e6c81b88765; 80/80 DOM + Playwright Chromium passed. The importer job normalizer now preserves up to 100,000 stable-ID queue, processed, failed and virtualized-position entries across reload. Equal-timestamp conflict resolution explicitly prefers an active, non-pending-delete record over a hidden/pending recovery snapshot.
 
 Кандидат ещё не в main: main остаётся v0.6.0. MVP Gate не объявляется пройденным до проверки всей доступной истории в реальном Google DOM и закрытия продуктовых решений из критериев приёмки. Независимое ревью до завершения этой крупной вехи не проводится по прямому указанию владельца.
+
+
+**Граница размера очереди importer:** до 100 000 stable-ID сессий на одну задачу (согласовано с верхней границей `aria-setsize`). Очередь, processed, failed и карта позиций сохраняются/нормализуются в одном диапазоне; больше прежнего лимита 20 000 не отбрасывается при reload. Это не меняет лимит текста 100 000 символов на одну сессию.
