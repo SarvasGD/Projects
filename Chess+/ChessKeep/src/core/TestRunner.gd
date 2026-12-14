@@ -195,6 +195,9 @@ func _finish_stage17_tests() -> void:
 
 
 func _test_stage17_visual_contracts() -> void:
+	_expect(BoardView3DScript.can_instantiate(), "BoardView3D GDScript compiles.")
+	if not BoardView3DScript.can_instantiate():
+		return
 	_expect(
 		BoardView3DScript.local_to_board_position(Vector3(-3.5, 0.0, 3.5), 8, 8) == Vector2i(0, 0),
 		"Stage 17 maps the lower-left 3D board-cell center to a1 coordinates."
@@ -230,6 +233,12 @@ func _test_stage17_visual_contracts() -> void:
 
 
 func _test_stage19_board_container_contracts() -> void:
+	_expect(
+		BoardContainerScript.can_instantiate() and BoardView3DScript.can_instantiate(),
+		"Stage 19 controller and both renderer scripts compile."
+	)
+	if not BoardContainerScript.can_instantiate() or not BoardView3DScript.can_instantiate():
+		return
 	var profile_path: String = "user://chess_keep_stage19_view_preference.json"
 	if FileAccess.file_exists(profile_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
@@ -324,6 +333,9 @@ func _test_stage19_board_container_contracts() -> void:
 
 
 func _test_stage18_visual_contracts() -> void:
+	_expect(BoardView3DScript.can_instantiate(), "BoardView3D GDScript compiles for Stage 18.")
+	if not BoardView3DScript.can_instantiate():
+		return
 	var board_shader: Shader = load("res://src/visual/shaders/board_marble.gdshader") as Shader
 	var piece_shader: Shader = load("res://src/visual/shaders/piece_material.gdshader") as Shader
 	var fog_shader: Shader = load("res://src/visual/shaders/fog_of_war_3d.gdshader") as Shader

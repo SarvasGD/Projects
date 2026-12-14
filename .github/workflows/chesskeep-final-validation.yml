@@ -1,4 +1,4 @@
-name: Chess Keep Final Board Renderer Validation
+name: Chess Keep Final 3D Geometry Validation
 
 on:
   push:

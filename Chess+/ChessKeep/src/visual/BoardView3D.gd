@@ -106,7 +106,7 @@ func set_board_state(
 		_cancel_piece_animation()
 		if _board_geometry != null:
 			remove_child(_board_geometry)
-			_board_geometry.queue_free()
+			_board_geometry.free()
 			_board_geometry = null
 		_fog_instance = null
 		_fog_material = null
@@ -335,11 +335,9 @@ func _ensure_presentation_nodes() -> void:
 
 
 func _ensure_visual_roots() -> void:
+	# Board geometry is created lazily when a model arrives; avoid a temporary
+	# empty BoardGeometry node shadowing the populated node during same-frame setup.
 	_board_geometry = get_node_or_null("BoardGeometry") as Node3D
-	if _board_geometry == null:
-		_board_geometry = Node3D.new()
-		_board_geometry.name = "BoardGeometry"
-		add_child(_board_geometry)
 	_pieces_root = get_node_or_null("Pieces") as Node3D
 	if _pieces_root == null:
 		_pieces_root = Node3D.new()
@@ -379,7 +377,7 @@ func _ensure_board_geometry() -> void:
 	_piece_visual_signature = ""
 	if _board_geometry != null:
 		remove_child(_board_geometry)
-		_board_geometry.queue_free()
+		_board_geometry.free()
 	_board_geometry = Node3D.new()
 	_board_geometry.name = "BoardGeometry"
 	add_child(_board_geometry)
