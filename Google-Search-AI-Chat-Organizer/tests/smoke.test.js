@@ -951,6 +951,65 @@ test("history importer completes a stable-ID transcript end-to-end and persists 
   assert.match(saved.google_ai_chats["id:thread-0"].text,/complete imported user question/i);
 });
 
+test("history importer processes multiple stable-ID chats sequentially through native navigation",async()=>{
+  const {w,T,saved}=await boot({
+    titles:["First conversation","Second conversation"],
+    url:"https://www.google.com/search?udm=50&mtid=thread-0"
+  });
+  const main=w.document.querySelector("main");
+  const firstHtml=[
+    '<div data-message-author-role="user">First conversation user question with enough content for indexing.</div>',
+    '<div data-message-author-role="assistant">First conversation assistant answer with enough content for indexing.</div>'
+  ].join("");
+  const secondHtml=[
+    '<div data-message-author-role="user">Second conversation user question with enough content for indexing.</div>',
+    '<div data-message-author-role="assistant">Second conversation assistant answer with enough content for indexing.</div>',
+    '<div data-message-author-role="user">Second conversation follow-up question with enough content for counting.</div>'
+  ].join("");
+  main.innerHTML=firstHtml;
+
+  const secondNativeRow=w.document.querySelector('nav button[data-thread-id="thread-1"]');
+  secondNativeRow.addEventListener("click",()=>{
+    w.history.pushState({},"","/search?udm=50&mtid=thread-1");
+    main.innerHTML=secondHtml;
+  });
+
+  const scan=T.scanHistory();
+  scan.complete=true;
+  scan.unclassifiedCount=0;
+  T.setImportScanForTest(scan);
+  T.setImportPrimingForTest();
+
+  const started=await T.startHistoryImport();
+  assert.equal(started.started,true);
+  assert.equal(started.total,2);
+  assert.equal(started.queued,2);
+
+  await new Promise((resolve,reject)=>{
+    const startedAt=Date.now();
+    const poll=()=>{
+      if(T.getImportJob()&&T.getImportJob().status==="completed"){resolve();return;}
+      if(Date.now()-startedAt>12000){reject(new Error("Importer did not complete two-session queue within 12 seconds"));return;}
+      w.setTimeout(poll,40);
+    };
+    poll();
+  });
+  await T.flushStorageForTest();
+
+  assert.equal(saved.google_ai_import_job.status,"completed");
+  assert.equal(saved.google_ai_import_job.cursor,2);
+  assert.equal(saved.google_ai_import_job.processed.length,2);
+  assert.equal(saved.google_ai_import_job.failed.length,0);
+  assert.deepEqual(
+    Array.from(saved.google_ai_import_job.processed.map(item=>item.key)),
+    ["id:thread-0","id:thread-1"]
+  );
+  assert.match(saved.google_ai_chats["id:thread-0"].text,/First conversation user question/);
+  assert.equal(saved.google_ai_chats["id:thread-0"].userMessageCount,1);
+  assert.match(saved.google_ai_chats["id:thread-1"].text,/Second conversation user question/);
+  assert.equal(saved.google_ai_chats["id:thread-1"].userMessageCount,2);
+});
+
 test("history importer starts only from a complete stable-ID scan and persists its queue",async()=>{
   const {T,saved}=await boot({titles:["One","Two"]});
   const scan=T.scanHistory();
