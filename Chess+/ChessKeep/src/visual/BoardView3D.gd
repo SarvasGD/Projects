@@ -1,0 +1,695 @@
+extends Node3D
+class_name BoardView3D
+
+## Standalone procedural 3D board renderer.
+## This view reads BoardModel only; it does not own or mutate game rules.
+signal square_clicked(position: Vector2i)
+
+const BOARD_SURFACE_Y: float = 0.015
+const PIECE_BASE_Y: float = 0.025
+const INVALID_POSITION: Vector2i = Vector2i(-1, -1)
+
+const LIGHT_SQUARE: Color = Color("#e8e4d8")
+const DARK_SQUARE: Color = Color("#779080")
+const BOARD_BASE_COLOR: Color = Color("#263340")
+const BOARD_TRIM_COLOR: Color = Color("#c2a16b")
+const WHITE_PIECE_COLOR: Color = Color("#f6f0df")
+const BLACK_PIECE_COLOR: Color = Color("#202b38")
+const ACCENT_COLOR: Color = Color("#d7b46b")
+const BACKGROUND_COLOR: Color = Color("#101a24")
+
+var board_model
+var selected_color: String = "w"
+var defender_visible: bool = false
+var selected_piece_id: String = ""
+var legal_moves: Array[Vector2i] = []
+
+var _board_dimensions: Vector2i = Vector2i.ZERO
+var _board_geometry: Node3D
+var _pieces_root: Node3D
+var _camera: Camera3D
+var _external_model_scenes: Dictionary = {}
+var _last_screen_touch_msec: int = -1
+
+
+func _ready() -> void:
+	_ensure_presentation_nodes()
+	_load_external_model_catalog()
+	_ensure_visual_roots()
+	if board_model != null:
+		_ensure_board_geometry()
+		_rebuild_pieces()
+	_fit_camera()
+	if not get_viewport().size_changed.is_connected(_fit_camera):
+		get_viewport().size_changed.connect(_fit_camera)
+
+
+func _exit_tree() -> void:
+	if get_viewport() != null and get_viewport().size_changed.is_connected(_fit_camera):
+		get_viewport().size_changed.disconnect(_fit_camera)
+
+
+## Compatible with the data handoff used by BoardView2D.
+## Stage 19 will place both renderers behind the shared board container.
+func set_board_state(
+	model,
+	active_color: String,
+	show_defender: bool,
+	selected_id: String,
+	moves: Array[Vector2i]
+) -> void:
+	board_model = model
+	selected_color = active_color
+	defender_visible = show_defender
+	selected_piece_id = selected_id
+	legal_moves = moves.duplicate()
+	if not is_node_ready():
+		return
+	_ensure_board_geometry()
+	_rebuild_pieces()
+
+
+func get_board_dimensions() -> Vector2i:
+	return _board_dimensions
+
+
+static func local_to_board_position(local_position: Vector3, board_width: int, board_height: int) -> Vector2i:
+	if board_width < 1 or board_height < 1:
+		return INVALID_POSITION
+	var file_index: int = int(floor(local_position.x + float(board_width) * 0.5))
+	var rank_index: int = int(floor(float(board_height) * 0.5 - local_position.z))
+	if file_index < 0 or file_index >= board_width or rank_index < 0 or rank_index >= board_height:
+		return INVALID_POSITION
+	return Vector2i(file_index, rank_index)
+
+
+static func board_to_local_position(
+	position: Vector2i,
+	board_width: int,
+	board_height: int,
+	height: float = PIECE_BASE_Y
+) -> Vector3:
+	return Vector3(
+		float(position.x) - float(board_width) * 0.5 + 0.5,
+		height,
+		float(board_height) * 0.5 - float(position.y) - 0.5
+	)
+
+
+static func get_piece_profile(piece_type: String) -> Array[Vector2]:
+	var profile: Array[Vector2] = []
+	match piece_type:
+		"pawn":
+			profile = [
+				Vector2(0.255, 0.00), Vector2(0.335, 0.055), Vector2(0.325, 0.12),
+				Vector2(0.225, 0.18), Vector2(0.165, 0.25), Vector2(0.13, 0.42),
+				Vector2(0.165, 0.48), Vector2(0.12, 0.55)
+			]
+		"rook":
+			profile = [
+				Vector2(0.28, 0.00), Vector2(0.36, 0.06), Vector2(0.34, 0.14),
+				Vector2(0.24, 0.21), Vector2(0.235, 0.60), Vector2(0.30, 0.67),
+				Vector2(0.31, 0.77)
+			]
+		"knight":
+			profile = [
+				Vector2(0.26, 0.00), Vector2(0.34, 0.06), Vector2(0.32, 0.13),
+				Vector2(0.205, 0.20), Vector2(0.16, 0.35), Vector2(0.145, 0.48),
+				Vector2(0.12, 0.55)
+			]
+		"bishop":
+			profile = [
+				Vector2(0.26, 0.00), Vector2(0.34, 0.06), Vector2(0.32, 0.13),
+				Vector2(0.205, 0.20), Vector2(0.15, 0.40), Vector2(0.19, 0.52),
+				Vector2(0.11, 0.76)
+			]
+		"queen":
+			profile = [
+				Vector2(0.28, 0.00), Vector2(0.37, 0.06), Vector2(0.34, 0.14),
+				Vector2(0.22, 0.21), Vector2(0.19, 0.48), Vector2(0.24, 0.56),
+				Vector2(0.17, 0.70), Vector2(0.12, 0.79)
+			]
+		"king":
+			profile = [
+				Vector2(0.29, 0.00), Vector2(0.38, 0.06), Vector2(0.35, 0.14),
+				Vector2(0.225, 0.21), Vector2(0.19, 0.49), Vector2(0.245, 0.58),
+				Vector2(0.165, 0.72), Vector2(0.13, 0.82)
+			]
+		_:
+			profile = get_piece_profile("pawn")
+	return profile
+
+
+## Shared lathe builder for the six data-driven piece silhouettes.
+static func build_lathe_mesh(profile: Array[Vector2], radial_segments: int = 24) -> ArrayMesh:
+	if profile.size() < 2 or radial_segments < 6:
+		return null
+	var segment_count: int = maxi(6, radial_segments)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for ring_index in range(profile.size()):
+		var ring: Vector2 = profile[ring_index]
+		for segment_index in range(segment_count):
+			var angle: float = TAU * float(segment_index) / float(segment_count)
+			surface.add_vertex(Vector3(
+				cos(angle) * ring.x,
+				ring.y,
+				sin(angle) * ring.x
+			))
+
+	for ring_index in range(profile.size() - 1):
+		for segment_index in range(segment_count):
+			var next_index: int = (segment_index + 1) % segment_count
+			var lower_a: int = ring_index * segment_count + segment_index
+			var lower_b: int = ring_index * segment_count + next_index
+			var upper_a: int = (ring_index + 1) * segment_count + segment_index
+			var upper_b: int = (ring_index + 1) * segment_count + next_index
+			surface.add_index(lower_a)
+			surface.add_index(upper_a)
+			surface.add_index(lower_b)
+			surface.add_index(lower_b)
+			surface.add_index(upper_a)
+			surface.add_index(upper_b)
+
+	var bottom_center_index: int = profile.size() * segment_count
+	surface.add_vertex(Vector3(0.0, profile[0].y, 0.0))
+	for segment_index in range(segment_count):
+		var next_index: int = (segment_index + 1) % segment_count
+		surface.add_index(bottom_center_index)
+		surface.add_index(segment_index)
+		surface.add_index(next_index)
+
+	var top_center_index: int = bottom_center_index + 1
+	surface.add_vertex(Vector3(0.0, profile[profile.size() - 1].y, 0.0))
+	var top_ring_offset: int = (profile.size() - 1) * segment_count
+	for segment_index in range(segment_count):
+		var next_index: int = (segment_index + 1) % segment_count
+		surface.add_index(top_center_index)
+		surface.add_index(top_ring_offset + next_index)
+		surface.add_index(top_ring_offset + segment_index)
+
+	surface.generate_normals()
+	return surface.commit()
+
+
+## A colored ArrayMesh surface for one parity of a W × H board.
+static func build_tile_surface(board_width: int, board_height: int, light_tiles: bool) -> ArrayMesh:
+	if board_width < 1 or board_height < 1:
+		return null
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for rank_index in range(board_height):
+		for file_index in range(board_width):
+			var is_light: bool = (file_index + rank_index) % 2 != 0
+			if is_light != light_tiles:
+				continue
+			var x0: float = float(file_index) - float(board_width) * 0.5
+			var x1: float = x0 + 1.0
+			var z0: float = float(board_height) * 0.5 - float(rank_index)
+			var z1: float = z0 - 1.0
+			var start_index: int = vertices.size()
+			vertices.append_array(PackedVector3Array([
+				Vector3(x0, BOARD_SURFACE_Y, z0),
+				Vector3(x1, BOARD_SURFACE_Y, z0),
+				Vector3(x1, BOARD_SURFACE_Y, z1),
+				Vector3(x0, BOARD_SURFACE_Y, z1)
+			]))
+			normals.append_array(PackedVector3Array([
+				Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP
+			]))
+			indices.append_array(PackedInt32Array([
+				start_index, start_index + 1, start_index + 2,
+				start_index, start_index + 2, start_index + 3
+			]))
+	if vertices.is_empty():
+		return null
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _ensure_presentation_nodes() -> void:
+	_camera = get_node_or_null("Camera3D") as Camera3D
+	if _camera == null:
+		_camera = Camera3D.new()
+		_camera.name = "Camera3D"
+		add_child(_camera)
+	_camera.current = true
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.near = 0.05
+	_camera.far = 500.0
+
+	if get_node_or_null("KeyLight") == null:
+		var light := DirectionalLight3D.new()
+		light.name = "KeyLight"
+		light.rotation_degrees = Vector3(-54.0, -34.0, 0.0)
+		light.light_energy = 1.55
+		light.shadow_enabled = true
+		add_child(light)
+
+	if get_node_or_null("WorldEnvironment") == null:
+		var environment := Environment.new()
+		environment.background_mode = Environment.BG_COLOR
+		environment.background_color = BACKGROUND_COLOR
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		environment.ambient_light_color = Color("#b7c8d8")
+		environment.ambient_light_energy = 0.72
+		var world := WorldEnvironment.new()
+		world.name = "WorldEnvironment"
+		world.environment = environment
+		add_child(world)
+
+
+func _ensure_visual_roots() -> void:
+	_board_geometry = get_node_or_null("BoardGeometry") as Node3D
+	if _board_geometry == null:
+		_board_geometry = Node3D.new()
+		_board_geometry.name = "BoardGeometry"
+		add_child(_board_geometry)
+	_pieces_root = get_node_or_null("Pieces") as Node3D
+	if _pieces_root == null:
+		_pieces_root = Node3D.new()
+		_pieces_root.name = "Pieces"
+		add_child(_pieces_root)
+
+
+func _load_external_model_catalog() -> void:
+	_external_model_scenes.clear()
+	var directory: DirAccess = DirAccess.open("res://assets/models")
+	if directory == null:
+		return
+	directory.list_dir_begin()
+	var file_name: String = directory.get_next()
+	while not file_name.is_empty():
+		if not directory.current_is_dir() and file_name.to_lower().ends_with(".glb"):
+			var resource_path: String = "res://assets/models/" + file_name
+			var packed_scene: PackedScene = load(resource_path) as PackedScene
+			if packed_scene != null:
+				var model_key: String = file_name.get_basename().to_lower()
+				_external_model_scenes[model_key] = packed_scene
+		file_name = directory.get_next()
+	directory.list_dir_end()
+
+
+func _ensure_board_geometry() -> void:
+	if board_model == null:
+		return
+	var new_dimensions := Vector2i(board_model.board_width, board_model.board_height)
+	if _board_geometry != null and new_dimensions == _board_dimensions:
+		return
+	_board_dimensions = new_dimensions
+	if _board_geometry != null:
+		remove_child(_board_geometry)
+		_board_geometry.queue_free()
+	_board_geometry = Node3D.new()
+	_board_geometry.name = "BoardGeometry"
+	add_child(_board_geometry)
+
+	var width: int = board_model.board_width
+	var height: int = board_model.board_height
+	_add_box_mesh(
+		_board_geometry,
+		"BoardFoundation",
+		Vector3(float(width) + 0.24, 0.18, float(height) + 0.24),
+		Vector3(0.0, -0.09, 0.0),
+		_make_material(BOARD_BASE_COLOR, 0.24, 0.48)
+	)
+
+	var light_mesh := MeshInstance3D.new()
+	light_mesh.name = "LightTiles"
+	light_mesh.mesh = build_tile_surface(width, height, true)
+	light_mesh.material_override = _make_material(LIGHT_SQUARE, 0.02, 0.72)
+	_board_geometry.add_child(light_mesh)
+
+	var dark_mesh := MeshInstance3D.new()
+	dark_mesh.name = "DarkTiles"
+	dark_mesh.mesh = build_tile_surface(width, height, false)
+	dark_mesh.material_override = _make_material(DARK_SQUARE, 0.02, 0.78)
+	_board_geometry.add_child(dark_mesh)
+
+	var trim_material := _make_material(BOARD_TRIM_COLOR, 0.52, 0.38)
+	_add_box_mesh(
+		_board_geometry,
+		"NorthTrim",
+		Vector3(float(width) + 0.28, 0.075, 0.085),
+		Vector3(0.0, 0.035, -float(height) * 0.5 - 0.055),
+		trim_material
+	)
+	_add_box_mesh(
+		_board_geometry,
+		"SouthTrim",
+		Vector3(float(width) + 0.28, 0.075, 0.085),
+		Vector3(0.0, 0.035, float(height) * 0.5 + 0.055),
+		trim_material
+	)
+	_add_box_mesh(
+		_board_geometry,
+		"WestTrim",
+		Vector3(0.085, 0.075, float(height) + 0.12),
+		Vector3(-float(width) * 0.5 - 0.055, 0.035, 0.0),
+		trim_material
+	)
+	_add_box_mesh(
+		_board_geometry,
+		"EastTrim",
+		Vector3(0.085, 0.075, float(height) + 0.12),
+		Vector3(float(width) * 0.5 + 0.055, 0.035, 0.0),
+		trim_material
+	)
+
+
+func _rebuild_pieces() -> void:
+	if _pieces_root == null:
+		return
+	for child in _pieces_root.get_children():
+		_pieces_root.remove_child(child)
+		child.queue_free()
+	if board_model == null:
+		return
+
+	for piece_variant in board_model.pieces.values():
+		var piece = piece_variant
+		if piece == null or (piece.color != selected_color and not defender_visible):
+			continue
+		var piece_root := Node3D.new()
+		piece_root.name = "Piece_" + str(piece.id).replace(" ", "_")
+		piece_root.position = board_to_local_position(
+			piece.origin_pos,
+			board_model.board_width,
+			board_model.board_height,
+			PIECE_BASE_Y
+		)
+		piece_root.scale = Vector3(float(piece.size.x), 1.0, float(piece.size.y))
+		if piece.color == "b":
+			piece_root.rotation.y = PI
+		_pieces_root.add_child(piece_root)
+		_build_piece_visual(piece_root, str(piece.type_id), str(piece.color))
+
+
+func _build_piece_visual(parent: Node3D, piece_type: String, piece_color: String) -> void:
+	var model := _instantiate_external_model(piece_type, piece_color)
+	if model != null:
+		parent.add_child(model)
+		return
+
+	var body_material := _make_material(
+		WHITE_PIECE_COLOR if piece_color == "w" else BLACK_PIECE_COLOR,
+		0.18 if piece_color == "w" else 0.38,
+		0.28 if piece_color == "w" else 0.34
+	)
+	var accent_material := _make_material(ACCENT_COLOR, 0.58, 0.3)
+	var body := MeshInstance3D.new()
+	body.name = "ProceduralBody"
+	body.mesh = build_lathe_mesh(get_piece_profile(piece_type), 28)
+	body.material_override = body_material
+	parent.add_child(body)
+
+	match piece_type:
+		"pawn":
+			_add_sphere(parent, "PawnOrb", Vector3(0.0, 0.665, 0.0), Vector3(0.145, 0.155, 0.145), body_material)
+		"rook":
+			for x_sign in [-1.0, 1.0]:
+				for z_sign in [-1.0, 1.0]:
+					_add_box_mesh(
+						parent,
+						"RookMerlon_%s_%s" % [x_sign, z_sign],
+						Vector3(0.13, 0.16, 0.13),
+						Vector3(x_sign * 0.205, 0.815, z_sign * 0.205),
+						body_material
+					)
+			_add_cylinder(parent, "RookCrownBand", 0.265, 0.265, 0.055, Vector3(0.0, 0.745, 0.0), accent_material)
+		"knight":
+			_add_capsule(parent, "KnightNeck", Vector3(0.0, 0.59, -0.045), Vector3(0.17, 0.29, 0.16), body_material, Vector3(18.0, 0.0, -12.0))
+			_add_sphere(parent, "KnightHead", Vector3(0.0, 0.81, -0.15), Vector3(0.18, 0.19, 0.145), body_material)
+			_add_box_mesh(parent, "KnightMuzzle", Vector3(0.17, 0.105, 0.26), Vector3(0.0, 0.755, -0.275), body_material)
+			_add_cone(parent, "KnightEarNear", 0.075, 0.19, Vector3(-0.105, 0.975, -0.12), body_material)
+			_add_cone(parent, "KnightEarFar", 0.075, 0.19, Vector3(0.105, 0.975, -0.12), body_material)
+		"bishop":
+			_add_sphere(parent, "BishopOrb", Vector3(0.0, 0.83, 0.0), Vector3(0.12, 0.14, 0.12), accent_material)
+			_add_box_mesh(parent, "BishopMitreSlash", Vector3(0.045, 0.31, 0.045), Vector3(0.0, 0.88, 0.0), accent_material, Vector3(0.0, 0.0, 32.0))
+			_add_cone(parent, "BishopMitre", 0.15, 0.28, Vector3(0.0, 0.79, 0.0), body_material)
+		"queen":
+			_add_sphere(parent, "QueenCrownCore", Vector3(0.0, 0.855, 0.0), Vector3(0.135, 0.115, 0.135), accent_material)
+			for spike_index in range(5):
+				var angle: float = TAU * float(spike_index) / 5.0
+				_add_cone(
+					parent,
+					"QueenPoint_%d" % spike_index,
+					0.052,
+					0.22,
+					Vector3(cos(angle) * 0.16, 0.91, sin(angle) * 0.16),
+					accent_material
+				)
+		"king":
+			_add_sphere(parent, "KingCrownCore", Vector3(0.0, 0.90, 0.0), Vector3(0.13, 0.12, 0.13), accent_material)
+			_add_box_mesh(parent, "KingCrossVertical", Vector3(0.075, 0.32, 0.075), Vector3(0.0, 1.075, 0.0), accent_material)
+			_add_box_mesh(parent, "KingCrossHorizontal", Vector3(0.27, 0.075, 0.075), Vector3(0.0, 1.09, 0.0), accent_material)
+
+
+func _instantiate_external_model(piece_type: String, piece_color: String) -> Node3D:
+	var color_name: String = "white" if piece_color == "w" else "black"
+	var color_short: String = "w" if piece_color == "w" else "b"
+	var candidates: Array[String] = [
+		color_name + "_" + piece_type,
+		color_short + "_" + piece_type,
+		piece_type + "_" + color_name,
+		piece_type
+	]
+	var packed: PackedScene
+	for candidate in candidates:
+		if _external_model_scenes.has(candidate):
+			packed = _external_model_scenes[candidate] as PackedScene
+			break
+	if packed == null:
+		return null
+	var instance: Node = packed.instantiate()
+	var model_root: Node3D
+	if instance is Node3D:
+		model_root = instance as Node3D
+	else:
+		model_root = Node3D.new()
+		model_root.add_child(instance)
+	_normalize_external_model(model_root)
+	return model_root
+
+
+func _normalize_external_model(model_root: Node3D) -> void:
+	var bounds: Dictionary = {
+		"min": Vector3(INF, INF, INF),
+		"max": Vector3(-INF, -INF, -INF),
+		"has_mesh": false
+	}
+	_collect_model_bounds(model_root, Transform3D.IDENTITY, bounds)
+	if not bool(bounds["has_mesh"]):
+		return
+	var bounds_min: Vector3 = bounds["min"]
+	var bounds_max: Vector3 = bounds["max"]
+	var model_height: float = bounds_max.y - bounds_min.y
+	if model_height <= 0.0001:
+		return
+	var scale_factor: float = 0.95 / model_height
+	var center_x: float = (bounds_min.x + bounds_max.x) * 0.5
+	var center_z: float = (bounds_min.z + bounds_max.z) * 0.5
+	model_root.scale *= scale_factor
+	model_root.position += Vector3(-center_x, -bounds_min.y, -center_z) * scale_factor
+
+
+func _collect_model_bounds(node: Node, parent_transform: Transform3D, bounds: Dictionary) -> void:
+	var current_transform: Transform3D = parent_transform
+	if node is Node3D:
+		current_transform = parent_transform * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mesh_instance: MeshInstance3D = node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			var local_bounds: AABB = mesh_instance.mesh.get_aabb()
+			for corner_index in range(8):
+				var corner := local_bounds.position + Vector3(
+					local_bounds.size.x if (corner_index & 1) != 0 else 0.0,
+					local_bounds.size.y if (corner_index & 2) != 0 else 0.0,
+					local_bounds.size.z if (corner_index & 4) != 0 else 0.0
+				)
+				var world_corner: Vector3 = current_transform * corner
+				bounds["min"] = Vector3(
+					minf((bounds["min"] as Vector3).x, world_corner.x),
+					minf((bounds["min"] as Vector3).y, world_corner.y),
+					minf((bounds["min"] as Vector3).z, world_corner.z)
+				)
+				bounds["max"] = Vector3(
+					maxf((bounds["max"] as Vector3).x, world_corner.x),
+					maxf((bounds["max"] as Vector3).y, world_corner.y),
+					maxf((bounds["max"] as Vector3).z, world_corner.z)
+				)
+				bounds["has_mesh"] = true
+	for child in node.get_children():
+		_collect_model_bounds(child, current_transform, bounds)
+
+
+func _fit_camera() -> void:
+	if _camera == null:
+		return
+	var width: int = board_model.board_width if board_model != null else 8
+	var height: int = board_model.board_height if board_model != null else 8
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var aspect: float = viewport_size.x / maxf(1.0, viewport_size.y)
+	var longest: float = float(maxi(width, height))
+	_camera.position = Vector3(0.0, longest * 1.55, longest * 1.12)
+	_camera.look_at(Vector3.ZERO, Vector3.UP)
+	_camera.size = maxf(float(height) * 1.7, (float(width) / maxf(0.35, aspect)) * 1.22)
+
+
+func _add_box_mesh(
+	parent: Node3D,
+	node_name: String,
+	box_size: Vector3,
+	position: Vector3,
+	material: Material,
+	rotation_degrees: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = box_size
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = box
+	instance.material_override = material
+	instance.position = position
+	instance.rotation_degrees = rotation_degrees
+	parent.add_child(instance)
+	return instance
+
+
+func _add_sphere(
+	parent: Node3D,
+	node_name: String,
+	position: Vector3,
+	scale: Vector3,
+	material: Material
+) -> MeshInstance3D:
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 24
+	sphere.rings = 12
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = sphere
+	instance.material_override = material
+	instance.position = position
+	instance.scale = scale
+	parent.add_child(instance)
+	return instance
+
+
+func _add_cylinder(
+	parent: Node3D,
+	node_name: String,
+	top_radius: float,
+	bottom_radius: float,
+	height: float,
+	position: Vector3,
+	material: Material
+) -> MeshInstance3D:
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = top_radius
+	cylinder.bottom_radius = bottom_radius
+	cylinder.height = height
+	cylinder.radial_segments = 24
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = cylinder
+	instance.material_override = material
+	instance.position = position
+	parent.add_child(instance)
+	return instance
+
+
+func _add_cone(
+	parent: Node3D,
+	node_name: String,
+	radius: float,
+	height: float,
+	position: Vector3,
+	material: Material
+) -> MeshInstance3D:
+	var cone := ConeMesh.new()
+	cone.bottom_radius = radius
+	cone.height = height
+	cone.radial_segments = 20
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = cone
+	instance.material_override = material
+	instance.position = position
+	parent.add_child(instance)
+	return instance
+
+
+func _add_capsule(
+	parent: Node3D,
+	node_name: String,
+	position: Vector3,
+	scale: Vector3,
+	material: Material,
+	rotation_degrees: Vector3
+) -> MeshInstance3D:
+	var capsule := CapsuleMesh.new()
+	capsule.radial_segments = 20
+	capsule.rings = 8
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = capsule
+	instance.material_override = material
+	instance.position = position
+	instance.scale = scale
+	instance.rotation_degrees = rotation_degrees
+	parent.add_child(instance)
+	return instance
+
+
+func _make_material(color: Color, metallic: float, roughness: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = metallic
+	material.roughness = roughness
+	return material
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mouse_event: InputEventMouseButton = event as InputEventMouseButton
+		if mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed:
+			if _last_screen_touch_msec >= 0 and Time.get_ticks_msec() - _last_screen_touch_msec < 250:
+				return
+			_emit_square_from_screen(mouse_event.position)
+	elif event is InputEventScreenTouch:
+		var touch_event: InputEventScreenTouch = event as InputEventScreenTouch
+		if touch_event.pressed:
+			_last_screen_touch_msec = Time.get_ticks_msec()
+			_emit_square_from_screen(touch_event.position)
+
+
+func _emit_square_from_screen(screen_position: Vector2) -> void:
+	if board_model == null or _camera == null:
+		return
+	var world_origin: Vector3 = _camera.project_ray_origin(screen_position)
+	var world_direction: Vector3 = _camera.project_ray_normal(screen_position)
+	var local_origin: Vector3 = to_local(world_origin)
+	var local_end: Vector3 = to_local(world_origin + world_direction)
+	var local_direction: Vector3 = (local_end - local_origin).normalized()
+	if absf(local_direction.y) < 0.00001:
+		return
+	var ray_distance: float = (BOARD_SURFACE_Y - local_origin.y) / local_direction.y
+	if ray_distance < 0.0:
+		return
+	var local_hit: Vector3 = local_origin + local_direction * ray_distance
+	var board_position: Vector2i = local_to_board_position(
+		local_hit,
+		board_model.board_width,
+		board_model.board_height
+	)
+	if board_position != INVALID_POSITION:
+		square_clicked.emit(board_position)

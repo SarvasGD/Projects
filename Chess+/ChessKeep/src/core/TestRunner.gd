@@ -21,6 +21,7 @@ const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 const BoardView2DScript = preload("res://src/visual/BoardView2D.gd")
 const SoundManagerScript = preload("res://src/visual/SoundManager.gd")
+const BoardView3DScript = preload("res://src/visual/BoardView3D.gd")
 const STAGE11_TEST_STORAGE_PATH: String = "user://chess_keep_stage11_test_decks.json"
 const STAGE13_TEST_STORAGE_PATH: String = "user://chess_keep_stage13_test_siege.json"
 
@@ -35,6 +36,10 @@ var _ai_test_elapsed_msec: int = 0
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage17-only"):
+		_test_stage17_visual_contracts()
+		call_deferred("_finish_stage17_tests")
+		return
 	if user_args.has("--stage15-only"):
 		_test_stage15_feature_contracts()
 		call_deferred("_finish_stage15_tests")
@@ -160,6 +165,47 @@ func _finish_stage15_tests() -> void:
 	print("")
 	print("Chess Keep Stage 15: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _finish_stage17_tests() -> void:
+	print("")
+	print("Chess Keep Stage 17: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _test_stage17_visual_contracts() -> void:
+	_expect(
+		BoardView3DScript.local_to_board_position(Vector3(-3.5, 0.0, 3.5), 8, 8) == Vector2i(0, 0),
+		"Stage 17 maps the lower-left 3D board-cell center to a1 coordinates."
+	)
+	_expect(
+		BoardView3DScript.local_to_board_position(Vector3(3.5, 0.0, -3.5), 8, 8) == Vector2i(7, 7),
+		"Stage 17 maps the upper-right 3D board-cell center to h8 coordinates."
+	)
+	_expect(
+		BoardView3DScript.local_to_board_position(Vector3(-1.5, 0.0, 3.5), 4, 8) == Vector2i(0, 0),
+		"3D coordinate mapping supports rectangular 4×8 boards."
+	)
+	_expect(
+		BoardView3DScript.local_to_board_position(Vector3(4.0, 0.0, 0.0), 8, 8) == Vector2i(-1, -1),
+		"3D coordinate mapping rejects points outside the board."
+	)
+	for piece_type in ["pawn", "rook", "knight", "bishop", "queen", "king"]:
+		var profile: Array[Vector2] = BoardView3DScript.get_piece_profile(piece_type)
+		var mesh: ArrayMesh = BoardView3DScript.build_lathe_mesh(profile, 12)
+		_expect(
+			profile.size() >= 2 and mesh != null and mesh.get_surface_count() == 1,
+			"Procedural %s profile builds an indexed lathe mesh." % piece_type
+		)
+	var light_surface: ArrayMesh = BoardView3DScript.build_tile_surface(8, 8, true)
+	var dark_surface: ArrayMesh = BoardView3DScript.build_tile_surface(4, 8, false)
+	_expect(
+		light_surface != null and light_surface.get_surface_count() == 1
+		and dark_surface != null and dark_surface.get_surface_count() == 1,
+		"Dynamic light/dark tile ArrayMeshes are generated for square and rectangular boards."
+	)
+	var board_scene: PackedScene = load("res://src/visual/Board3DScene.tscn") as PackedScene
+	_expect(board_scene != null, "Board3DScene can be loaded as a reusable PackedScene.")
 
 
 func _test_stage15_feature_contracts() -> void:
