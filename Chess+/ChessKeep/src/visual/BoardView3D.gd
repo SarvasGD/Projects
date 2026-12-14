@@ -114,7 +114,10 @@ func set_board_state(
 		_board_dimensions = Vector2i.ZERO
 		_rebuild_pieces()
 		return
+	var previous_dimensions: Vector2i = _board_dimensions
 	_ensure_board_geometry()
+	if _board_dimensions != previous_dimensions:
+		_fit_camera()
 	var next_piece_signature: String = _make_piece_visual_signature()
 	if next_piece_signature != _piece_visual_signature:
 		_rebuild_pieces()

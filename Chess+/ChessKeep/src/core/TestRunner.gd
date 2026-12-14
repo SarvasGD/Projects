@@ -262,6 +262,11 @@ func _test_stage19_board_container_contracts() -> void:
 		and board_container.get_3d_view().board_model == board,
 		"Both renderers receive the same BoardModel through the shared container."
 	)
+	var camera: Camera3D = board_container.get_3d_view().get_node("Camera3D") as Camera3D
+	_expect(
+		camera != null and camera.position.length() > 0.1,
+		"BoardView3D fits its camera when the first model arrives after _ready()."
+	)
 	board_container.set_view_mode("3d", false)
 	_expect(
 		board_container.is_3d_view_active()
