@@ -36,6 +36,10 @@ var _ai_test_elapsed_msec: int = 0
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage18-only"):
+		_test_stage18_visual_contracts()
+		call_deferred("_finish_stage18_tests")
+		return
 	if user_args.has("--stage17-only"):
 		_test_stage17_visual_contracts()
 		call_deferred("_finish_stage17_tests")
@@ -167,6 +171,12 @@ func _finish_stage15_tests() -> void:
 	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
+func _finish_stage18_tests() -> void:
+	print("")
+	print("Chess Keep Stage 18: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
 func _finish_stage17_tests() -> void:
 	print("")
 	print("Chess Keep Stage 17: %d passed, %d failed." % [_passed, _failed])
@@ -206,6 +216,53 @@ func _test_stage17_visual_contracts() -> void:
 	)
 	var board_scene: PackedScene = load("res://src/visual/Board3DScene.tscn") as PackedScene
 	_expect(board_scene != null, "Board3DScene can be loaded as a reusable PackedScene.")
+
+
+func _test_stage18_visual_contracts() -> void:
+	var board_shader: Shader = load("res://src/visual/shaders/board_marble.gdshader") as Shader
+	var piece_shader: Shader = load("res://src/visual/shaders/piece_material.gdshader") as Shader
+	var fog_shader: Shader = load("res://src/visual/shaders/fog_of_war_3d.gdshader") as Shader
+	_expect(
+		board_shader != null and piece_shader != null and fog_shader != null,
+		"Stage 18 shader library loads all three spatial shaders."
+	)
+	_expect(
+		is_equal_approx(BoardView3DScript.get_enemy_half_center_z(8, "w"), -2.0)
+		and is_equal_approx(BoardView3DScript.get_enemy_half_center_z(8, "b"), 2.0),
+		"3D fog placement mirrors the opposing half for White and Black."
+	)
+	var arc_start := Vector3(-1.0, 0.025, 0.0)
+	var arc_finish := Vector3(1.0, 0.025, -2.0)
+	var arc_midpoint: Vector3 = BoardView3DScript.get_piece_arc_position(arc_start, arc_finish, 0.5, 0.6)
+	_expect(
+		arc_start.is_equal_approx(BoardView3DScript.get_piece_arc_position(arc_start, arc_finish, 0.0, 0.6))
+		and arc_finish.is_equal_approx(BoardView3DScript.get_piece_arc_position(arc_start, arc_finish, 1.0, 0.6))
+		and arc_midpoint.y > arc_start.y + 0.55,
+		"Piece arc interpolation preserves endpoints and lifts its midpoint."
+	)
+
+	var board_view = BoardView3DScript.new()
+	root.add_child(board_view)
+	var model = BoardModelScript.new(8, 8)
+	_expect(model.initialize_standard_position(), "Stage 18 scene fixture initializes a standard board.")
+	board_view.set_board_state(model, "w", false, "", [])
+	var light_tiles := board_view.get_node_or_null("BoardGeometry/LightTiles") as MeshInstance3D
+	var fog_overlay := board_view.get_node_or_null("BoardGeometry/FogOfWar") as MeshInstance3D
+	_expect(
+		light_tiles != null and light_tiles.material_override is ShaderMaterial,
+		"Board cells use the procedural marble ShaderMaterial."
+	)
+	_expect(
+		fog_overlay != null and board_view.is_fog_overlay_visible()
+		and is_zero_approx(board_view.get_fog_dissolve_progress()),
+		"Enemy-half fog appears at full opacity before the merge."
+	)
+	board_view.set_board_state(model, "w", true, "", [])
+	_expect(
+		board_view.is_fog_overlay_visible(),
+		"Changing defender visibility starts the animated fog reveal."
+	)
+	board_view.free()
 
 
 func _test_stage15_feature_contracts() -> void:

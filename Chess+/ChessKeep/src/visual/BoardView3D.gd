@@ -6,6 +6,9 @@ class_name BoardView3D
 signal square_clicked(position: Vector2i)
 
 const BoardModelScript = preload("res://src/core/BoardModel.gd")
+const BOARD_MARBLE_SHADER = preload("res://src/visual/shaders/board_marble.gdshader")
+const PIECE_MATERIAL_SHADER = preload("res://src/visual/shaders/piece_material.gdshader")
+const FOG_OF_WAR_SHADER = preload("res://src/visual/shaders/fog_of_war_3d.gdshader")
 
 const BOARD_SURFACE_Y: float = 0.015
 const PIECE_BASE_Y: float = 0.025
@@ -34,6 +37,12 @@ var _pieces_root: Node3D
 var _camera: Camera3D
 var _external_model_scenes: Dictionary = {}
 var _last_screen_touch_msec: int = -1
+var _fog_instance: MeshInstance3D
+var _fog_material: ShaderMaterial
+var _fog_tween: Tween
+var _fog_progress: float = 0.0
+var _piece_nodes: Dictionary = {}
+var _piece_animation_tween: Tween
 
 
 func _ready() -> void:
@@ -49,6 +58,7 @@ func _ready() -> void:
 	if board_model != null:
 		_ensure_board_geometry()
 		_rebuild_pieces()
+		_sync_fog_state(defender_visible)
 	_fit_camera()
 	if not get_viewport().size_changed.is_connected(_fit_camera):
 		get_viewport().size_changed.connect(_fit_camera)
@@ -68,6 +78,7 @@ func set_board_state(
 	selected_id: String,
 	moves: Array[Vector2i]
 ) -> void:
+	var previous_defender_visible: bool = defender_visible
 	board_model = model
 	selected_color = active_color
 	defender_visible = show_defender
@@ -76,15 +87,21 @@ func set_board_state(
 	if not is_node_ready():
 		return
 	if board_model == null:
+		_cancel_fog_reveal()
+		_cancel_piece_animation()
 		if _board_geometry != null:
 			remove_child(_board_geometry)
 			_board_geometry.queue_free()
 			_board_geometry = null
+		_fog_instance = null
+		_fog_material = null
+		_fog_progress = 0.0
 		_board_dimensions = Vector2i.ZERO
 		_rebuild_pieces()
 		return
 	_ensure_board_geometry()
 	_rebuild_pieces()
+	_sync_fog_state(previous_defender_visible)
 
 
 func get_board_dimensions() -> Vector2i:
@@ -112,6 +129,17 @@ static func board_to_local_position(
 		height,
 		float(board_height) * 0.5 - float(position.y) - 0.5
 	)
+
+
+## Center of the opposing half in the renderer local X/Z plane.
+static func get_enemy_half_center_z(board_height: int, active_color: String) -> float:
+	return -float(board_height) * 0.25 if active_color == "w" else float(board_height) * 0.25
+
+
+## Returns the local position for a piece moving on a smooth vertical arc.
+static func get_piece_arc_position(start: Vector3, finish: Vector3, progress: float, arc_height: float) -> Vector3:
+	var eased_progress: float = clampf(progress, 0.0, 1.0)
+	return start.lerp(finish, eased_progress) + Vector3.UP * sin(eased_progress * PI) * maxf(0.0, arc_height)
 
 
 static func get_piece_profile(piece_type: String) -> Array[Vector2]:
@@ -324,6 +352,10 @@ func _ensure_board_geometry() -> void:
 	if _board_geometry != null and new_dimensions == _board_dimensions:
 		return
 	_board_dimensions = new_dimensions
+	_cancel_fog_reveal()
+	_fog_instance = null
+	_fog_material = null
+	_fog_progress = 0.0
 	if _board_geometry != null:
 		remove_child(_board_geometry)
 		_board_geometry.queue_free()
@@ -344,13 +376,17 @@ func _ensure_board_geometry() -> void:
 	var light_mesh := MeshInstance3D.new()
 	light_mesh.name = "LightTiles"
 	light_mesh.mesh = build_tile_surface(width, height, true)
-	light_mesh.material_override = _make_material(LIGHT_SQUARE, 0.02, 0.72)
+	light_mesh.material_override = _make_board_marble_material(
+		LIGHT_SQUARE, Color("#b7ad99"), 0.16, 0.72
+	)
 	_board_geometry.add_child(light_mesh)
 
 	var dark_mesh := MeshInstance3D.new()
 	dark_mesh.name = "DarkTiles"
 	dark_mesh.mesh = build_tile_surface(width, height, false)
-	dark_mesh.material_override = _make_material(DARK_SQUARE, 0.02, 0.78)
+	dark_mesh.material_override = _make_board_marble_material(
+		DARK_SQUARE, Color("#31483e"), 0.18, 0.78
+	)
 	_board_geometry.add_child(dark_mesh)
 
 	var trim_material := _make_material(BOARD_TRIM_COLOR, 0.52, 0.38)
@@ -382,11 +418,14 @@ func _ensure_board_geometry() -> void:
 		Vector3(float(width) * 0.5 + 0.055, 0.035, 0.0),
 		trim_material
 	)
+	_build_fog_overlay(width, height)
 
 
 func _rebuild_pieces() -> void:
 	if _pieces_root == null:
 		return
+	_cancel_piece_animation()
+	_piece_nodes.clear()
 	for child in _pieces_root.get_children():
 		_pieces_root.remove_child(child)
 		child.queue_free()
@@ -409,21 +448,25 @@ func _rebuild_pieces() -> void:
 		if piece.color == "b":
 			piece_root.rotation.y = PI
 		_pieces_root.add_child(piece_root)
-		_build_piece_visual(piece_root, str(piece.type_id), str(piece.color))
+		_piece_nodes[str(piece.id)] = piece_root
+		_build_piece_visual(
+			piece_root, str(piece.type_id), str(piece.color), str(piece.id) == selected_piece_id
+		)
 
 
-func _build_piece_visual(parent: Node3D, piece_type: String, piece_color: String) -> void:
+func _build_piece_visual(
+	parent: Node3D,
+	piece_type: String,
+	piece_color: String,
+	is_selected: bool
+) -> void:
+	var body_material := _make_piece_shader_material(piece_color, is_selected, false)
+	var accent_material := _make_piece_shader_material(piece_color, is_selected, true)
 	var model := _instantiate_external_model(piece_type, piece_color)
 	if model != null:
 		parent.add_child(model)
+		_apply_piece_material_to_model(model, body_material)
 		return
-
-	var body_material := _make_material(
-		WHITE_PIECE_COLOR if piece_color == "w" else BLACK_PIECE_COLOR,
-		0.18 if piece_color == "w" else 0.38,
-		0.28 if piece_color == "w" else 0.34
-	)
-	var accent_material := _make_material(ACCENT_COLOR, 0.58, 0.3)
 	var body := MeshInstance3D.new()
 	body.name = "ProceduralBody"
 	body.mesh = build_lathe_mesh(get_piece_profile(piece_type), 28)
@@ -470,6 +513,209 @@ func _build_piece_visual(parent: Node3D, piece_type: String, piece_color: String
 			_add_sphere(parent, "KingCrownCore", Vector3(0.0, 0.90, 0.0), Vector3(0.13, 0.12, 0.13), accent_material)
 			_add_box_mesh(parent, "KingCrossVertical", Vector3(0.075, 0.32, 0.075), Vector3(0.0, 1.075, 0.0), accent_material)
 			_add_box_mesh(parent, "KingCrossHorizontal", Vector3(0.27, 0.075, 0.075), Vector3(0.0, 1.09, 0.0), accent_material)
+
+
+func _make_board_marble_material(
+	stone_color: Color,
+	vein_color: Color,
+	metallic: float,
+	roughness: float
+) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = BOARD_MARBLE_SHADER
+	material.set_shader_parameter("stone_color", stone_color)
+	material.set_shader_parameter("vein_color", vein_color)
+	material.set_shader_parameter("marble_scale", 1.35)
+	material.set_shader_parameter("vein_strength", 0.34)
+	material.set_shader_parameter("metallic", metallic)
+	material.set_shader_parameter("base_roughness", roughness)
+	material.set_shader_parameter("roughness_variation", 0.12)
+	return material
+
+
+func _make_piece_shader_material(piece_color: String, is_selected: bool, is_accent: bool) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = PIECE_MATERIAL_SHADER
+	var albedo: Color = WHITE_PIECE_COLOR if piece_color == "w" else BLACK_PIECE_COLOR
+	var vein: Color = Color("#d0c4aa") if piece_color == "w" else Color("#52616f")
+	var metallic: float = 0.025 if piece_color == "w" else 0.72
+	var roughness: float = 0.27 if piece_color == "w" else 0.31
+	var marble_strength: float = 0.16 if piece_color == "w" else 0.10
+	if is_accent:
+		albedo = ACCENT_COLOR if piece_color == "w" else Color("#8d7043")
+		vein = Color("#f0d7a0") if piece_color == "w" else Color("#c1a06b")
+		metallic = 0.62
+		roughness = 0.29
+		marble_strength = 0.035
+	material.set_shader_parameter("albedo_color", albedo)
+	material.set_shader_parameter("vein_color", vein)
+	material.set_shader_parameter("metallic", metallic)
+	material.set_shader_parameter("roughness", roughness)
+	material.set_shader_parameter("marble_strength", marble_strength)
+	material.set_shader_parameter("rim_color", Color("#f7d58d"))
+	material.set_shader_parameter("rim_power", 2.4)
+	material.set_shader_parameter("rim_intensity", 1.8)
+	material.set_shader_parameter("selected_strength", 1.0 if is_selected else 0.0)
+	return material
+
+
+func _apply_piece_material_to_model(node: Node, material: Material) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_override = material
+	for child in node.get_children():
+		_apply_piece_material_to_model(child, material)
+
+
+func _build_fog_overlay(width: int, height: int) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(float(width), maxf(0.5, float(height) * 0.5))
+	_fog_material = ShaderMaterial.new()
+	_fog_material.shader = FOG_OF_WAR_SHADER
+	_fog_material.set_shader_parameter("fog_color", Color("#4c9ac5"))
+	_fog_material.set_shader_parameter("fog_opacity", 0.42)
+	_fog_material.set_shader_parameter("dissolve_progress", 0.0)
+	_fog_instance = MeshInstance3D.new()
+	_fog_instance.name = "FogOfWar"
+	_fog_instance.mesh = plane
+	_fog_instance.material_override = _fog_material
+	_fog_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fog_instance.position = Vector3(
+		0.0, 0.052, get_enemy_half_center_z(height, selected_color)
+	)
+	_fog_instance.visible = true
+	_board_geometry.add_child(_fog_instance)
+
+
+func _update_fog_alignment() -> void:
+	if _fog_instance == null or board_model == null:
+		return
+	_fog_instance.position.z = get_enemy_half_center_z(board_model.board_height, selected_color)
+
+
+func _sync_fog_state(previous_defender_visible: bool) -> void:
+	_update_fog_alignment()
+	if _fog_instance == null:
+		return
+	if not defender_visible:
+		_show_fog_overlay()
+	elif not previous_defender_visible:
+		animate_fog_reveal()
+	else:
+		_finish_fog_reveal()
+
+
+func _show_fog_overlay() -> void:
+	_cancel_fog_reveal()
+	if _fog_instance == null:
+		return
+	_fog_instance.visible = true
+	_set_fog_progress(0.0)
+
+
+## Public transition hook for the Stage 19 board container and merge event.
+func animate_fog_reveal(duration: float = 0.86) -> void:
+	if _fog_instance == null or _fog_material == null:
+		return
+	_cancel_fog_reveal()
+	_fog_instance.visible = true
+	var safe_duration: float = maxf(0.05, duration)
+	_fog_tween = create_tween()
+	_fog_tween.tween_method(_set_fog_progress, _fog_progress, 1.0, safe_duration)
+	_fog_tween.set_trans(Tween.TRANS_CUBIC)
+	_fog_tween.set_ease(Tween.EASE_IN_OUT)
+	_fog_tween.tween_callback(_finish_fog_reveal)
+
+
+func _set_fog_progress(value: float) -> void:
+	_fog_progress = clampf(value, 0.0, 1.0)
+	if _fog_material != null:
+		_fog_material.set_shader_parameter("dissolve_progress", _fog_progress)
+
+
+func _finish_fog_reveal() -> void:
+	_set_fog_progress(1.0)
+	if _fog_instance != null:
+		_fog_instance.visible = false
+	_fog_tween = null
+
+
+func _cancel_fog_reveal() -> void:
+	if _fog_tween != null and _fog_tween.is_running():
+		_fog_tween.kill()
+	_fog_tween = null
+
+
+func get_fog_dissolve_progress() -> float:
+	return _fog_progress
+
+
+func is_fog_overlay_visible() -> bool:
+	return _fog_instance != null and _fog_instance.visible
+
+
+## Animate one or more already-updated model pieces from their previous cells.
+## Each move uses the BoardView2D keys: id, from, to; all pieces move in parallel.
+func animate_piece_moves(moves: Array[Dictionary], duration: float = 0.34) -> void:
+	if board_model == null or _piece_nodes.is_empty() or moves.is_empty():
+		return
+	var plans: Array[Dictionary] = []
+	for move in moves:
+		var piece_id: String = str(move.get("id", ""))
+		var piece_root: Node3D = _piece_nodes.get(piece_id) as Node3D
+		var from_value: Variant = move.get("from", INVALID_POSITION)
+		var to_value: Variant = move.get("to", INVALID_POSITION)
+		if piece_root == null or not (from_value is Vector2i) or not (to_value is Vector2i):
+			continue
+		var start: Vector3 = board_to_local_position(
+			from_value, board_model.board_width, board_model.board_height, PIECE_BASE_Y
+		)
+		var finish: Vector3 = board_to_local_position(
+			to_value, board_model.board_width, board_model.board_height, PIECE_BASE_Y
+		)
+		var distance: float = start.distance_to(finish)
+		plans.append({
+			"id": piece_id,
+			"start": start,
+			"finish": finish,
+			"arc_height": clampf(0.34 + distance * 0.08, 0.34, 0.62)
+		})
+	if plans.is_empty():
+		return
+	_cancel_piece_animation()
+	_piece_animation_tween = create_tween()
+	_piece_animation_tween.set_parallel(true)
+	for plan in plans:
+		var piece_id: String = str(plan["id"])
+		var piece_root: Node3D = _piece_nodes.get(piece_id) as Node3D
+		if piece_root == null:
+			continue
+		var start: Vector3 = plan["start"]
+		var finish: Vector3 = plan["finish"]
+		piece_root.position = start
+		var arc_height: float = float(plan["arc_height"])
+		var arc_callable: Callable = Callable(self, "_set_piece_arc_position").bind(
+			piece_id, start, finish, arc_height
+		)
+		_piece_animation_tween.tween_method(arc_callable, 0.0, 1.0, maxf(0.05, duration)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_piece_animation_tween.set_parallel(false)
+	_piece_animation_tween.tween_callback(_finish_piece_animation)
+
+
+func _set_piece_arc_position(progress: float, piece_id: String, start: Vector3, finish: Vector3, arc_height: float) -> void:
+	var piece_root: Node3D = _piece_nodes.get(piece_id) as Node3D
+	if piece_root == null:
+		return
+	piece_root.position = get_piece_arc_position(start, finish, progress, arc_height)
+
+
+func _finish_piece_animation() -> void:
+	_piece_animation_tween = null
+
+
+func _cancel_piece_animation() -> void:
+	if _piece_animation_tween != null and _piece_animation_tween.is_running():
+		_piece_animation_tween.kill()
+	_piece_animation_tween = null
 
 
 func _instantiate_external_model(piece_type: String, piece_color: String) -> Node3D:

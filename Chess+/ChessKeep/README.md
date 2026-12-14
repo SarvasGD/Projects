@@ -11,16 +11,16 @@
 3. [План реализации](docs/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md) — 19 этапов и порядок исполнения.
 4. [Баланс](docs/GAME_BALANCE.md) — параметры и математика.
 5. [Backlog](docs/PRODUCT_BACKLOG.md) — обязательная отдалённая онлайн-фаза и необязательные улучшения после локального MVP.
-6. Отчёты этапов: [10](docs/STAGE10_VALIDATION.md), [11](docs/STAGE11_VALIDATION.md), [12](docs/STAGE12_VALIDATION.md), [13](docs/STAGE13_VALIDATION.md), [14](docs/STAGE14_VALIDATION.md), [15](docs/STAGE15_VALIDATION.md), [16](docs/STAGE16_VALIDATION.md), [17](docs/STAGE17_VALIDATION.md).
+6. Отчёты этапов: [10](docs/STAGE10_VALIDATION.md), [11](docs/STAGE11_VALIDATION.md), [12](docs/STAGE12_VALIDATION.md), [13](docs/STAGE13_VALIDATION.md), [14](docs/STAGE14_VALIDATION.md), [15](docs/STAGE15_VALIDATION.md), [16](docs/STAGE16_VALIDATION.md), [17](docs/STAGE17_VALIDATION.md), [18](docs/STAGE18_VALIDATION.md).
 
 ## Текущее состояние main
 
-**План:** 19 этапов. Этапы 1–13 закрыты; Stage 14–16 реализованы; Stage 17 — самостоятельная 3D-доска и процедурные фигуры; этапы 18–19 — следующие по roadmap. Stage 12: 8 passed, 0 failed; Stage 13: 403 passed, 0 failed.
+**План:** 19 этапов. Этапы 1–13 закрыты; Stage 14–18 реализованы; Stage 17 — самостоятельная 3D-доска и процедурные фигуры, Stage 18 — PBR-шейдеры, 3D-туман войны и дуговая анимация; Stage 19 — следующий этап. Stage 12: 8 passed, 0 failed; Stage 13: 403 passed, 0 failed.
 
 - Этапы 8–11 интегрированы через PR #20–23.
 - В коде присутствуют боевое ядро, шахматный ИИ Фазы 2, BotDirector Фазы 1 и Книга Построений с CK1.
 - Текущий 19-этапный MVP — полностью локальная одиночная игра. Stage 13 завершён: три локальные AI-крепости, слепой штурм/разведка, полноценный бой Белыми против ChessAI за Чёрных, локальная хроника последних 20 рейдов и PvE-прогрессия. Backend/интернет/реальные игроки не нужны.
-- Stage 14 — адаптивная компоновка пяти экранов; Stage 15 — тактическая разметка доски и процедурный звук; Stage 16 — профили экспорта Windows, Web и Android; Stage 17 — самостоятельная процедурная 3D-доска и 3D-фигуры.
+- Stage 14 — адаптивная компоновка пяти экранов; Stage 15 — тактическая разметка доски и процедурный звук; Stage 16 — профили экспорта Windows, Web и Android; Stage 17 — самостоятельная процедурная 3D-доска и 3D-фигуры; Stage 18 — PBR-шейдеры, туман войны и анимация ходов в 3D.
 - Основные каталоги: `src/core`, `src/ai`, `src/ui`, `src/storage`, `src/visual`, `data`, `assets`.
 - Stage 12: профильная проверка Godot 4.7.2 — 8 passed, 0 failed. Stage 13: полный регресс Godot 4.7.2 — 403 passed, 0 failed.
 - Полный Stage 13 CI на проверенном commit подтвердил импорт/разбор проекта и регрессию всех включённых этапов.
