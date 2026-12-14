@@ -42,12 +42,10 @@ func _script_can_instantiate(script_resource: Script) -> bool:
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
 	if user_args.has("--stage19-only"):
-		_test_stage19_board_container_contracts()
-		call_deferred("_finish_stage19_tests")
+		call_deferred("_run_stage19_tests")
 		return
 	if user_args.has("--stage18-only"):
-		_test_stage18_visual_contracts()
-		call_deferred("_finish_stage18_tests")
+		call_deferred("_run_stage18_tests")
 		return
 	if user_args.has("--stage17-only"):
 		_test_stage17_visual_contracts()
@@ -178,6 +176,16 @@ func _finish_stage15_tests() -> void:
 	print("")
 	print("Chess Keep Stage 15: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _run_stage19_tests() -> void:
+	_test_stage19_board_container_contracts()
+	_finish_stage19_tests()
+
+
+func _run_stage18_tests() -> void:
+	_test_stage18_visual_contracts()
+	_finish_stage18_tests()
 
 
 func _finish_stage19_tests() -> void:

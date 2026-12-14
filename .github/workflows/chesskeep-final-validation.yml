@@ -1,4 +1,4 @@
-name: Chess Keep Final 3D Script Validation
+name: Chess Keep Final Runtime Scene Validation
 
 on:
   push:

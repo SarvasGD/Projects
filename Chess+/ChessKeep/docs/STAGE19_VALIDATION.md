@@ -24,7 +24,7 @@ TestRunner.gd --stage19-only contains contracts for:
 - EventBus subscriptions for board and move events;
 - 3D camera reset target being present.
 
-CI found and corrected the Node3D viewport/ConeMesh API mismatches, BoardContainer autoload compilation, and an empty duplicate BoardGeometry node shadowing the populated geometry in the same frame. Focused runner checks now explicitly fail when renderer scripts cannot instantiate, rather than allowing subsequent missing-method errors to masquerade as a pass. Visual acceptance through Phase 1, merge, Phase 2, export, and stable 60 FPS in GL Compatibility remains separate from headless CI. TestRunner remains command-line only; there are no TestRunner controls embedded in game scenes.
+CI found and corrected the Node3D viewport/ConeMesh API mismatches, BoardContainer autoload compilation, and an empty duplicate BoardGeometry node shadowing the populated geometry in the same frame. Stage18/19 runtime checks now run after the SceneTree has completed initialization, ensuring newly added views have entered the tree and executed _ready() before their visual state is asserted. Focused runner checks explicitly fail when renderer scripts cannot instantiate. Visual acceptance through Phase 1, merge, Phase 2, export, and stable 60 FPS in GL Compatibility remains separate from headless CI. TestRunner remains command-line only; there are no TestRunner controls embedded in game scenes.
 
 ## Remaining platform verification
 
