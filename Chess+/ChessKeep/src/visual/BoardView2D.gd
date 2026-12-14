@@ -542,7 +542,7 @@ func _gui_input(event: InputEvent) -> void:
 
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			# Godot may synthesize a mouse click after InputEventScreenTouch.
-			if Time.get_ticks_msec() - _last_screen_touch_msec < 250:
+			if _last_screen_touch_msec >= 0 and Time.get_ticks_msec() - _last_screen_touch_msec < 250:
 				accept_event()
 				return
 			var position: Vector2i = _position_at(event.position)
