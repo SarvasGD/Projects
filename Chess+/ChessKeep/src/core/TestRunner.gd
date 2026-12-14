@@ -250,6 +250,17 @@ func _test_stage19_board_container_contracts() -> void:
 		"Unknown renderer preference values safely normalize to 2D."
 	)
 
+	var match_scene: PackedScene = load("res://src/ui/MatchScreen.tscn") as PackedScene
+	var deck_scene: PackedScene = load("res://src/ui/DeckBuilderView.tscn") as PackedScene
+	_expect(
+		match_scene != null and match_scene.instantiate().get_node("ContentScroll/MarginContainer/MainLayout/BoardContainer").get_script() == BoardContainerScript,
+		"MatchScreen embeds BoardContainer.gd directly on its board node."
+	)
+	_expect(
+		deck_scene != null and deck_scene.instantiate().get_node("ContentScroll/MarginContainer/MainLayout/BoardContainer").get_script() == BoardContainerScript,
+		"DeckBuilderView embeds BoardContainer.gd directly on its board node."
+	)
+
 	var board_container = BoardContainerScript.new()
 	root.add_child(board_container)
 	var board = BoardModelScript.new(8, 8)

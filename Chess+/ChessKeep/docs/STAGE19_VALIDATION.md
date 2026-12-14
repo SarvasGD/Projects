@@ -6,7 +6,7 @@
 ## Реализовано
 
 - BoardContainer.gd creates the 2D renderer and a 3D renderer inside SubViewportContainer / SubViewport; it forwards one shared BoardModel, active side, visibility, selection and legal destinations to both views.
-- MatchScreen.tscn and DeckBuilderView.tscn now use the same BoardContainer.tscn. Their controllers use the facade API and one relayed square_clicked signal.
+- MatchScreen.tscn and DeckBuilderView.tscn attach BoardContainer.gd directly to their board Control nodes. Their controllers use the facade API and one relayed square_clicked signal; this preserves the script class when screens are instantiated by Godot UI smoke tests.
 - The board toolbar toggles Вид: 2D / Вид: 3D; the renderer preference is saved in ProfileManager. Existing v1 profiles without a view field load as 2d.
 - BoardContainer consumes EventBus board, piece and terrain events. Batched piece movement notifications are coalesced and sent to both renderers using id/from/to.
 - A reset-camera button is visible in 3D mode. Right-mouse drag and two-finger swipe orbit the isometric camera; a single tap remains a board click.
@@ -18,6 +18,7 @@
 TestRunner.gd --stage19-only contains contracts for:
 - new-profile default and renderer preference save/reload/migration;
 - both renderer instances receiving the same BoardModel;
+- both parent scenes retaining the BoardContainer script on their board nodes;
 - first-model camera fit after BoardView3D has already entered the scene tree;
 - switching 2D → 3D → 2D without replacing the model;
 - EventBus subscriptions for board and move events;

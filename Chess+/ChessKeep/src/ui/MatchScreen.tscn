@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/ui/MatchScreen.gd" id="1_match_screen"]
-[ext_resource type="PackedScene" path="res://src/visual/BoardContainer.tscn" id="2_board_container"]
+[ext_resource type="Script" path="res://src/visual/BoardContainer.gd" id="2_board_container"]
 
 [node name="MatchScreen" type="Control"]
 layout_mode = 3
@@ -46,11 +46,12 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 20
 
-[node name="BoardContainer" parent="ContentScroll/MarginContainer/MainLayout" instance=ExtResource("2_board_container")]
-custom_minimum_size = Vector2(340, 340)
+[node name="BoardContainer" type="Control" parent="ContentScroll/MarginContainer/MainLayout"]
+custom_minimum_size = Vector2(340, 392)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+script = ExtResource("2_board_container")
 
 [node name="Sidebar" type="PanelContainer" parent="ContentScroll/MarginContainer/MainLayout"]
 custom_minimum_size = Vector2(292, 520)

@@ -69,7 +69,7 @@
 ### 5.15. Единый контроллер 2D/3D и финальная интеграция (этап 19)
 
 - BoardContainer — единый UI-фасад над BoardView2D и BoardView3D. Он создаёт 3D SubViewport внутри SubViewportContainer, дублирует в обе views один и тот же model/state snapshot и перенаправляет наружу единый square_clicked(position).
-- MatchScreen и DeckBuilderView работают через BoardContainer. Выбор представления сохраняется в ProfileManager.board_view_mode (2d/3d); старые profile.json без этого поля остаются совместимы и получают значение 2d.
+- MatchScreen и DeckBuilderView прикрепляют BoardContainer.gd непосредственно к своим узлам доски и работают через общий фасад. Это сохраняет корректное разрешение скриптового класса при загрузке родительских сцен. Выбор представления сохраняется в ProfileManager.board_view_mode (2d/3d); старые profile.json без этого поля остаются совместимы и получают значение 2d.
 - BoardContainer подписан на EventBus (board_reset, board_changed, piece_moved, piece_added, piece_removed, terrain_changed). Для движения несколько событий объединяются в один deferred batch и обе views получают один список id/from/to.
 - Toolbar переключает вид без пересоздания модели. В 3D-режиме доступна кнопка сброса камеры; ПКМ+drag и двухпальцевый swipe вращают камеру вокруг изометрической позиции.
 - BoardView3D вычисляет сигнатуру визуально значимых данных фигур. Повторный set_board_state с неизменившейся позицией/выделением не уничтожает MeshInstance3D и не прерывает активную дуговую анимацию. Камера впервые подстраивается также при поступлении модели после _ready(), как в runtime BoardContainer.
