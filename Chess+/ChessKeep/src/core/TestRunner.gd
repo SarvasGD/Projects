@@ -296,9 +296,9 @@ func _test_stage19_board_container_contracts() -> void:
 		"DeckBuilderView embeds BoardContainer.gd directly on its board node."
 	)
 	if match_instance != null:
-		match_instance.free()
+		match_instance.queue_free()
 	if deck_instance != null:
-		deck_instance.free()
+		deck_instance.queue_free()
 
 	var board_container = BoardContainerScript.new()
 	root.add_child(board_container)
@@ -343,7 +343,7 @@ func _test_stage19_board_container_contracts() -> void:
 		board_container.get_3d_view().get_node_or_null("Camera3D") != null,
 		"3D camera reset is available through the shared controller."
 	)
-	board_container.free()
+	board_container.queue_free()
 	if FileAccess.file_exists(profile_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
 
@@ -2584,11 +2584,22 @@ func _run_stage14_ui_smoke_test(finish_stage14: bool = true) -> void:
 	get_root().add_child(siege)
 	await process_frame
 	siege._update_layout()
+	var siege_scroll: ScrollContainer = (
+		siege._root_margin.get_child(0) as ScrollContainer
+		if siege._root_margin != null and siege._root_margin.get_child_count() > 0
+		else null
+	)
 	_expect(
-		siege._assign_row.vertical
-		and siege.get_node_or_null("MarginContainer/ScrollContainer") != null
-		and _touch_targets_are_compliant(siege),
-		"Siege uses a scrollable portrait layout and touch-sized controls."
+		siege._assign_row.vertical,
+		"Siege stacks its fortress assignment controls in portrait mode."
+	)
+	_expect(
+		siege_scroll != null,
+		"Siege keeps its content inside a vertical ScrollContainer."
+	)
+	_expect(
+		_touch_targets_are_compliant(siege),
+		"Siege preserves 48×48 touch targets in portrait mode."
 	)
 	siege.queue_free()
 	await process_frame

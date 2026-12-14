@@ -20,6 +20,7 @@ TestRunner.gd --stage19-only contains contracts for:
 - new-profile default and renderer preference save/reload/migration;
 - both renderer instances receiving the same BoardModel;
 - both parent scenes retaining the BoardContainer script on their board nodes;
+- legacy MatchScreen / DeckBuilder smoke paths updated to the facade and mobile layout contracts;
 - first-model camera fit after BoardView3D has already entered the scene tree;
 - switching 2D → 3D → 2D without replacing the model;
 - EventBus subscriptions for board and move events;
