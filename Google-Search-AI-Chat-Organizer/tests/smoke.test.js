@@ -699,6 +699,43 @@ test("cross-tab storage changes merge newer chat records and preserve local unsy
   assert.ok(T.state.chats["id:thread-local"],"a locally newer chat is not lost when another tab writes");
   assert.ok(saved.google_ai_chats["id:thread-local"],"merged chat map is written back to converge all tabs");
 });
+test("continuing an open conversation updates transcript and user-turn count in another tab",async()=>{
+  const storageStore={};
+  const storageBus={listeners:[]};
+  const url="https://www.google.com/search?udm=50&mtid=thread-0";
+  const first=await boot({titles:["Current conversation"],url,storageStore,storageBus});
+  const second=await boot({titles:["Current conversation"],url,storageStore,storageBus});
+
+  const main=first.w.document.querySelector("main");
+  main.innerHTML=[
+    '<div data-message-author-role="user">First user question with enough content for indexing.</div>',
+    '<div data-message-author-role="assistant">First assistant answer with enough content for indexing too.</div>'
+  ].join("");
+  const firstCapture=await first.T.captureCurrentPage();
+  assert.equal(firstCapture.key,"id:thread-0");
+  await sleep(15);
+  await second.T.flushStorageForTest();
+  assert.equal(second.T.state.chats["id:thread-0"].userMessageCount,1);
+  assert.match(second.T.state.chats["id:thread-0"].text,/First user question/);
+
+  main.innerHTML=[
+    '<div data-message-author-role="user">First user question with enough content for indexing.</div>',
+    '<div data-message-author-role="assistant">First assistant answer with enough content for indexing too.</div>',
+    '<div data-message-author-role="user">Second user question adds a new turn to this same conversation.</div>',
+    '<div data-message-author-role="assistant">Second assistant answer extends the existing transcript with more text.</div>'
+  ].join("");
+  await sleep(5);
+  const continued=await first.T.captureCurrentPage();
+  assert.equal(continued.key,"id:thread-0");
+  await sleep(20);
+  await second.T.flushStorageForTest();
+
+  assert.equal(second.T.state.chats["id:thread-0"].userMessageCount,2,
+    "the cross-tab record must receive the updated user-turn count");
+  assert.match(second.T.state.chats["id:thread-0"].text,/Second user question/,
+    "the cross-tab record must receive the continued transcript");
+});
+
 test("cross-tab chat merge converges deterministically when concurrent records share updatedAt",async()=>{
   const updatedAt=123456;
   const makeRecord=(title,text,userMessageCount)=>({
