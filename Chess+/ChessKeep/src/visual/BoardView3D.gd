@@ -270,6 +270,7 @@ func _ensure_presentation_nodes() -> void:
 		light.rotation_degrees = Vector3(-54.0, -34.0, 0.0)
 		light.light_energy = 1.55
 		light.shadow_enabled = true
+		light.shadow_blur = 1.0
 		add_child(light)
 
 	if get_node_or_null("WorldEnvironment") == null:
