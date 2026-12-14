@@ -135,4 +135,4 @@ func _process(_delta: float) -> void:
 				voice.phase = fposmod(voice.phase + TAU * frequency / float(SAMPLE_RATE), TAU)
 				mixed_sample += sample
 		mixed_sample = clampf(mixed_sample, -0.92, 0.92)
-		_playback.push_frame(AudioFrame(mixed_sample, mixed_sample))
+		_playback.push_frame(Vector2(mixed_sample, mixed_sample))

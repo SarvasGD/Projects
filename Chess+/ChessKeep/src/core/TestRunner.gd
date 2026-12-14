@@ -276,9 +276,11 @@ func _test_stage19_board_container_contracts() -> void:
 		and board_container.get_2d_view().visible,
 		"Switching back to 2D preserves the same board state."
 	)
+	var event_bus: Node = root.get_node_or_null("EventBus")
 	_expect(
-		EventBus.board_changed.is_connected(board_container._on_board_changed)
-		and EventBus.piece_moved.is_connected(board_container._on_piece_moved),
+		event_bus != null
+		and event_bus.is_connected("board_changed", board_container._on_board_changed)
+		and event_bus.is_connected("piece_moved", board_container._on_piece_moved),
 		"BoardContainer subscribes to global board and move events."
 	)
 	board_container.get_3d_view().reset_camera()
