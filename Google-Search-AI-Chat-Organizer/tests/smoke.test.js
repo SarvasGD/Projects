@@ -850,6 +850,47 @@ test("fresh native-row click overrides a stale route ID only after the new trans
   assert.equal(T.state.chats["id:old-route-id"].text,"Previously stored body for the old route ID.");
   assert.equal(T.state.chats["id:thread-0"].userMessageCount,1);
 });
+test("history importer completes a stable-ID transcript end-to-end and persists the successful result",async()=>{
+  const {w,T,saved}=await boot({
+    titles:["Imported conversation"],
+    url:"https://www.google.com/search?udm=50&mtid=thread-0"
+  });
+  const main=w.document.querySelector("main");
+  main.innerHTML=[
+    '<div data-message-author-role="user">A complete imported user question with enough body text.</div>',
+    '<div data-message-author-role="assistant">A complete assistant response with enough body text for indexing.</div>'
+  ].join("");
+  const scan=T.scanHistory();
+  scan.complete=true;
+  scan.unclassifiedCount=0;
+  T.setImportScanForTest(scan);
+  T.setImportPrimingForTest();
+
+  const fingerprint=T.getPageFingerprint();
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,
+    processed:[],failed:[],total:1,skipped:0,
+    positions:{"id:thread-0":1},currentKey:"id:thread-0",
+    phase:"stabilizing",attempts:1,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"https://www.google.com/search?udm=50&mtid=previous",
+    baselineFingerprint:"previous-conversation-fingerprint",
+    lastFingerprint:fingerprint,stablePasses:1,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+
+  await T.stepHistoryImport();
+  await T.flushStorageForTest();
+
+  assert.equal(T.getImportJob().status,"completed");
+  assert.equal(T.getImportJob().cursor,1);
+  assert.equal(T.getImportJob().processed[0].status,"complete");
+  assert.equal(T.getImportJob().processed[0].key,"id:thread-0");
+  assert.equal(T.getImportJob().failed.length,0);
+  assert.equal(saved.google_ai_import_job.status,"completed");
+  assert.equal(saved.google_ai_chats["id:thread-0"].userMessageCount,1);
+  assert.match(saved.google_ai_chats["id:thread-0"].text,/complete imported user question/i);
+});
+
 test("history importer starts only from a complete stable-ID scan and persists its queue",async()=>{
   const {T,saved}=await boot({titles:["One","Two"]});
   const scan=T.scanHistory();
