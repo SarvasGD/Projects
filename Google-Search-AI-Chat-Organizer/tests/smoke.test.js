@@ -376,6 +376,36 @@ test("dragging a stable-ID chat to another folder moves the binding without open
   assert.ok(T.state.chats["id:thread-0"],"the same stable-ID record must remain intact");
 });
 
+test("deleting a parent folder promotes its children and leaves direct chats unassigned but intact",async()=>{
+  const parent={id:"parent",name:"Parent",color:"#4285F4",chat_urls:["id:thread-0"],children:[
+    {id:"child",name:"Child",color:"#34A853",chat_urls:["id:thread-1"],children:[]}
+  ]};
+  const {w,T,saved}=await boot({
+    titles:["First chat","Second chat"],
+    stored:{
+      google_ai_folders:[parent],
+      google_ai_chats:{
+        "id:thread-0":{title:"First chat",text:"First indexed body remains available.",updatedAt:10},
+        "id:thread-1":{title:"Second chat",text:"Second indexed body remains available.",updatedAt:10}
+      }
+    }
+  });
+  w.confirm=()=>true;
+  const root=T.getHost().shadowRoot;
+  const parentNode=Array.from(root.querySelectorAll("details.folder"))
+    .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent==="Parent");
+  assert.ok(parentNode);
+  parentNode.querySelector('button[aria-label="Удалить папку"]').click();
+  await sleep(40);
+
+  assert.equal(saved.google_ai_folders.length,1,"child folder must be promoted to the deleted folder's level");
+  assert.equal(saved.google_ai_folders[0].id,"child");
+  assert.deepEqual(Array.from(saved.google_ai_folders[0].chat_urls),["id:thread-1"]);
+  assert.ok(T.state.chats["id:thread-0"],"the direct chat record must not be deleted");
+  assert.ok(T.state.chats["id:thread-1"],"the child chat record must remain intact");
+  assert.ok(T.getAllChatUrls().includes("id:thread-0"),"the former direct chat must return to the unassigned group");
+});
+
 test("full-text search finds imported transcript content case-insensitively and only matching chats",async()=>{
   const {w,T}=await boot({titles:["Research notes","Meeting notes"]});
   T.state.chats["id:thread-0"].title="Research notes";
