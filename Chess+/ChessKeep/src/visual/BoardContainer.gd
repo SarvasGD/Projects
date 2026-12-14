@@ -32,6 +32,7 @@ var _pending_event_moves: Array[Dictionary] = []
 var _event_flush_scheduled: bool = false
 var _event_bus: Node
 var _profile_manager: Node
+var _event_bus_callbacks: Dictionary = {}
 
 
 func _ready() -> void:
@@ -121,35 +122,28 @@ func _build_toolbar() -> void:
 func _connect_event_bus() -> void:
 	if _event_bus == null:
 		return
-	if not _event_bus.is_connected("board_reset", _on_board_reset):
-		_event_bus.connect("board_reset", _on_board_reset)
-	if not _event_bus.is_connected("board_changed", _on_board_changed):
-		_event_bus.connect("board_changed", _on_board_changed)
-	if not _event_bus.is_connected("piece_moved", _on_piece_moved):
-		_event_bus.connect("piece_moved", _on_piece_moved)
-	if not _event_bus.is_connected("piece_added", _on_piece_changed):
-		_event_bus.connect("piece_added", _on_piece_changed)
-	if not _event_bus.is_connected("piece_removed", _on_piece_changed):
-		_event_bus.connect("piece_removed", _on_piece_changed)
-	if not _event_bus.is_connected("terrain_changed", _on_terrain_changed):
-		_event_bus.connect("terrain_changed", _on_terrain_changed)
+	_event_bus_callbacks = {
+		"board_reset": Callable(self, "_on_board_reset"),
+		"board_changed": Callable(self, "_on_board_changed"),
+		"piece_moved": Callable(self, "_on_piece_moved"),
+		"piece_added": Callable(self, "_on_piece_changed"),
+		"piece_removed": Callable(self, "_on_piece_changed"),
+		"terrain_changed": Callable(self, "_on_terrain_changed")
+	}
+	for signal_name in _event_bus_callbacks:
+		var callback: Callable = _event_bus_callbacks[signal_name]
+		if not _event_bus.is_connected(signal_name, callback):
+			_event_bus.connect(signal_name, callback)
 
 
 func _disconnect_event_bus() -> void:
 	if _event_bus == null:
 		return
-	if _event_bus.is_connected("board_reset", _on_board_reset):
-		_event_bus.disconnect("board_reset", _on_board_reset)
-	if _event_bus.is_connected("board_changed", _on_board_changed):
-		_event_bus.disconnect("board_changed", _on_board_changed)
-	if _event_bus.is_connected("piece_moved", _on_piece_moved):
-		_event_bus.disconnect("piece_moved", _on_piece_moved)
-	if _event_bus.is_connected("piece_added", _on_piece_changed):
-		_event_bus.disconnect("piece_added", _on_piece_changed)
-	if _event_bus.is_connected("piece_removed", _on_piece_changed):
-		_event_bus.disconnect("piece_removed", _on_piece_changed)
-	if _event_bus.is_connected("terrain_changed", _on_terrain_changed):
-		_event_bus.disconnect("terrain_changed", _on_terrain_changed)
+	for signal_name in _event_bus_callbacks:
+		var callback: Callable = _event_bus_callbacks[signal_name]
+		if _event_bus.is_connected(signal_name, callback):
+			_event_bus.disconnect(signal_name, callback)
+	_event_bus_callbacks.clear()
 
 
 func set_board_state(

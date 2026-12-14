@@ -23,6 +23,8 @@ var _voices: Array[ToneVoice] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if DisplayServer.get_name().to_lower() == "headless":
+		return
 	var generator := AudioStreamGenerator.new()
 	generator.mix_rate = SAMPLE_RATE
 	generator.buffer_length = 0.18

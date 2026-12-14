@@ -30,4 +30,4 @@ CI found and corrected the Node3D viewport/ConeMesh API mismatches, BoardContain
 
 ## Remaining platform verification
 
-The final Godot 4.7.2 CI run confirms import/parse, Stage17 13/0, Stage18 8/0, Stage19 14/0 and full regression through Stage14 421/0. Shutdown cleanup was tightened for BoardView3D viewport callbacks/tweens and the procedural audio generator playback to avoid test-owned resource retention. Headless checks do not replace the final in-engine visual smoke / GL Compatibility performance acceptance, which must be run with the project renderer on a target machine.
+The final Godot 4.7.2 CI run confirms import/parse, Stage17 13/0, Stage18 8/0, Stage19 14/0 and full regression through Stage14 421/0. Shutdown cleanup was tightened for BoardView3D viewport callbacks/tweens, EventBus callables are now retained through disconnect, and the procedural audio generator is skipped in headless mode. Headless checks do not replace the final in-engine visual smoke / GL Compatibility performance acceptance, which must be run with the project renderer on a target machine.
