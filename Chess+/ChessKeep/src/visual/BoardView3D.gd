@@ -598,6 +598,8 @@ func _sync_fog_state(previous_defender_visible: bool) -> void:
 		return
 	if not defender_visible:
 		_show_fog_overlay()
+	elif _fog_tween != null and _fog_tween.is_running():
+		return
 	elif not previous_defender_visible:
 		animate_fog_reveal()
 	else:
