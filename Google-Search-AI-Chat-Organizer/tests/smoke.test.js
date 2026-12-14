@@ -337,6 +337,45 @@ test("four-level folder trees survive loading and backup while fifth-level creat
   assert.equal(depth(backup.data.google_ai_folders),4,"portable backup must preserve all four supported levels");
 });
 
+test("folder UI creates four nested levels, edits the deepest folder and persists the tree",async()=>{
+  const {w,T,saved}=await boot({titles:["One"]});
+  const names=["Level 1","Level 2","Level 3","Level 4"];
+  w.prompt=()=>names.shift();
+
+  const root=T.getHost().shadowRoot;
+  root.querySelector('button[aria-label="Создать папку верхнего уровня"]').click();
+  await sleep(30);
+
+  for(const name of ["Level 1","Level 2","Level 3"]){
+    const folder=Array.from(root.querySelectorAll("details.folder"))
+      .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent===name);
+    assert.ok(folder,"created folder "+name+" must render");
+    const create=folder.querySelector('button[aria-label="Создать подпапку"]');
+    assert.ok(create,"levels 1–3 must permit creating the next nested level");
+    create.click();
+    await sleep(30);
+  }
+
+  const deepest=Array.from(root.querySelectorAll("details.folder"))
+    .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent==="Level 4");
+  assert.ok(deepest,"fourth folder level must be created through the UI");
+  assert.equal(deepest.querySelector('button[aria-label="Создать подпапку"]'),null,
+    "fourth level must not expose a fifth-level action");
+
+  w.prompt=()=>"Level 4 edited";
+  deepest.querySelector('button[aria-label="Переименовать папку"]').click();
+  await sleep(40);
+  await T.flushStorageForTest();
+
+  const depth=folders=>Math.max(0,...folders.map(folder=>1+depth(folder.children||[])));
+  assert.equal(depth(saved.google_ai_folders),4);
+  const renamed=Array.from(root.querySelectorAll("details.folder"))
+    .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent==="Level 4 edited");
+  assert.ok(renamed,"renaming the fourth-level folder must persist and rerender");
+  assert.equal(depth(T.buildDataBackup().data.google_ai_folders),4,
+    "portable backup must retain the fully created four-level tree");
+});
+
 test("dragging a stable-ID chat to another folder moves the binding without opening Google",async()=>{
   const sourceFolder={id:"source",name:"Source",color:"#4285F4",children:[],chat_urls:["id:thread-0"]};
   const targetFolder={id:"target",name:"Target",color:"#34A853",children:[],chat_urls:[]};
