@@ -11,16 +11,16 @@
 3. [План реализации](docs/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md) — 19 этапов и порядок исполнения.
 4. [Баланс](docs/GAME_BALANCE.md) — параметры и математика.
 5. [Backlog](docs/PRODUCT_BACKLOG.md) — обязательная отдалённая онлайн-фаза и необязательные улучшения после локального MVP.
-6. [Stage 10 validation](docs/STAGE10_VALIDATION.md), [Stage 11 validation](docs/STAGE11_VALIDATION.md), [Stage 12 validation](docs/STAGE12_VALIDATION.md), [Stage 13 validation](docs/STAGE13_VALIDATION.md) и [Stage 14 validation](docs/STAGE14_VALIDATION.md) — отчёты и доказательства автоматических проверок.
+6. [Stage 10–16 validation records](docs/STAGE10_VALIDATION.md) — профильные заметки этапов и результаты проверок; [Stage 15](docs/STAGE15_VALIDATION.md), [Stage 16](docs/STAGE16_VALIDATION.md).
 
 ## Текущее состояние main
 
-**План:** 19 этапов. Этапы 1–13 закрыты; этапы 14–15 реализованы; этапы 16–19 — следующие по roadmap. Stage 12: 8 passed, 0 failed; Stage 13: 403 passed, 0 failed.
+**План:** 19 этапов. Этапы 1–13 закрыты; Stage 14–15 реализованы; для Stage 16 подготовлены три export preset; этапы 17–19 — следующие по roadmap. Stage 12: 8 passed, 0 failed; Stage 13: 403 passed, 0 failed.
 
 - Этапы 8–11 интегрированы через PR #20–23.
 - В коде присутствуют боевое ядро, шахматный ИИ Фазы 2, BotDirector Фазы 1 и Книга Построений с CK1.
 - Текущий 19-этапный MVP — полностью локальная одиночная игра. Stage 13 завершён: три локальные AI-крепости, слепой штурм/разведка, полноценный бой Белыми против ChessAI за Чёрных, локальная хроника последних 20 рейдов и PvE-прогрессия. Backend/интернет/реальные игроки не нужны.
-- Stage 14 — адаптивная компоновка пяти экранов; Stage 15 — тактическая разметка доски и процедурный звук.
+- Stage 14 — адаптивная компоновка пяти экранов; Stage 15 — тактическая разметка доски и процедурный звук; Stage 16 — профили экспорта Windows, Web и Android.
 - Основные каталоги: `src/core`, `src/ai`, `src/ui`, `src/storage`, `src/visual`, `data`, `assets`.
 - Stage 12: профильная проверка Godot 4.7.2 — 8 passed, 0 failed. Stage 13: полный регресс Godot 4.7.2 — 403 passed, 0 failed.
 - Полный Stage 13 CI на проверенном commit подтвердил импорт/разбор проекта и регрессию всех включённых этапов.

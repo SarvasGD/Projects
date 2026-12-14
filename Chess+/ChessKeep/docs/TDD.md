@@ -29,3 +29,16 @@
 - SoundManager.gd зарегистрирован как autoload SoundManager. Он синтезирует тоны в AudioStreamGenerator на лету; отдельные аудиофайлы не нужны. События: перемещение фигуры, стыковка досок, шах, секундный tick блиц-таймера парадокса, победа, поражение и ничья.
 - Кнопка звука размещена в верхней HUD-полосе на портретном экране и в верхней части боковой панели на десктопе. Отключение звука прекращает очередь процедурных голосов.
 - TestRunner.gd --stage15-only запускает компактные проверки контрактов аннотаций, сенсорного ввода, очистки и переключателя звука.
+
+### 5.12. Кроссплатформенный экспорт (этап 16)
+
+- Корневой для Godot-проекта `export_presets.cfg` содержит три канонических профиля:
+  - `Windows Desktop`: x86_64, `build/win/ChessKeep.exe`, PCK встроен в EXE.
+  - `Web`: `build/web/index.html`, `variant/thread_support=false`, GDExtension выключен, canvas использует adaptive resize.
+  - `Android`: локальный APK `build/android/ChessKeep.apk`, ARM64, Gradle export выключен, INTERNET выключен; package ID — `com.sarvasgd.chesskeep`.
+- Пути экспорта относительны корню проекта. Выводы `build/`, Godot cache `.godot/` и создаваемый Gradle-проект `android/build/` исключены из Git.
+- Sensor orientation задаётся настройкой проекта `display/window/handheld/orientation=6` (Godot `SCREEN_SENSOR`), а не выдуманным ключом Android export preset. Она разрешает устройству выбирать портретную или альбомную ориентацию; адаптивная раскладка реализована на предыдущем этапе.
+- Android preset сейчас выпускает APK через штатный prebuilt template. AAB для Google Play потребует отдельного Gradle-профиля/формата; в этот локальный APK-профиль он не подменяется.
+- Пароли и release keystore не хранятся в `export_presets.cfg` или Git; их место — локальные export credentials / настройки редактора.
+- Web export без threads избегает требования cross-origin isolation headers (COOP/COEP), но Godot предупреждает о потенциально худшей производительности/аудио по сравнению с threaded build. Это осознанное соответствие ограничениям текущего простого хостинга.
+- Цели 60 FPS и 80–100 MB RAM — измеряемые performance targets, а не значения, которые можно гарантировать конфигурацией экспорта. Не фиксировать их как достигнутые без профилирования на целевых устройствах; собрать измерения вместе с общей приёмкой MVP.

@@ -242,6 +242,8 @@
 
 Этап 16. Настройка пресетов экспорта (Steam PC + Android + Web HTML5)
 
+> **Статус реализации (14.12.2026):** создан `export_presets.cfg` с тремя профилями: Windows x86_64 со встроенным PCK, Web без threads, Android ARM64 APK без INTERNET. Выходы направлены в `build/win`, `build/web` и `build/android`; каталоги экспорта и Godot cache исключены из Git. Sensor orientation выставлена через `display/window/handheld/orientation=6` в `project.godot`. Локальный Android-профиль использует APK; AAB/Gradle не включены, поскольку канонический путь этапа задан как `.apk`. Фактические платформенные экспорты и замеры FPS/RAM не объявляются выполненными без доступного Godot export runtime и целевых устройств; они не превращаются в промежуточный ручной gate и входят в итоговую приёмку MVP.
+
 > **Промт для исполнения:**  
 > Выполни **только Этап 16**. Подготовь конфигурацию кроссплатформенной сборки проекта (`export_presets.cfg`).
 >
