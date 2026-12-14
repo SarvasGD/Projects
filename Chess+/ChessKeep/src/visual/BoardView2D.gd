@@ -23,6 +23,12 @@ const BLACK_PIECE_TINT: Color = Color("#202b38")
 const BOARD_OUTLINE: Color = Color("#263342")
 const LEGAL_MOVE_TINT: Color = Color(0.15, 0.55, 0.3, 0.68)
 const FOG_COLOR: Color = Color(0.055, 0.075, 0.105, 0.96)
+const ANNOTATION_COLORS: Dictionary = {
+	"green": Color(0.24, 0.86, 0.38, 0.78),
+	"yellow": Color(0.98, 0.78, 0.22, 0.82),
+	"red": Color(0.96, 0.28, 0.25, 0.82)
+}
+const INVALID_POSITION: Vector2i = Vector2i(-1, -1)
 
 var board_model: BoardModel
 var selected_color: String = "w"
@@ -43,6 +49,15 @@ var _cell_size: float = 0.0
 var _animated_moves: Array[Dictionary] = []
 var _animation_progress: float = 0.0
 var _animation_tween: Tween
+
+var _tactical_annotations: Array[Dictionary] = []
+var annotation_mode: bool = false
+var _annotation_anchor: Vector2i = INVALID_POSITION
+var _right_dragging: bool = false
+var _right_drag_start: Vector2i = INVALID_POSITION
+var _right_drag_current: Vector2i = INVALID_POSITION
+var _right_drag_color: String = "green"
+var _last_screen_touch_msec: int = -1000
 
 
 func _ready() -> void:
@@ -142,6 +157,120 @@ func _finish_animation() -> void:
 	queue_redraw()
 
 
+## Annotation data is local presentation state; it never mutates BoardModel.
+func set_annotation_mode(enabled: bool) -> void:
+	annotation_mode = enabled
+	_annotation_anchor = INVALID_POSITION
+	queue_redraw()
+
+
+func add_tactical_annotation(from_position: Vector2i, to_position: Vector2i, color_id: String = "green") -> bool:
+	if board_model == null or not board_model.is_inside(from_position) or not board_model.is_inside(to_position):
+		return false
+	var normalized_color: String = color_id if ANNOTATION_COLORS.has(color_id) else "green"
+	for index in range(_tactical_annotations.size() - 1, -1, -1):
+		var existing: Dictionary = _tactical_annotations[index]
+		if (
+			existing.get("from") == from_position
+			and existing.get("to") == to_position
+			and str(existing.get("color", "green")) == normalized_color
+		):
+			_tactical_annotations.remove_at(index)
+			queue_redraw()
+			return true
+	_tactical_annotations.append({
+		"from": from_position,
+		"to": to_position,
+		"kind": "circle" if from_position == to_position else "arrow",
+		"color": normalized_color
+	})
+	queue_redraw()
+	return true
+
+
+func get_tactical_annotations() -> Array[Dictionary]:
+	return _tactical_annotations.duplicate(true)
+
+
+func clear_tactical_annotations() -> void:
+	_tactical_annotations.clear()
+	_annotation_anchor = INVALID_POSITION
+	_right_dragging = false
+	_right_drag_start = INVALID_POSITION
+	_right_drag_current = INVALID_POSITION
+	queue_redraw()
+
+
+## Two taps in annotation mode form an arrow; tapping the same square twice forms a circle.
+func handle_annotation_tap(position: Vector2i) -> bool:
+	if not annotation_mode or board_model == null or not board_model.is_inside(position):
+		return false
+	if _annotation_anchor == INVALID_POSITION:
+		_annotation_anchor = position
+		queue_redraw()
+		return true
+	var start_position: Vector2i = _annotation_anchor
+	_annotation_anchor = INVALID_POSITION
+	add_tactical_annotation(start_position, position, "green")
+	return true
+
+
+func _draw_tactical_annotations() -> void:
+	for annotation in _tactical_annotations:
+		var from_position: Vector2i = annotation.get("from", INVALID_POSITION)
+		var to_position: Vector2i = annotation.get("to", INVALID_POSITION)
+		var color_id: String = str(annotation.get("color", "green"))
+		var tint: Color = ANNOTATION_COLORS["green"]
+		if ANNOTATION_COLORS.has(color_id):
+			tint = ANNOTATION_COLORS[color_id]
+		if str(annotation.get("kind", "arrow")) == "circle":
+			_draw_tactical_circle(from_position, tint)
+		else:
+			_draw_tactical_arrow(from_position, to_position, tint)
+
+	if _annotation_anchor != INVALID_POSITION:
+		_draw_tactical_circle(_annotation_anchor, Color(0.98, 0.88, 0.54, 0.46))
+	if _right_dragging and board_model != null and board_model.is_inside(_right_drag_start) and board_model.is_inside(_right_drag_current):
+		var preview: Color = ANNOTATION_COLORS["green"]
+		if ANNOTATION_COLORS.has(_right_drag_color):
+			preview = ANNOTATION_COLORS[_right_drag_color]
+		preview.a *= 0.62
+		_draw_tactical_arrow(_right_drag_start, _right_drag_current, preview)
+
+
+func _draw_tactical_circle(position: Vector2i, tint: Color) -> void:
+	if board_model == null or not board_model.is_inside(position):
+		return
+	var rect: Rect2 = _board_cell_rect(position)
+	if rect.size == Vector2.ZERO:
+		return
+	draw_arc(rect.get_center(), _cell_size * 0.34, 0.0, TAU, 32, tint, maxf(3.0, _cell_size * 0.055), true)
+
+
+func _draw_tactical_arrow(from_position: Vector2i, to_position: Vector2i, tint: Color) -> void:
+	if board_model == null or not board_model.is_inside(from_position) or not board_model.is_inside(to_position):
+		return
+	if from_position == to_position:
+		_draw_tactical_circle(from_position, tint)
+		return
+	var start: Vector2 = _board_cell_rect(from_position).get_center()
+	var finish: Vector2 = _board_cell_rect(to_position).get_center()
+	var direction: Vector2 = (finish - start).normalized()
+	var line_width: float = maxf(4.0, _cell_size * 0.075)
+	var head_length: float = _cell_size * 0.28
+	draw_line(start, finish, tint, line_width, true)
+	draw_line(finish, finish + direction.rotated(PI * 0.78) * head_length, tint, line_width, true)
+	draw_line(finish, finish + direction.rotated(-PI * 0.78) * head_length, tint, line_width, true)
+
+
+func _annotation_color_for_event(event: InputEventMouseButton) -> String:
+	if event.ctrl_pressed:
+		return "red"
+	if event.shift_pressed:
+		return "yellow"
+	return "green"
+
+
 func _draw() -> void:
 	if board_model == null or board_model.board_width < 1 or board_model.board_height < 1:
 		return
@@ -176,6 +305,7 @@ func _draw() -> void:
 	_draw_pieces()
 	_draw_animated_pieces()
 	_draw_fog()
+	_draw_tactical_annotations()
 	_draw_zone_divider()
 	_draw_coordinates()
 	draw_rect(_board_rect, BOARD_OUTLINE, false, 2.0)
@@ -392,11 +522,59 @@ func _file_label(file_index: int) -> String:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		var position: Vector2i = _position_at(event.position)
-		if position.x >= 0:
-			square_clicked.emit(position)
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				_right_drag_start = _position_at(event.position)
+				_right_drag_current = _right_drag_start
+				_right_dragging = board_model != null and board_model.is_inside(_right_drag_start)
+				_right_drag_color = _annotation_color_for_event(event)
+			elif _right_dragging:
+				var target: Vector2i = _position_at(event.position)
+				if board_model != null and board_model.is_inside(target):
+					add_tactical_annotation(_right_drag_start, target, _right_drag_color)
+				_right_dragging = false
+				_right_drag_start = INVALID_POSITION
+				_right_drag_current = INVALID_POSITION
+				queue_redraw()
 			accept_event()
+			return
+
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			# Godot may synthesize a mouse click after InputEventScreenTouch.
+			if Time.get_ticks_msec() - _last_screen_touch_msec < 250:
+				accept_event()
+				return
+			var position: Vector2i = _position_at(event.position)
+			if annotation_mode:
+				if board_model != null and board_model.is_inside(position):
+					handle_annotation_tap(position)
+			else:
+				clear_tactical_annotations()
+				if board_model != null and board_model.is_inside(position):
+					square_clicked.emit(position)
+			accept_event()
+			return
+
+	elif event is InputEventMouseMotion and _right_dragging:
+		var current_position: Vector2i = _position_at(event.position)
+		if current_position.x >= 0:
+			_right_drag_current = current_position
+			queue_redraw()
+		accept_event()
+		return
+
+	elif event is InputEventScreenTouch and event.pressed:
+		_last_screen_touch_msec = Time.get_ticks_msec()
+		var touch_position: Vector2i = _position_at(event.position)
+		if annotation_mode:
+			if board_model != null and board_model.is_inside(touch_position):
+				handle_annotation_tap(touch_position)
+		else:
+			clear_tactical_annotations()
+			if board_model != null and board_model.is_inside(touch_position):
+				square_clicked.emit(touch_position)
+		accept_event()
 
 
 func _position_at(local_position: Vector2) -> Vector2i:

@@ -36,6 +36,8 @@ const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 @onready var reset_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ResetButton
 @onready var ready_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ReadyButton
 @onready var claim_draw_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/ActionRow/ClaimDrawButton
+@onready var sound_button: Button = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/SoundButton
+@onready var annotation_mode_button: CheckButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/AnnotationModeButton
 @onready var debug_panel: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel
 @onready var handover_overlay: Control = $HandoverOverlay
 @onready var handover_title: Label = $HandoverOverlay/CenterContainer/HandoverCard/HandoverContents/HandoverTitle
@@ -79,6 +81,7 @@ var active_color: String = "w"
 var selected_piece_id: String = ""
 var selected_moves: Array[Vector2i] = []
 var handover_action: String = ""
+var _last_paradox_sound_second: int = -1
 
 
 func _ready() -> void:
@@ -119,6 +122,9 @@ func _ready() -> void:
 	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
 	handover_button.pressed.connect(_on_handover_continue_pressed)
 	fire_lanes_button.toggled.connect(_on_fire_lanes_toggled)
+	sound_button.pressed.connect(_on_sound_button_pressed)
+	annotation_mode_button.toggled.connect(_on_annotation_mode_toggled)
+	_sync_sound_button_label()
 	_create_battle_dialogs()
 	_setup_responsive_hud()
 	if not get_viewport().size_changed.is_connected(_update_layout):
@@ -244,6 +250,11 @@ func _update_layout() -> void:
 			tempo_label.reparent(_responsive_hud_row, false)
 		if blitz_panel.get_parent() != _responsive_hud_row:
 			blitz_panel.reparent(_responsive_hud_row, false)
+		if sound_button.get_parent() != _responsive_hud_row:
+			sound_button.reparent(_responsive_hud_row, false)
+		annotation_mode_button.visible = OS.has_feature("mobile") or portrait
+		if portrait and annotation_mode_button.get_parent() != _responsive_hud_row:
+			annotation_mode_button.reparent(_responsive_hud_row, false)
 	else:
 		board_view.custom_minimum_size = Vector2(340.0, 340.0)
 		sidebar.custom_minimum_size = Vector2(292.0, 520.0)
@@ -253,6 +264,13 @@ func _update_layout() -> void:
 		if blitz_panel.get_parent() != sidebar_contents:
 			blitz_panel.reparent(sidebar_contents, false)
 			sidebar_contents.move_child(blitz_panel, 6)
+		if sound_button.get_parent() != sidebar_contents:
+			sound_button.reparent(sidebar_contents, false)
+		sidebar_contents.move_child(sound_button, 3)
+		annotation_mode_button.visible = OS.has_feature("mobile")
+		if annotation_mode_button.get_parent() != sidebar_contents:
+			annotation_mode_button.reparent(sidebar_contents, false)
+		sidebar_contents.move_child(annotation_mode_button, 4)
 
 	var handover_card: Control = get_node_or_null("HandoverOverlay/CenterContainer/HandoverCard")
 	if handover_card != null:
@@ -281,6 +299,23 @@ func _setup_responsive_hud() -> void:
 	main_layout.move_child(_responsive_hud, 0)
 
 
+func _sync_sound_button_label() -> void:
+	sound_button.text = "Звук: Вкл" if SoundManager.enabled else "Звук: Выкл"
+
+
+func _on_sound_button_pressed() -> void:
+	SoundManager.toggle_enabled()
+	_sync_sound_button_label()
+
+
+func _on_annotation_mode_toggled(enabled: bool) -> void:
+	board_view.set_annotation_mode(enabled)
+	if enabled:
+		status_label.text = "Разметка: коснитесь двух клеток для стрелки или одной клетки дважды для круга."
+	else:
+		status_label.text = "Режим разметки выключен."
+
+
 func _create_session() -> void:
 	if game_state_machine.current_state != GameStateMachineScript.State.STATE_MENU:
 		if not game_state_machine.return_to_menu():
@@ -289,6 +324,8 @@ func _create_session() -> void:
 
 	selected_piece_id = ""
 	selected_moves.clear()
+	board_view.clear_tactical_annotations()
+	_last_paradox_sound_second = -1
 	white_setup = null
 	black_setup = null
 	merged_board = null
@@ -679,6 +716,7 @@ func _commit_move(target: Vector2i) -> void:
 		status_label.text = "Ход отклонён движком."
 		return
 
+	SoundManager.play_piece_place()
 	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
 	selected_piece_id = ""
 	selected_moves.clear()
@@ -1061,6 +1099,7 @@ func _handle_completed_collision(result: String) -> void:
 		return
 
 	if current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE:
+		SoundManager.play_board_impact()
 		merged_board = collision_resolver.last_merged_board
 		board_model = merged_board
 		setup_engine = null
@@ -1086,6 +1125,8 @@ func _handle_completed_collision(result: String) -> void:
 		if battle_engine.is_game_over:
 			_on_battle_game_over(battle_engine.game_over_result)
 		else:
+			if battle_engine.current_status == "CHECK":
+				SoundManager.play_check_alarm()
 			status_label.text = (
 				"Шах! Белые должны ответить на угрозу."
 				if battle_engine.current_status == "CHECK"
@@ -1137,9 +1178,20 @@ func _on_handover_continue_pressed() -> void:
 
 func _on_paradox_timer_updated(seconds_remaining: float) -> void:
 	blitz_label.text = "Блиц Белых: %.1f с" % seconds_remaining
+	var displayed_second: int = int(ceil(maxf(0.0, seconds_remaining)))
+	if displayed_second > 0 and displayed_second != _last_paradox_sound_second:
+		SoundManager.play_timer_tick()
+	_last_paradox_sound_second = displayed_second
 
 
 func _on_game_over(reason: String, winning_color: String) -> void:
+	var human_color: String = training_human_color if training_mode else "w"
+	if winning_color.is_empty():
+		SoundManager.play_draw()
+	elif winning_color == human_color:
+		SoundManager.play_victory()
+	else:
+		SoundManager.play_defeat()
 	handover_overlay.visible = false
 	blitz_panel.visible = false
 	ready_button.disabled = true
@@ -1334,6 +1386,7 @@ func _commit_battle_move(piece_id: String, target: Vector2i, promotion_type: Str
 		status_label.text = "Ход отклонён: он нарушает правила шахмат."
 		return
 
+	SoundManager.play_piece_place()
 	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
 	active_color = battle_engine.side_to_move
 	selected_piece_id = ""
@@ -1347,6 +1400,8 @@ func _commit_battle_move(piece_id: String, target: Vector2i, promotion_type: Str
 	if battle_engine.is_game_over:
 		return
 
+	if battle_engine.current_status == "CHECK":
+		SoundManager.play_check_alarm()
 	if _is_ai_turn():
 		_request_ai_turn()
 		return

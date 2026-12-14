@@ -10,6 +10,7 @@ run/main_scene="res://src/ui/MainMenu.tscn"
 [autoload]
 EventBus="*res://src/core/EventBus.gd"
 ProfileManager="*res://src/storage/ProfileManager.gd"
+SoundManager="*res://src/visual/SoundManager.gd"
 
 [display]
 window/size/viewport_width=1280

@@ -19,6 +19,8 @@ const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
 const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
+const BoardView2DScript = preload("res://src/visual/BoardView2D.gd")
+const SoundManagerScript = preload("res://src/visual/SoundManager.gd")
 const STAGE11_TEST_STORAGE_PATH: String = "user://chess_keep_stage11_test_decks.json"
 const STAGE13_TEST_STORAGE_PATH: String = "user://chess_keep_stage13_test_siege.json"
 
@@ -33,6 +35,10 @@ var _ai_test_elapsed_msec: int = 0
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage15-only"):
+		_test_stage15_feature_contracts()
+		call_deferred("_finish_stage15_tests")
+		return
 	if user_args.has("--stage14-only"):
 		call_deferred("_run_stage14_ui_smoke_test", true)
 		return
@@ -147,6 +153,58 @@ func _run_all_tests() -> void:
 	_test_training_settings_and_asymmetric_bot_setups()
 	_test_siege_storage_and_target_provider_contract()
 	_test_siege_local_battle_flow()
+	_test_stage15_feature_contracts()
+
+
+func _finish_stage15_tests() -> void:
+	print("")
+	print("Chess Keep Stage 15: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _test_stage15_feature_contracts() -> void:
+	var board = BoardModelScript.new(8, 8)
+	_expect(board.initialize_standard_position(), "Stage 15 fixture initializes the board model.")
+	if not board.is_inside(Vector2i(0, 0)):
+		return
+	var board_view = BoardView2DScript.new()
+	board_view.set_board_state(board, "w", true, "", [])
+	_expect(
+		board_view.add_tactical_annotation(Vector2i(1, 2), Vector2i(4, 5)),
+		"BoardView2D accepts a valid tactical arrow without changing board state."
+	)
+	_expect(
+		board_view.get_tactical_annotations().size() == 1
+		and board_view.get_tactical_annotations()[0].get("kind") == "arrow",
+		"Arrow annotations are stored as presentation-only overlay data."
+	)
+	_expect(
+		not board_view.add_tactical_annotation(Vector2i(8, 0), Vector2i(4, 5))
+		and board_view.get_tactical_annotations().size() == 1,
+		"Out-of-bounds tactical annotations are rejected."
+	)
+	board_view.set_annotation_mode(true)
+	board_view.handle_annotation_tap(Vector2i(2, 2))
+	_expect(
+		board_view.handle_annotation_tap(Vector2i(5, 5))
+		and board_view.get_tactical_annotations().size() == 2,
+		"Touch annotation mode turns two square taps into an arrow."
+	)
+	board_view.handle_annotation_tap(Vector2i(3, 3))
+	board_view.handle_annotation_tap(Vector2i(3, 3))
+	_expect(
+		board_view.get_tactical_annotations().size() == 3
+		and board_view.get_tactical_annotations()[2].get("kind") == "circle",
+		"Touching the same square twice creates a circular highlight."
+	)
+	board_view.clear_tactical_annotations()
+	_expect(board_view.get_tactical_annotations().is_empty(), "A normal board click can clear all tactical annotations.")
+	var sound_manager = SoundManagerScript.new()
+	sound_manager.set_enabled(false)
+	_expect(not sound_manager.enabled, "SoundManager can mute procedural audio.")
+	_expect(sound_manager.toggle_enabled(), "SoundManager can restore procedural audio.")
+	sound_manager.free()
+	board_view.free()
 
 
 func _test_training_settings_and_asymmetric_bot_setups() -> void:
