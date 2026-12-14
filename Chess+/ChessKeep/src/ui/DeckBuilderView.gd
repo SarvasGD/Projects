@@ -67,10 +67,10 @@ func _update_layout() -> void:
 	main_layout.add_theme_constant_override("separation", 8 if portrait else 20)
 	if portrait:
 		var board_extent: float = maxf(280.0, viewport_size.x - 32.0)
-		board_container.custom_minimum_size = Vector2(board_extent, board_extent)
+		board_container.custom_minimum_size = Vector2(board_extent, board_extent + 52.0)
 		sidebar.custom_minimum_size = Vector2(0.0, 0.0)
 	else:
-		board_container.custom_minimum_size = Vector2(360.0, 420.0)
+		board_container.custom_minimum_size = Vector2(360.0, 472.0)
 		sidebar.custom_minimum_size = Vector2(340.0, 620.0)
 	ResponsiveLayoutScript.apply_touch_targets(self)
 

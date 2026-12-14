@@ -1,4 +1,4 @@
-name: Chess Keep Stage 13 Full Validation
+name: Chess Keep Stage 19 and Full Validation
 
 on:
   push:
@@ -36,5 +36,8 @@ jobs:
       - name: Import and parse project
         run: godot --headless --path "Chess+/ChessKeep" --editor --quit
 
-      - name: Run regression suite
+      - name: Validate shared 2D/3D board and renderer preference
+        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage19-only
+
+      - name: Run full regression suite
         run: godot --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd

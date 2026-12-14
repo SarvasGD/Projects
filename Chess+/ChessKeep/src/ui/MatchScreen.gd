@@ -244,7 +244,7 @@ func _update_layout() -> void:
 
 	if portrait:
 		var board_extent: float = maxf(280.0, viewport_size.x - 24.0)
-		board_container.custom_minimum_size = Vector2(board_extent, board_extent)
+		board_container.custom_minimum_size = Vector2(board_extent, board_extent + 52.0)
 		sidebar.custom_minimum_size = Vector2(0.0, 0.0)
 		if tempo_label.get_parent() != _responsive_hud_row:
 			tempo_label.reparent(_responsive_hud_row, false)
@@ -256,7 +256,7 @@ func _update_layout() -> void:
 		if portrait and annotation_mode_button.get_parent() != _responsive_hud_row:
 			annotation_mode_button.reparent(_responsive_hud_row, false)
 	else:
-		board_container.custom_minimum_size = Vector2(340.0, 340.0)
+		board_container.custom_minimum_size = Vector2(340.0, 392.0)
 		sidebar.custom_minimum_size = Vector2(292.0, 520.0)
 		if tempo_label.get_parent() != sidebar_contents:
 			tempo_label.reparent(sidebar_contents, false)

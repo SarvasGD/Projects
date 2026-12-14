@@ -7,6 +7,7 @@ signal square_clicked(position: Vector2i)
 const BoardView2DScript = preload("res://src/visual/BoardView2D.gd")
 const BoardView3DScript = preload("res://src/visual/BoardView3D.gd")
 
+var _board_area: Control
 var _view_2d: BoardView2D
 var _viewport_container: SubViewportContainer
 var _viewport: SubViewport
@@ -32,7 +33,7 @@ var _event_flush_scheduled: bool = false
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(320.0, 320.0)
+	custom_minimum_size = Vector2(320.0, 372.0)
 	_build_views()
 	_build_toolbar()
 	_connect_event_bus()
@@ -45,11 +46,18 @@ func _exit_tree() -> void:
 
 
 func _build_views() -> void:
+	_board_area = Control.new()
+	_board_area.name = "BoardSurface"
+	_board_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_board_area.offset_top = 52.0
+	_board_area.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_board_area)
+
 	_view_2d = BoardView2DScript.new()
 	_view_2d.name = "BoardView2D"
 	_view_2d.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_view_2d.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_view_2d)
+	_board_area.add_child(_view_2d)
 	_view_2d.square_clicked.connect(_on_2d_square_clicked)
 
 	_viewport_container = SubViewportContainer.new()
@@ -57,7 +65,7 @@ func _build_views() -> void:
 	_viewport_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_viewport_container.stretch = true
 	_viewport_container.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_viewport_container)
+	_board_area.add_child(_viewport_container)
 
 	_viewport = SubViewport.new()
 	_viewport.name = "BoardViewport"
@@ -80,8 +88,8 @@ func _build_toolbar() -> void:
 	_toolbar.anchor_bottom = 0.0
 	_toolbar.offset_left = -124.0
 	_toolbar.offset_right = -8.0
-	_toolbar.offset_top = 8.0
-	_toolbar.offset_bottom = 56.0
+	_toolbar.offset_top = 4.0
+	_toolbar.offset_bottom = 48.0
 	_toolbar.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_toolbar)
 
