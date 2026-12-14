@@ -35,6 +35,14 @@ func _ready() -> void:
 	_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
 
 
+func _exit_tree() -> void:
+	if _player != null:
+		_player.stop()
+	_playback = null
+	_voices.clear()
+	_player = null
+
+
 func set_enabled(value: bool) -> void:
 	if enabled == value:
 		return

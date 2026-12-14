@@ -40,6 +40,8 @@ var _board_dimensions: Vector2i = Vector2i.ZERO
 var _board_geometry: Node3D
 var _pieces_root: Node3D
 var _camera: Camera3D
+var _camera_viewport: Viewport
+var _camera_resize_callback: Callable
 var _external_model_scenes: Dictionary = {}
 var _last_screen_touch_msec: int = -1
 var _fog_instance: MeshInstance3D
@@ -75,13 +77,23 @@ func _ready() -> void:
 		_rebuild_pieces()
 		_sync_fog_state(defender_visible)
 	_fit_camera()
-	if not get_viewport().size_changed.is_connected(_fit_camera):
-		get_viewport().size_changed.connect(_fit_camera)
+	_camera_viewport = get_viewport()
+	_camera_resize_callback = Callable(self, "_fit_camera")
+	if _camera_viewport != null and not _camera_viewport.size_changed.is_connected(_camera_resize_callback):
+		_camera_viewport.size_changed.connect(_camera_resize_callback)
 
 
 func _exit_tree() -> void:
-	if get_viewport() != null and get_viewport().size_changed.is_connected(_fit_camera):
-		get_viewport().size_changed.disconnect(_fit_camera)
+	_cancel_fog_reveal()
+	_cancel_piece_animation()
+	if (
+		_camera_viewport != null
+		and _camera_resize_callback.is_valid()
+		and _camera_viewport.size_changed.is_connected(_camera_resize_callback)
+	):
+		_camera_viewport.size_changed.disconnect(_camera_resize_callback)
+	_camera_resize_callback = Callable()
+	_camera_viewport = null
 
 
 ## Compatible with the data handoff used by BoardView2D.
