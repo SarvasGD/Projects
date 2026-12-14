@@ -314,6 +314,118 @@ test("folder assignment rejects unverified title keys",async()=>{
   assert.equal(assigned,true,"valid folder assignment should persist; state="+JSON.stringify(T.state.folders)+" saved="+JSON.stringify(saved.google_ai_folders));
   assert.deepEqual(Array.from(T.state.folders[0].chat_urls),["id:thread-0"]);
 });
+test("four-level folder trees survive loading and backup while fifth-level creation is unavailable",async()=>{
+  const level=(depth)=>{
+    const folder={id:"level-"+depth,name:"Level "+depth,color:"#4285F4",children:[],chat_urls:[]};
+    if(depth<5) folder.children.push(level(depth+1));
+    return folder;
+  };
+  const {T}=await boot({titles:["One"],stored:{google_ai_folders:[level(1)]}});
+  const depth=(folders)=>Math.max(0,...folders.map(folder=>1+depth(folder.children||[])));
+  assert.equal(depth(T.state.folders),4,"loading must enforce the supported four-level maximum");
+
+  T.render();
+  const root=T.getHost().shadowRoot;
+  const deepest=Array.from(root.querySelectorAll("details.folder"))
+    .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent==="Level 4");
+  assert.ok(deepest,"the fourth folder level must render");
+  assert.equal(deepest.querySelector('button[aria-label="Создать подпапку"]'),null,
+    "the deepest supported level must not offer a fifth-level action");
+  assert.equal(root.querySelectorAll('button[aria-label="Создать подпапку"]').length,3);
+
+  const backup=T.buildDataBackup();
+  assert.equal(depth(backup.data.google_ai_folders),4,"portable backup must preserve all four supported levels");
+});
+
+test("dragging a stable-ID chat to another folder moves the binding without opening Google",async()=>{
+  const sourceFolder={id:"source",name:"Source",color:"#4285F4",children:[],chat_urls:["id:thread-0"]};
+  const targetFolder={id:"target",name:"Target",color:"#34A853",children:[],chat_urls:[]};
+  const {w,T,saved}=await boot({
+    titles:["First chat"],
+    stored:{google_ai_folders:[sourceFolder,targetFolder]}
+  });
+  const nativeRow=w.document.querySelector('nav button[data-thread-id="thread-0"]');
+  let nativeClicks=0;
+  nativeRow.addEventListener("click",()=>{nativeClicks+=1;});
+
+  const root=T.getHost().shadowRoot;
+  const source=root.querySelector('a[data-chat-key="id:thread-0"]');
+  const target=Array.from(root.querySelectorAll("details.folder"))
+    .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent==="Target");
+  assert.ok(source);
+  assert.ok(target);
+
+  const transfer={values:{},effectAllowed:"",dropEffect:"",
+    setData(type,value){this.values[type]=String(value);},
+    getData(type){return this.values[type]||"";}
+  };
+  const fire=(node,type)=>{
+    const event=new w.Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperty(event,"dataTransfer",{value:transfer});
+    node.dispatchEvent(event);
+  };
+  fire(source,"dragstart");
+  assert.equal(transfer.getData("text/x-google-ai-chat-key"),"id:thread-0");
+  fire(target,"dragover");
+  fire(target,"drop");
+  await sleep(40);
+
+  assert.deepEqual(Array.from(saved.google_ai_folders[0].chat_urls),[]);
+  assert.deepEqual(Array.from(saved.google_ai_folders[1].chat_urls),["id:thread-0"]);
+  assert.equal(nativeClicks,0,"drag-and-drop must not trigger the native row click or open the chat");
+  assert.ok(T.state.chats["id:thread-0"],"the same stable-ID record must remain intact");
+});
+
+test("full-text search finds imported transcript content case-insensitively and only matching chats",async()=>{
+  const {w,T}=await boot({titles:["Research notes","Meeting notes"]});
+  T.state.chats["id:thread-0"].title="Research notes";
+  T.state.chats["id:thread-0"].text="A transcript contains the phrase NebulaArchiveMarker in its body.";
+  T.state.chats["id:thread-1"].title="Meeting notes";
+  T.state.chats["id:thread-1"].text="This other transcript has no matching content.";
+  T.render();
+
+  const root=T.getHost().shadowRoot;
+  const search=root.querySelector('input[aria-label="Поиск по AI-чатам"]');
+  search.value="nebulaarchivemarker";
+  search.dispatchEvent(new w.Event("input",{bubbles:true}));
+
+  const matches=Array.from(root.querySelectorAll("a.chat-link")).map(link=>link.dataset.chatKey);
+  assert.deepEqual(matches,["id:thread-0"]);
+  assert.match(root.querySelector(".search-caption").textContent,/Найдено: 1/);
+});
+
+test("Markdown export writes a UTF-8 markdown file with source and a filesystem-safe name",async()=>{
+  const {w,T}=await boot({titles:["One"]});
+  T.state.chats["id:thread-0"]={
+    title:"Unsafe/Title",text:"Indexed transcript body for Markdown export.",
+    updatedAt:10,url:"https://www.google.com/search?mtid=thread-0",
+    threadId:"thread-0",userMessageCount:2,countSource:"dom-role",classification:"multi-turn"
+  };
+  let exportedBlob=null,downloadedName="";
+  w.URL.createObjectURL=(blob)=>{exportedBlob=blob;return "blob:organizer-export-test";};
+  w.URL.revokeObjectURL=()=>{};
+  const originalClick=w.HTMLAnchorElement.prototype.click;
+  w.HTMLAnchorElement.prototype.click=function(){downloadedName=this.download;};
+
+  try {
+    T.exportChat("id:thread-0");
+    assert.ok(exportedBlob,"export must construct a Markdown Blob");
+    assert.equal(downloadedName,"Unsafe-Title.md");
+    const text=await new Promise((resolve,reject)=>{
+      const reader=new w.FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsText(exportedBlob,"UTF-8");
+    });
+    assert.match(text,/# Unsafe\/Title/);
+    assert.match(text,/Источник: https:\/\/www\.google\.com\/search\?mtid=thread-0/);
+    assert.match(text,/Indexed transcript body for Markdown export\./);
+    assert.equal(exportedBlob.type,"text/markdown;charset=utf-8");
+  } finally {
+    w.HTMLAnchorElement.prototype.click=originalClick;
+  }
+});
+
 test("DOM snapshot reports role count without exposing conversation text",async()=>{
   const {w,T}=await boot({titles:["Sensitive title"]});
   w.document.querySelector("main").innerHTML=[
