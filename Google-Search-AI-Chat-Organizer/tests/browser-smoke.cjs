@@ -102,9 +102,7 @@ async function waitForOrganizer(page, expectedDisplay) {
     await host.locator('button[aria-label="Создать папку верхнего уровня"]').click();
     await folderDialogPromise;
 
-    const folder = host.locator("details.folder").filter({
-      has: host.locator(".folder-name").filter({ hasText: "MVP Work" })
-    });
+    const folder = host.locator("details.folder").filter({ hasText: "MVP Work" }).first();
     await folder.waitFor({ state: "attached", timeout: 5000 });
     await host.evaluate((root) => {
       const shadow = root.shadowRoot;
