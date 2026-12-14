@@ -75,6 +75,14 @@ func set_board_state(
 	legal_moves = moves.duplicate()
 	if not is_node_ready():
 		return
+	if board_model == null:
+		if _board_geometry != null:
+			remove_child(_board_geometry)
+			_board_geometry.queue_free()
+			_board_geometry = null
+		_board_dimensions = Vector2i.ZERO
+		_rebuild_pieces()
+		return
 	_ensure_board_geometry()
 	_rebuild_pieces()
 
