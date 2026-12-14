@@ -36,6 +36,12 @@ jobs:
       - name: Import and parse project
         run: godot --headless --path "Chess+/ChessKeep" --editor --quit
 
+      - name: Validate procedural 3D board and piece meshes (Stage 17)
+        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage17-only
+
+      - name: Validate PBR shaders, fog and movement (Stage 18)
+        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage18-only
+
       - name: Validate shared 2D/3D board and renderer preference
         run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage19-only
 
