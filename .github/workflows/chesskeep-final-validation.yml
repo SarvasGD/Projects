@@ -1,4 +1,4 @@
-name: Chess Keep Final 2D/3D Validation
+name: Chess Keep Final Board Renderer Validation
 
 on:
   push:

@@ -30,14 +30,18 @@ var _view_mode: String = "2d"
 var _has_board_state: bool = false
 var _pending_event_moves: Array[Dictionary] = []
 var _event_flush_scheduled: bool = false
+var _event_bus: Node
+var _profile_manager: Node
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(320.0, 372.0)
+	_event_bus = get_node_or_null("/root/EventBus")
+	_profile_manager = get_node_or_null("/root/ProfileManager")
 	_build_views()
 	_build_toolbar()
 	_connect_event_bus()
-	_set_view_mode(str(ProfileManager.get_board_view_mode()), false)
+	_set_view_mode(_get_saved_view_mode(), false)
 
 
 func _exit_tree() -> void:
@@ -115,33 +119,37 @@ func _build_toolbar() -> void:
 
 
 func _connect_event_bus() -> void:
-	if not EventBus.board_reset.is_connected(_on_board_reset):
-		EventBus.board_reset.connect(_on_board_reset)
-	if not EventBus.board_changed.is_connected(_on_board_changed):
-		EventBus.board_changed.connect(_on_board_changed)
-	if not EventBus.piece_moved.is_connected(_on_piece_moved):
-		EventBus.piece_moved.connect(_on_piece_moved)
-	if not EventBus.piece_added.is_connected(_on_piece_changed):
-		EventBus.piece_added.connect(_on_piece_changed)
-	if not EventBus.piece_removed.is_connected(_on_piece_changed):
-		EventBus.piece_removed.connect(_on_piece_changed)
-	if not EventBus.terrain_changed.is_connected(_on_terrain_changed):
-		EventBus.terrain_changed.connect(_on_terrain_changed)
+	if _event_bus == null:
+		return
+	if not _event_bus.is_connected("board_reset", _on_board_reset):
+		_event_bus.connect("board_reset", _on_board_reset)
+	if not _event_bus.is_connected("board_changed", _on_board_changed):
+		_event_bus.connect("board_changed", _on_board_changed)
+	if not _event_bus.is_connected("piece_moved", _on_piece_moved):
+		_event_bus.connect("piece_moved", _on_piece_moved)
+	if not _event_bus.is_connected("piece_added", _on_piece_changed):
+		_event_bus.connect("piece_added", _on_piece_changed)
+	if not _event_bus.is_connected("piece_removed", _on_piece_changed):
+		_event_bus.connect("piece_removed", _on_piece_changed)
+	if not _event_bus.is_connected("terrain_changed", _on_terrain_changed):
+		_event_bus.connect("terrain_changed", _on_terrain_changed)
 
 
 func _disconnect_event_bus() -> void:
-	if EventBus.board_reset.is_connected(_on_board_reset):
-		EventBus.board_reset.disconnect(_on_board_reset)
-	if EventBus.board_changed.is_connected(_on_board_changed):
-		EventBus.board_changed.disconnect(_on_board_changed)
-	if EventBus.piece_moved.is_connected(_on_piece_moved):
-		EventBus.piece_moved.disconnect(_on_piece_moved)
-	if EventBus.piece_added.is_connected(_on_piece_changed):
-		EventBus.piece_added.disconnect(_on_piece_changed)
-	if EventBus.piece_removed.is_connected(_on_piece_changed):
-		EventBus.piece_removed.disconnect(_on_piece_changed)
-	if EventBus.terrain_changed.is_connected(_on_terrain_changed):
-		EventBus.terrain_changed.disconnect(_on_terrain_changed)
+	if _event_bus == null:
+		return
+	if _event_bus.is_connected("board_reset", _on_board_reset):
+		_event_bus.disconnect("board_reset", _on_board_reset)
+	if _event_bus.is_connected("board_changed", _on_board_changed):
+		_event_bus.disconnect("board_changed", _on_board_changed)
+	if _event_bus.is_connected("piece_moved", _on_piece_moved):
+		_event_bus.disconnect("piece_moved", _on_piece_moved)
+	if _event_bus.is_connected("piece_added", _on_piece_changed):
+		_event_bus.disconnect("piece_added", _on_piece_changed)
+	if _event_bus.is_connected("piece_removed", _on_piece_changed):
+		_event_bus.disconnect("piece_removed", _on_piece_changed)
+	if _event_bus.is_connected("terrain_changed", _on_terrain_changed):
+		_event_bus.disconnect("terrain_changed", _on_terrain_changed)
 
 
 func set_board_state(
@@ -193,10 +201,16 @@ func set_view_mode(mode: String, persist: bool = true) -> void:
 	_set_view_mode(mode, persist)
 
 
+func _get_saved_view_mode() -> String:
+	if _profile_manager == null:
+		return "2d"
+	return str(_profile_manager.call("get_board_view_mode"))
+
+
 func _set_view_mode(mode: String, persist: bool) -> void:
 	var normalized: String = "3d" if mode.to_lower() == "3d" else "2d"
-	if persist and str(ProfileManager.get_board_view_mode()) != normalized:
-		if not ProfileManager.set_board_view_mode(normalized):
+	if persist and _profile_manager != null and str(_profile_manager.call("get_board_view_mode")) != normalized:
+		if not bool(_profile_manager.call("set_board_view_mode", normalized)):
 			push_warning("BoardContainer: view preference could not be saved; current session mode is still applied.")
 	_view_mode = normalized
 	_view_2d.visible = _view_mode == "2d"
@@ -284,7 +298,8 @@ func animate_piece_moves(moves: Array[Dictionary]) -> void:
 		var to_value: Variant = move.get("to", null)
 		if piece_id.is_empty() or not (from_value is Vector2i) or not (to_value is Vector2i):
 			continue
-		EventBus.piece_moved.emit(piece_id, from_value, to_value)
+		if _event_bus != null:
+			_event_bus.emit_signal("piece_moved", piece_id, from_value, to_value)
 
 
 func _on_board_reset() -> void:

@@ -856,7 +856,10 @@ func _fit_camera() -> void:
 		return
 	var width: int = board_model.board_width if board_model != null else 8
 	var height: int = board_model.board_height if board_model != null else 8
-	var viewport_size: Vector2 = get_viewport_rect().size
+	var viewport = get_viewport()
+	var viewport_size: Vector2 = (
+		viewport.get_visible_rect().size if viewport != null else Vector2(1024.0, 768.0)
+	)
 	var aspect: float = viewport_size.x / maxf(1.0, viewport_size.y)
 	var longest: float = float(maxi(width, height))
 	_camera_distance = maxf(4.0, longest * 1.91)
@@ -965,7 +968,8 @@ func _add_cone(
 	position: Vector3,
 	material: Material
 ) -> MeshInstance3D:
-	var cone := ConeMesh.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
 	cone.bottom_radius = radius
 	cone.height = height
 	cone.radial_segments = 20

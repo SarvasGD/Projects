@@ -24,7 +24,7 @@ TestRunner.gd --stage19-only contains contracts for:
 - EventBus subscriptions for board and move events;
 - 3D camera reset target being present.
 
-The tests are added but are **not reported as passed** until the latest CI run completes. The first run exposed a standalone-runner autoload lookup (now resolved through the scene tree) and a pre-existing invalid `AudioFrame()` constructor in SoundManager; the audio generator now pushes the Godot 4.7 `Vector2` stereo frame. Visual acceptance through Phase 1, merge, Phase 2, export, and stable 60 FPS in GL Compatibility remains separate from headless CI. TestRunner remains command-line only; there are no TestRunner controls embedded in game scenes.
+The focused suites remain the acceptance gate for renderer code and must complete without script-load errors. CI found and corrected unsupported Node3D viewport/ConeMesh APIs (the cone now uses CylinderMesh with a zero top radius), and BoardContainer resolves EventBus/ProfileManager autoloads through the scene tree so it also compiles in the standalone SceneTree runner. Visual acceptance through Phase 1, merge, Phase 2, export, and stable 60 FPS in GL Compatibility remains separate from headless CI. TestRunner remains command-line only; there are no TestRunner controls embedded in game scenes.
 
 ## Remaining platform verification
 

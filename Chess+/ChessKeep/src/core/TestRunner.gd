@@ -252,14 +252,28 @@ func _test_stage19_board_container_contracts() -> void:
 
 	var match_scene: PackedScene = load("res://src/ui/MatchScreen.tscn") as PackedScene
 	var deck_scene: PackedScene = load("res://src/ui/DeckBuilderView.tscn") as PackedScene
+	var match_instance: Node = match_scene.instantiate() if match_scene != null else null
+	var deck_instance: Node = deck_scene.instantiate() if deck_scene != null else null
+	var match_board_node: Node = (
+		match_instance.get_node_or_null("ContentScroll/MarginContainer/MainLayout/BoardContainer")
+		if match_instance != null else null
+	)
+	var deck_board_node: Node = (
+		deck_instance.get_node_or_null("ContentScroll/MarginContainer/MainLayout/BoardContainer")
+		if deck_instance != null else null
+	)
 	_expect(
-		match_scene != null and match_scene.instantiate().get_node("ContentScroll/MarginContainer/MainLayout/BoardContainer").get_script() == BoardContainerScript,
+		match_board_node != null and match_board_node.get_script() == BoardContainerScript,
 		"MatchScreen embeds BoardContainer.gd directly on its board node."
 	)
 	_expect(
-		deck_scene != null and deck_scene.instantiate().get_node("ContentScroll/MarginContainer/MainLayout/BoardContainer").get_script() == BoardContainerScript,
+		deck_board_node != null and deck_board_node.get_script() == BoardContainerScript,
 		"DeckBuilderView embeds BoardContainer.gd directly on its board node."
 	)
+	if match_instance != null:
+		match_instance.free()
+	if deck_instance != null:
+		deck_instance.free()
 
 	var board_container = BoardContainerScript.new()
 	root.add_child(board_container)
