@@ -868,6 +868,49 @@ test("cross-tab chat merge converges deterministically when concurrent records s
   );
 });
 
+test("equal-timestamp cross-tab merge prefers active record over hidden recovery state",async()=>{
+  const updatedAt=223344;
+  const active={
+    title:"Visible active conversation",
+    text:"Visible transcript must not disappear due to an equal-timestamp merge.",
+    textTruncated:false,updatedAt,
+    url:"https://www.google.com/search?mtid=active-thread",
+    threadId:"active-thread",order:0,
+    missing:false,missingPending:false,missingScanCount:0,missingSince:0,
+    missingLastObservationId:"",googleMissingAt:0,
+    userMessageCount:2,countSource:"dom-role",classification:"multi-turn"
+  };
+  const hidden=Object.assign({},active,{
+    title:"Hidden recovery snapshot",
+    missing:true,missingPending:false,missingScanCount:2,
+    missingSince:updatedAt-3000,missingLastObservationId:"complete-scan-2",
+    googleMissingAt:updatedAt
+  });
+
+  const left=await boot();
+  left.T.state.chats["id:active-thread"]=structuredClone(active);
+  left.T.handleExternalStorageChanges({
+    google_ai_chats:{newValue:{"id:active-thread":structuredClone(hidden)}}
+  },"local");
+
+  const right=await boot();
+  right.T.state.chats["id:active-thread"]=structuredClone(hidden);
+  right.T.handleExternalStorageChanges({
+    google_ai_chats:{newValue:{"id:active-thread":structuredClone(active)}}
+  },"local");
+
+  const leftResult=left.T.state.chats["id:active-thread"];
+  const rightResult=right.T.state.chats["id:active-thread"];
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(leftResult)),
+    JSON.parse(JSON.stringify(rightResult)),
+    "the equal-timestamp merge must converge regardless of which tab had the hidden snapshot"
+  );
+  assert.equal(leftResult.missing,false,"an active record must win over a hidden recovery snapshot");
+  assert.equal(leftResult.missingPending,false,"an active record must not inherit stale pending-delete state");
+  assert.match(leftResult.text,/Visible transcript/);
+});
+
 test("restoring data in another tab uses the data epoch to replace rather than merge stale records",async()=>{
   const {T,saved}=await boot({titles:["Old tab state"]});
   const oldEpoch=saved.google_ai_data_epoch||"";
