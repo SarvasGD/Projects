@@ -5,6 +5,8 @@ class_name BoardView3D
 ## This view reads BoardModel only; it does not own or mutate game rules.
 signal square_clicked(position: Vector2i)
 
+const BoardModelScript = preload("res://src/core/BoardModel.gd")
+
 const BOARD_SURFACE_Y: float = 0.015
 const PIECE_BASE_Y: float = 0.025
 const INVALID_POSITION: Vector2i = Vector2i(-1, -1)
@@ -17,6 +19,8 @@ const WHITE_PIECE_COLOR: Color = Color("#f6f0df")
 const BLACK_PIECE_COLOR: Color = Color("#202b38")
 const ACCENT_COLOR: Color = Color("#d7b46b")
 const BACKGROUND_COLOR: Color = Color("#101a24")
+
+@export var preview_standard_position: bool = false
 
 var board_model
 var selected_color: String = "w"
@@ -33,6 +37,12 @@ var _last_screen_touch_msec: int = -1
 
 
 func _ready() -> void:
+	if board_model == null and preview_standard_position:
+		var preview_model = BoardModelScript.new()
+		if preview_model.initialize_standard_position():
+			board_model = preview_model
+			selected_color = "w"
+			defender_visible = true
 	_ensure_presentation_nodes()
 	_load_external_model_catalog()
 	_ensure_visual_roots()

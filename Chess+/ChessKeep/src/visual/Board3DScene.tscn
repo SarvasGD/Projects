@@ -4,3 +4,4 @@
 
 [node name="Board3DScene" type="Node3D"]
 script = ExtResource("1_board_view_3d")
+preview_standard_position = true

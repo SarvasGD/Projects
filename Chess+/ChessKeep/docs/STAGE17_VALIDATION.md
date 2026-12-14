@@ -12,7 +12,7 @@
 - Сцена добавляет ортографическую камеру с подгонкой под viewport, DirectionalLight3D с тенями и WorldEnvironment.
 - Луч камеры пересекается с локальной плоскостью доски; координаты преобразуются в ту же систему x=file, y=rank, что использует BoardModel. Mouse/touch используют общий путь.
 - При наличии `assets/models/*.glb` автоматически подбираются имена вида `white_pawn.glb`, `w_pawn.glb`, `pawn_white.glb` или `pawn.glb`; модели нормализуются к общей высоте, procedural fallback остаётся для остальных.
-- `Board3DScene.tscn` можно инстанцировать как отдельную сцену. Подключение к MatchScreen/DeckBuilder и переключатель 2D/3D не входят в Stage 17 — это Stage 19.
+- `Board3DScene.tscn` открывается с демонстрационной стандартной позицией; при подключении к матчу её заменяет вызов `set_board_state()`. Подключение к MatchScreen/DeckBuilder и переключатель 2D/3D не входят в Stage 17 — это Stage 19.
 
 ## Focused checks
 
