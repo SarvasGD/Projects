@@ -314,6 +314,148 @@ test("folder assignment rejects unverified title keys",async()=>{
   assert.equal(assigned,true,"valid folder assignment should persist; state="+JSON.stringify(T.state.folders)+" saved="+JSON.stringify(saved.google_ai_folders));
   assert.deepEqual(Array.from(T.state.folders[0].chat_urls),["id:thread-0"]);
 });
+test("four-level folder trees survive loading and backup while fifth-level creation is unavailable",async()=>{
+  const level=(depth)=>{
+    const folder={id:"level-"+depth,name:"Level "+depth,color:"#4285F4",children:[],chat_urls:[]};
+    if(depth<5) folder.children.push(level(depth+1));
+    return folder;
+  };
+  const {T}=await boot({titles:["One"],stored:{google_ai_folders:[level(1)]}});
+  const depth=(folders)=>Math.max(0,...folders.map(folder=>1+depth(folder.children||[])));
+  assert.equal(depth(T.state.folders),4,"loading must enforce the supported four-level maximum");
+
+  T.render();
+  const root=T.getHost().shadowRoot;
+  const deepest=Array.from(root.querySelectorAll("details.folder"))
+    .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent==="Level 4");
+  assert.ok(deepest,"the fourth folder level must render");
+  assert.equal(deepest.querySelector('button[aria-label="Создать подпапку"]'),null,
+    "the deepest supported level must not offer a fifth-level action");
+  assert.equal(root.querySelectorAll('button[aria-label="Создать подпапку"]').length,3);
+
+  const backup=T.buildDataBackup();
+  assert.equal(depth(backup.data.google_ai_folders),4,"portable backup must preserve all four supported levels");
+});
+
+test("dragging a stable-ID chat to another folder moves the binding without opening Google",async()=>{
+  const sourceFolder={id:"source",name:"Source",color:"#4285F4",children:[],chat_urls:["id:thread-0"]};
+  const targetFolder={id:"target",name:"Target",color:"#34A853",children:[],chat_urls:[]};
+  const {w,T,saved}=await boot({
+    titles:["First chat"],
+    stored:{google_ai_folders:[sourceFolder,targetFolder]}
+  });
+  const nativeRow=w.document.querySelector('nav button[data-thread-id="thread-0"]');
+  let nativeClicks=0;
+  nativeRow.addEventListener("click",()=>{nativeClicks+=1;});
+
+  const root=T.getHost().shadowRoot;
+  const source=root.querySelector('a[data-chat-key="id:thread-0"]');
+  const target=Array.from(root.querySelectorAll("details.folder"))
+    .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent==="Target");
+  assert.ok(source);
+  assert.ok(target);
+
+  const transfer={values:{},effectAllowed:"",dropEffect:"",
+    setData(type,value){this.values[type]=String(value);},
+    getData(type){return this.values[type]||"";}
+  };
+  const fire=(node,type)=>{
+    const event=new w.Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperty(event,"dataTransfer",{value:transfer});
+    node.dispatchEvent(event);
+  };
+  fire(source,"dragstart");
+  assert.equal(transfer.getData("text/x-google-ai-chat-key"),"id:thread-0");
+  fire(target,"dragover");
+  fire(target,"drop");
+  await sleep(40);
+
+  assert.deepEqual(Array.from(saved.google_ai_folders[0].chat_urls),[]);
+  assert.deepEqual(Array.from(saved.google_ai_folders[1].chat_urls),["id:thread-0"]);
+  assert.equal(nativeClicks,0,"drag-and-drop must not trigger the native row click or open the chat");
+  assert.ok(T.state.chats["id:thread-0"],"the same stable-ID record must remain intact");
+});
+
+test("deleting a parent folder promotes its children and leaves direct chats unassigned but intact",async()=>{
+  const parent={id:"parent",name:"Parent",color:"#4285F4",chat_urls:["id:thread-0"],children:[
+    {id:"child",name:"Child",color:"#34A853",chat_urls:["id:thread-1"],children:[]}
+  ]};
+  const {w,T,saved}=await boot({
+    titles:["First chat","Second chat"],
+    stored:{
+      google_ai_folders:[parent],
+      google_ai_chats:{
+        "id:thread-0":{title:"First chat",text:"First indexed body remains available.",updatedAt:10},
+        "id:thread-1":{title:"Second chat",text:"Second indexed body remains available.",updatedAt:10}
+      }
+    }
+  });
+  w.confirm=()=>true;
+  const root=T.getHost().shadowRoot;
+  const parentNode=Array.from(root.querySelectorAll("details.folder"))
+    .find(node=>node.querySelector(":scope > summary .folder-name")?.textContent==="Parent");
+  assert.ok(parentNode);
+  parentNode.querySelector('button[aria-label="Удалить папку"]').click();
+  await sleep(40);
+
+  assert.equal(saved.google_ai_folders.length,1,"child folder must be promoted to the deleted folder's level");
+  assert.equal(saved.google_ai_folders[0].id,"child");
+  assert.deepEqual(Array.from(saved.google_ai_folders[0].chat_urls),["id:thread-1"]);
+  assert.ok(T.state.chats["id:thread-0"],"the direct chat record must not be deleted");
+  assert.ok(T.state.chats["id:thread-1"],"the child chat record must remain intact");
+  assert.ok(T.getAllChatUrls().includes("id:thread-0"),"the former direct chat must return to the unassigned group");
+});
+
+test("full-text search finds imported transcript content case-insensitively and only matching chats",async()=>{
+  const {w,T}=await boot({titles:["Research notes","Meeting notes"]});
+  T.state.chats["id:thread-0"].title="Research notes";
+  T.state.chats["id:thread-0"].text="A transcript contains the phrase NebulaArchiveMarker in its body.";
+  T.state.chats["id:thread-1"].title="Meeting notes";
+  T.state.chats["id:thread-1"].text="This other transcript has no matching content.";
+  T.render();
+
+  const root=T.getHost().shadowRoot;
+  const search=root.querySelector('input[aria-label="Поиск по AI-чатам"]');
+  search.value="nebulaarchivemarker";
+  search.dispatchEvent(new w.Event("input",{bubbles:true}));
+
+  const matches=Array.from(root.querySelectorAll("a.chat-link")).map(link=>link.dataset.chatKey);
+  assert.deepEqual(matches,["id:thread-0"]);
+  assert.match(root.querySelector(".search-caption").textContent,/Найдено: 1/);
+});
+
+test("Markdown export writes a UTF-8 markdown file with source and a filesystem-safe name",async()=>{
+  const {w,T}=await boot({titles:["One"]});
+  T.state.chats["id:thread-0"]={
+    title:"Unsafe/Title",text:"Indexed transcript body for Markdown export.",
+    updatedAt:10,url:"https://www.google.com/search?mtid=thread-0",
+    threadId:"thread-0",userMessageCount:2,countSource:"dom-role",classification:"multi-turn"
+  };
+  let exportedBlob=null,downloadedName="";
+  w.URL.createObjectURL=(blob)=>{exportedBlob=blob;return "blob:organizer-export-test";};
+  w.URL.revokeObjectURL=()=>{};
+  const originalClick=w.HTMLAnchorElement.prototype.click;
+  w.HTMLAnchorElement.prototype.click=function(){downloadedName=this.download;};
+
+  try {
+    T.exportChat("id:thread-0");
+    assert.ok(exportedBlob,"export must construct a Markdown Blob");
+    assert.equal(downloadedName,"Unsafe-Title.md");
+    const text=await new Promise((resolve,reject)=>{
+      const reader=new w.FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsText(exportedBlob,"UTF-8");
+    });
+    assert.match(text,/# Unsafe\/Title/);
+    assert.match(text,/Источник: https:\/\/www\.google\.com\/search\?mtid=thread-0/);
+    assert.match(text,/Indexed transcript body for Markdown export\./);
+    assert.equal(exportedBlob.type,"text/markdown;charset=utf-8");
+  } finally {
+    w.HTMLAnchorElement.prototype.click=originalClick;
+  }
+});
+
 test("DOM snapshot reports role count without exposing conversation text",async()=>{
   const {w,T}=await boot({titles:["Sensitive title"]});
   w.document.querySelector("main").innerHTML=[
@@ -479,6 +621,36 @@ test("external Google add and rename reconcile by stable ID without losing folde
   assert.ok(T.state.chats["id:thread-external"],"a new stable-ID row is added automatically");
   assert.equal(T.state.chats["id:thread-external"].title,"New external Google chat");
 });
+test("re-keyed Google history identity preserves transcript, count and folder binding by verified threadId",async()=>{
+  const stored={
+    google_ai_folders:[{id:"work",name:"Work",color:"#4285F4",children:[],chat_urls:["id:old-key"]}],
+    google_ai_chats:{
+      "id:old-key":{
+        title:"Original title",text:"Previously indexed body remains attached to the same conversation.",
+        updatedAt:100,url:"https://www.google.com/search?mtid=old-key",
+        threadId:"verified-thread",userMessageCount:3,countSource:"dom-role",classification:"multi-turn"
+      }
+    }
+  };
+  const {w,T,saved}=await boot({titles:["Conversation with changed Google key"],stored});
+  delete T.state.chats["id:thread-0"];
+  T.state.chats["id:old-key"]=Object.assign({},stored.google_ai_chats["id:old-key"]);
+  T.state.folders=structuredClone(stored.google_ai_folders);
+
+  const nativeRow=w.document.querySelector('nav button[data-thread-id="thread-0"]');
+  nativeRow.setAttribute("data-thread-id","verified-thread");
+  const scan=T.scanHistory();
+  assert.equal(scan.rows[0].key,"id:verified-thread");
+  T.applyScan(scan);
+  await sleep(40);
+
+  assert.equal(T.state.chats["id:old-key"],undefined,"the obsolete key must not remain as a duplicate");
+  assert.equal(T.state.chats["id:verified-thread"].text,stored.google_ai_chats["id:old-key"].text);
+  assert.equal(T.state.chats["id:verified-thread"].userMessageCount,3);
+  assert.equal(T.state.chats["id:verified-thread"].threadId,"verified-thread");
+  assert.deepEqual(Array.from(saved.google_ai_folders[0].chat_urls),["id:verified-thread"]);
+});
+
 test("confirmed Google deletion hides a chat but keeps its text and folder binding; returning ID restores it",async()=>{
   const {T}=await boot({titles:["Keep","Remove candidate"]});
   T.state.folders.push({id:"f",name:"Folder",color:"#4285F4",children:[],chat_urls:["id:thread-1"]});
@@ -587,6 +759,76 @@ test("cross-tab storage changes merge newer chat records and preserve local unsy
   assert.ok(T.state.chats["id:thread-local"],"a locally newer chat is not lost when another tab writes");
   assert.ok(saved.google_ai_chats["id:thread-local"],"merged chat map is written back to converge all tabs");
 });
+test("continuing an open conversation updates transcript and user-turn count in another tab",async()=>{
+  const storageStore={};
+  const storageBus={listeners:[]};
+  const url="https://www.google.com/search?udm=50&mtid=thread-0";
+  const first=await boot({titles:["Current conversation"],url,storageStore,storageBus});
+  const second=await boot({titles:["Current conversation"],url,storageStore,storageBus});
+
+  const main=first.w.document.querySelector("main");
+  main.innerHTML=[
+    '<div data-message-author-role="user">First user question with enough content for indexing.</div>',
+    '<div data-message-author-role="assistant">First assistant answer with enough content for indexing too.</div>'
+  ].join("");
+  const firstCapture=await first.T.captureCurrentPage();
+  assert.equal(firstCapture.key,"id:thread-0");
+  await sleep(15);
+  await second.T.flushStorageForTest();
+  assert.equal(second.T.state.chats["id:thread-0"].userMessageCount,1);
+  assert.match(second.T.state.chats["id:thread-0"].text,/First user question/);
+
+  main.innerHTML=[
+    '<div data-message-author-role="user">First user question with enough content for indexing.</div>',
+    '<div data-message-author-role="assistant">First assistant answer with enough content for indexing too.</div>',
+    '<div data-message-author-role="user">Second user question adds a new turn to this same conversation.</div>',
+    '<div data-message-author-role="assistant">Second assistant answer extends the existing transcript with more text.</div>'
+  ].join("");
+  await sleep(5);
+  const continued=await first.T.captureCurrentPage();
+  assert.equal(continued.key,"id:thread-0");
+  await sleep(20);
+  await second.T.flushStorageForTest();
+
+  assert.equal(second.T.state.chats["id:thread-0"].userMessageCount,2,
+    "the cross-tab record must receive the updated user-turn count");
+  assert.match(second.T.state.chats["id:thread-0"].text,/Second user question/,
+    "the cross-tab record must receive the continued transcript");
+});
+
+test("cross-tab chat merge converges deterministically when concurrent records share updatedAt",async()=>{
+  const updatedAt=123456;
+  const makeRecord=(title,text,userMessageCount)=>({
+    title,text,textTruncated:false,updatedAt,
+    url:"https://www.google.com/search?mtid=shared-thread",
+    threadId:"shared-thread",order:0,
+    missing:false,missingPending:false,missingScanCount:0,missingSince:0,
+    missingLastObservationId:"",googleMissingAt:0,
+    userMessageCount,countSource:"dom-role",
+    classification:userMessageCount>=2?"multi-turn":"single-turn"
+  });
+  const first=makeRecord("Concurrent title A","Transcript snapshot A with a complete indexed conversation body.",1);
+  const second=makeRecord("Concurrent title B","Transcript snapshot B with a later visible conversation body.",2);
+
+  const left=await boot();
+  left.T.state.chats["id:shared-thread"]=structuredClone(first);
+  left.T.handleExternalStorageChanges({
+    google_ai_chats:{newValue:{"id:shared-thread":structuredClone(second)}}
+  },"local");
+
+  const right=await boot();
+  right.T.state.chats["id:shared-thread"]=structuredClone(second);
+  right.T.handleExternalStorageChanges({
+    google_ai_chats:{newValue:{"id:shared-thread":structuredClone(first)}}
+  },"local");
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(left.T.state.chats["id:shared-thread"])),
+    JSON.parse(JSON.stringify(right.T.state.chats["id:shared-thread"])),
+    "the merge result must not depend on which tab receives the other record"
+  );
+});
+
 test("restoring data in another tab uses the data epoch to replace rather than merge stale records",async()=>{
   const {T,saved}=await boot({titles:["Old tab state"]});
   const oldEpoch=saved.google_ai_data_epoch||"";
@@ -668,6 +910,122 @@ test("fresh native-row click overrides a stale route ID only after the new trans
   assert.equal(T.state.chats["id:old-route-id"].text,"Previously stored body for the old route ID.");
   assert.equal(T.state.chats["id:thread-0"].userMessageCount,1);
 });
+test("history importer completes a stable-ID transcript end-to-end and persists the successful result",async()=>{
+  const {w,T,saved}=await boot({
+    titles:["Imported conversation"],
+    url:"https://www.google.com/search?udm=50&mtid=thread-0"
+  });
+  const main=w.document.querySelector("main");
+  main.innerHTML=[
+    '<div data-message-author-role="user">A complete imported user question with enough body text.</div>',
+    '<div data-message-author-role="assistant">A complete assistant response with enough body text for indexing.</div>'
+  ].join("");
+  const scan=T.scanHistory();
+  scan.complete=true;
+  scan.unclassifiedCount=0;
+  T.setImportScanForTest(scan);
+  T.setImportPrimingForTest();
+
+  const fingerprint=T.getPageFingerprint();
+  T.setImportJobForTest({
+    schemaVersion:1,status:"running",queue:["id:thread-0"],cursor:0,
+    processed:[],failed:[],total:1,skipped:0,
+    positions:{"id:thread-0":1},currentKey:"id:thread-0",
+    phase:"stabilizing",attempts:1,captureRetries:0,locateAttempts:0,busyPasses:0,
+    baselineUrl:"https://www.google.com/search?udm=50&mtid=previous",
+    baselineFingerprint:"previous-conversation-fingerprint",
+    lastFingerprint:fingerprint,stablePasses:1,
+    lastError:"",pauseReason:"",createdAt:1,updatedAt:1,finishedAt:0,retryRun:0
+  });
+
+  await T.stepHistoryImport();
+  await T.flushStorageForTest();
+
+  assert.equal(T.getImportJob().status,"completed");
+  assert.equal(T.getImportJob().cursor,1);
+  assert.equal(T.getImportJob().processed[0].status,"complete");
+  assert.equal(T.getImportJob().processed[0].key,"id:thread-0");
+  assert.equal(T.getImportJob().failed.length,0);
+  assert.equal(saved.google_ai_import_job.status,"completed");
+  assert.equal(saved.google_ai_chats["id:thread-0"].userMessageCount,1);
+  assert.match(saved.google_ai_chats["id:thread-0"].text,/complete imported user question/i);
+});
+
+test("history importer processes multiple stable-ID chats sequentially through native navigation",async()=>{
+  const {w,T,saved}=await boot({
+    titles:["First conversation","Second conversation"],
+    url:"https://www.google.com/search?udm=50&mtid=thread-0"
+  });
+  const main=w.document.querySelector("main");
+  const firstHtml=[
+    '<div data-message-author-role="user">First conversation user question with enough content for indexing.</div>',
+    '<div data-message-author-role="assistant">First conversation assistant answer with enough content for indexing.</div>'
+  ].join("");
+  const secondHtml=[
+    '<div data-message-author-role="user">Second conversation user question with enough content for indexing.</div>',
+    '<div data-message-author-role="assistant">Second conversation assistant answer with enough content for indexing.</div>',
+    '<div data-message-author-role="user">Second conversation follow-up question with enough content for counting.</div>'
+  ].join("");
+  main.innerHTML=firstHtml;
+
+  const secondNativeRow=w.document.querySelector('nav button[data-thread-id="thread-1"]');
+  let clickedSecond=0;
+  secondNativeRow.addEventListener("click",()=>{
+    clickedSecond+=1;
+    w.history.pushState({},"","/search?udm=50&mtid=thread-1");
+    main.innerHTML=secondHtml;
+  });
+
+  const scan=T.scanHistory();
+  scan.complete=true;
+  scan.unclassifiedCount=0;
+  T.setImportScanForTest(scan);
+  T.setImportPrimingForTest();
+
+  const started=await T.startHistoryImport();
+  assert.equal(started.started,true);
+  assert.equal(started.total,2);
+  assert.equal(started.queued,2);
+
+  await new Promise((resolve,reject)=>{
+    const startedAt=Date.now();
+    const poll=()=>{
+      if(T.getImportJob()&&T.getImportJob().status==="completed"){resolve();return;}
+      if(Date.now()-startedAt>12000){
+        const job=T.getImportJob()||{};
+        reject(new Error("Importer did not complete two-session queue within 12 seconds: "+JSON.stringify({
+          url:w.location.href,
+          clickedSecond,
+          status:job.status,cursor:job.cursor,currentKey:job.currentKey,phase:job.phase,
+          attempts:job.attempts,locateAttempts:job.locateAttempts,busyPasses:job.busyPasses,
+          stablePasses:job.stablePasses,baselineFingerprint:job.baselineFingerprint,
+          lastFingerprint:job.lastFingerprint,lastError:job.lastError,pauseReason:job.pauseReason,
+          processed:job.processed,failed:job.failed,
+          captureDebug:T.getLastCaptureDebug(),
+          chats:Object.fromEntries(Object.entries(T.state.chats).map(([key,item])=>[key,{title:item.title,textLength:item.text&&item.text.length,count:item.userMessageCount,updatedAt:item.updatedAt}]))
+        })));
+        return;
+      }
+      w.setTimeout(poll,40);
+    };
+    poll();
+  });
+  await T.flushStorageForTest();
+
+  assert.equal(saved.google_ai_import_job.status,"completed");
+  assert.equal(saved.google_ai_import_job.cursor,2);
+  assert.equal(saved.google_ai_import_job.processed.length,2);
+  assert.equal(saved.google_ai_import_job.failed.length,0);
+  assert.deepEqual(
+    Array.from(saved.google_ai_import_job.processed.map(item=>item.key)),
+    ["id:thread-0","id:thread-1"]
+  );
+  assert.match(saved.google_ai_chats["id:thread-0"].text,/First conversation user question/);
+  assert.equal(saved.google_ai_chats["id:thread-0"].userMessageCount,1);
+  assert.match(saved.google_ai_chats["id:thread-1"].text,/Second conversation user question/);
+  assert.equal(saved.google_ai_chats["id:thread-1"].userMessageCount,2);
+});
+
 test("history importer starts only from a complete stable-ID scan and persists its queue",async()=>{
   const {T,saved}=await boot({titles:["One","Two"]});
   const scan=T.scanHistory();

@@ -299,8 +299,35 @@
     };
   }
 
+  function chatItemTieBreakSignature(item) {
+    // updatedAt is a millisecond timestamp. Two tabs can legitimately write
+    // different snapshots in the same millisecond, so resolve timestamp ties
+    // from normalized record content instead of each tab preferring itself.
+    return JSON.stringify([
+      typeof item.title === "string" ? item.title : "",
+      typeof item.text === "string" ? item.text : "",
+      !!item.textTruncated,
+      typeof item.url === "string" ? item.url : "",
+      typeof item.threadId === "string" ? item.threadId : "",
+      Number.isFinite(item.order) ? item.order : null,
+      !!item.missing,
+      !!item.missingPending,
+      Number(item.missingScanCount) || 0,
+      Number(item.missingSince) || 0,
+      typeof item.missingLastObservationId === "string" ? item.missingLastObservationId : "",
+      Number(item.googleMissingAt) || 0,
+      Number.isInteger(item.userMessageCount) ? item.userMessageCount : null,
+      typeof item.countSource === "string" ? item.countSource : "unknown",
+      typeof item.classification === "string" ? item.classification : "unknown"
+    ]);
+  }
+
   function mergeChatItems(a, b) {
-    const first = (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a;
+    const aUpdatedAt = Number(a.updatedAt) || 0;
+    const bUpdatedAt = Number(b.updatedAt) || 0;
+    const sameTimestampWinner = aUpdatedAt === bUpdatedAt &&
+      chatItemTieBreakSignature(b) > chatItemTieBreakSignature(a);
+    const first = bUpdatedAt > aUpdatedAt || sameTimestampWinner ? b : a;
     const other = first === a ? b : a;
     const useFirstText=typeof first.text==="string"&&first.text.length>0;
     return Object.assign({}, other, first, {
@@ -390,7 +417,11 @@
     }
     if (changes[IMPORT_KEY]) {
       const incoming=normalizeImportJob(changes[IMPORT_KEY].newValue);
-      if (JSON.stringify(incoming)!==JSON.stringify(importJob)) {
+      // storage.onChanged also fires in the writing tab. Normalize both values
+      // before comparison so object insertion order cannot make our own write
+      // look like a remote job mutation and cancel the freshly scheduled step.
+      const current=normalizeImportJob(importJob);
+      if (JSON.stringify(incoming)!==JSON.stringify(current)) {
         importGeneration+=1;
         if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
         importJob=incoming;
