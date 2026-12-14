@@ -1,0 +1,29 @@
+# Stage 19 — Shared 2D/3D Board and Final MVP Integration
+
+**Статус:** реализация добавлена в main (14.12.2026).  
+**Scope:** shared board presentation, both board screens, user renderer preference and 3D camera input. Game rules and offline-first model ownership remain unchanged.
+
+## Реализовано
+
+- BoardContainer.gd creates the 2D renderer and a 3D renderer inside SubViewportContainer / SubViewport; it forwards one shared BoardModel, active side, visibility, selection and legal destinations to both views.
+- MatchScreen.tscn and DeckBuilderView.tscn now use the same BoardContainer.tscn. Their controllers use the facade API and one relayed square_clicked signal.
+- The board toolbar toggles Вид: 2D / Вид: 3D; the renderer preference is saved in ProfileManager. Existing v1 profiles without a view field load as 2d.
+- BoardContainer consumes EventBus board, piece and terrain events. Batched piece movement notifications are coalesced and sent to both renderers using id/from/to.
+- A reset-camera button is visible in 3D mode. Right-mouse drag and two-finger swipe orbit the isometric camera; a single tap remains a board click.
+- BoardView3D now rebuilds procedural/external piece nodes only when the visual piece signature changes. A second UI refresh no longer cancels an active move Tween.
+- The event-bus renderer sync does not move model ownership into presentation code. MatchScreen / DeckBuilderView still own and mutate their respective model/setup engines.
+
+## Focused checks
+
+TestRunner.gd --stage19-only contains contracts for:
+- new-profile default and renderer preference save/reload/migration;
+- both renderer instances receiving the same BoardModel;
+- switching 2D → 3D → 2D without replacing the model;
+- EventBus subscriptions for board and move events;
+- 3D camera reset target being present.
+
+The tests are added but are **not reported as passed**: the execution environment does not have a Godot runtime. Visual acceptance through Phase 1, merge, Phase 2, export, and stable 60 FPS in GL Compatibility also remain unverified here. TestRunner remains command-line only; there are no TestRunner controls embedded in game scenes.
+
+## Remaining platform verification
+
+The final local MVP implementation is present in main, but this record does not claim a runtime-verified release build. The final in-engine smoke / GL Compatibility performance acceptance must be run in an environment with the project's Godot version and graphics renderer.

@@ -22,6 +22,7 @@ const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 const BoardView2DScript = preload("res://src/visual/BoardView2D.gd")
 const SoundManagerScript = preload("res://src/visual/SoundManager.gd")
 const BoardView3DScript = preload("res://src/visual/BoardView3D.gd")
+const BoardContainerScript = preload("res://src/visual/BoardContainer.gd")
 const STAGE11_TEST_STORAGE_PATH: String = "user://chess_keep_stage11_test_decks.json"
 const STAGE13_TEST_STORAGE_PATH: String = "user://chess_keep_stage13_test_siege.json"
 
@@ -36,6 +37,10 @@ var _ai_test_elapsed_msec: int = 0
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage19-only"):
+		_test_stage19_board_container_contracts()
+		call_deferred("_finish_stage19_tests")
+		return
 	if user_args.has("--stage18-only"):
 		_test_stage18_visual_contracts()
 		call_deferred("_finish_stage18_tests")
@@ -171,6 +176,12 @@ func _finish_stage15_tests() -> void:
 	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
+func _finish_stage19_tests() -> void:
+	print("")
+	print("Chess Keep Stage 19: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
 func _finish_stage18_tests() -> void:
 	print("")
 	print("Chess Keep Stage 18: %d passed, %d failed." % [_passed, _failed])
@@ -216,6 +227,68 @@ func _test_stage17_visual_contracts() -> void:
 	)
 	var board_scene: PackedScene = load("res://src/visual/Board3DScene.tscn") as PackedScene
 	_expect(board_scene != null, "Board3DScene can be loaded as a reusable PackedScene.")
+
+
+func _test_stage19_board_container_contracts() -> void:
+	var profile_path: String = "user://chess_keep_stage19_view_preference.json"
+	if FileAccess.file_exists(profile_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
+	var profile = ProfileManagerScript.new(profile_path)
+	_expect(
+		profile.load_profile() and profile.get_board_view_mode() == "2d",
+		"New profiles default to the 2D renderer."
+	)
+	_expect(profile.set_board_view_mode("3d"), "A profile can persist the 3D renderer preference.")
+	var reloaded_profile = ProfileManagerScript.new(profile_path)
+	_expect(
+		reloaded_profile.load_profile() and reloaded_profile.get_board_view_mode() == "3d",
+		"Renderer preference survives profile reload."
+	)
+	_expect(
+		reloaded_profile.set_board_view_mode("unexpected")
+		and reloaded_profile.get_board_view_mode() == "2d",
+		"Unknown renderer preference values safely normalize to 2D."
+	)
+
+	var board_container = BoardContainerScript.new()
+	root.add_child(board_container)
+	var board = BoardModelScript.new(8, 8)
+	_expect(board.initialize_standard_position(), "Stage 19 creates a standard board fixture.")
+	board_container.set_board_state(board, "w", false, "", [])
+	_expect(
+		board_container.get_2d_view() != null
+		and board_container.get_3d_view() != null
+		and board_container.get_2d_view().board_model == board
+		and board_container.get_3d_view().board_model == board,
+		"Both renderers receive the same BoardModel through the shared container."
+	)
+	board_container.set_view_mode("3d", false)
+	_expect(
+		board_container.is_3d_view_active()
+		and not board_container.get_2d_view().visible
+		and board_container.get_node("Board3DViewport").visible,
+		"Switching to 3D changes only presentation visibility."
+	)
+	board_container.set_view_mode("2d", false)
+	_expect(
+		board_container.get_active_view_mode() == "2d"
+		and board_container.get_board_model() == board
+		and board_container.get_2d_view().visible,
+		"Switching back to 2D preserves the same board state."
+	)
+	_expect(
+		EventBus.board_changed.is_connected(board_container._on_board_changed)
+		and EventBus.piece_moved.is_connected(board_container._on_piece_moved),
+		"BoardContainer subscribes to global board and move events."
+	)
+	board_container.get_3d_view().reset_camera()
+	_expect(
+		board_container.get_3d_view().get_node_or_null("Camera3D") != null,
+		"3D camera reset is available through the shared controller."
+	)
+	board_container.free()
+	if FileAccess.file_exists(profile_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
 
 
 func _test_stage18_visual_contracts() -> void:

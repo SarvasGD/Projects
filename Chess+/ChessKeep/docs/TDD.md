@@ -64,3 +64,15 @@
 - animate_piece_moves(moves, duration) принимает совместимый с BoardView2D массив словарей id/from/to, ставит видимую фигуру в начальную клетку и параллельно поднимает её по плавной дуге в конечную. Для Stage 19 остаётся задача вызвать этот метод при событии хода после синхронизации модели.
 - Focused runner: TestRunner.gd --stage18-only проверяет загрузку трёх shader resources, ориентацию зоны тумана для обоих цветов, геометрию дуговой интерполяции, PBR-материал клеток и запуск fog reveal. Он не является замером FPS; профилирование GL Compatibility остаётся частью общей проверки сцены/финального acceptance.
 
+
+
+### 5.15. Единый контроллер 2D/3D и финальная интеграция (этап 19)
+
+- BoardContainer — единый UI-фасад над BoardView2D и BoardView3D. Он создаёт 3D SubViewport внутри SubViewportContainer, дублирует в обе views один и тот же model/state snapshot и перенаправляет наружу единый square_clicked(position).
+- MatchScreen и DeckBuilderView работают через BoardContainer. Выбор представления сохраняется в ProfileManager.board_view_mode (2d/3d); старые profile.json без этого поля остаются совместимы и получают значение 2d.
+- BoardContainer подписан на EventBus (board_reset, board_changed, piece_moved, piece_added, piece_removed, terrain_changed). Для движения несколько событий объединяются в один deferred batch и обе views получают один список id/from/to.
+- Toolbar переключает вид без пересоздания модели. В 3D-режиме доступна кнопка сброса камеры; ПКМ+drag и двухпальцевый swipe вращают камеру вокруг изометрической позиции.
+- BoardView3D вычисляет сигнатуру визуально значимых данных фигур. Повторный set_board_state с неизменившейся позицией/выделением не уничтожает MeshInstance3D и не прерывает активную дуговую анимацию.
+- Точки входа и оба экрана остаются офлайн-first; 2D/3D меняет только визуальное представление. TestRunner остаётся CLI-only и не встраивается в игровые сцены.
+- TestRunner.gd --stage19-only проверяет миграцию и сохранение предпочтения профиля, наличие обеих views, идентичность их BoardModel, переключение без потери состояния, EventBus-подписки и доступность reset камеры. Визуальный acceptance/60 FPS остаётся проверкой, требующей Godot GL Compatibility runtime.
+

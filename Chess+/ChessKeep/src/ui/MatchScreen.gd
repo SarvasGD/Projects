@@ -16,7 +16,7 @@ const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var sidebar: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar
 @onready var sidebar_contents: VBoxContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents
-@onready var board_view: BoardView2D = $ContentScroll/MarginContainer/MainLayout/BoardView
+@onready var board_container: BoardContainer = $ContentScroll/MarginContainer/MainLayout/BoardContainer
 @onready var color_option: OptionButton = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ColorOption
 @onready var moves_spin_box: SpinBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/MovesRow/MovesSpinBox
 @onready var scout_check: CheckBox = $ContentScroll/MarginContainer/MainLayout/Sidebar/SidebarContents/DebugPanel/DebugContents/ScoutCheck
@@ -106,7 +106,7 @@ func _ready() -> void:
 	moves_spin_box.value = match_config.white_moves_limit
 	scout_check.button_pressed = match_config.is_defender_visible
 
-	board_view.square_clicked.connect(_on_board_square_clicked)
+	board_container.square_clicked.connect(_on_board_square_clicked)
 	color_option.item_selected.connect(_on_color_selected)
 	moves_spin_box.value_changed.connect(_on_moves_limit_changed)
 	scout_check.toggled.connect(_on_scout_toggled)
@@ -244,7 +244,7 @@ func _update_layout() -> void:
 
 	if portrait:
 		var board_extent: float = maxf(280.0, viewport_size.x - 24.0)
-		board_view.custom_minimum_size = Vector2(board_extent, board_extent)
+		board_container.custom_minimum_size = Vector2(board_extent, board_extent)
 		sidebar.custom_minimum_size = Vector2(0.0, 0.0)
 		if tempo_label.get_parent() != _responsive_hud_row:
 			tempo_label.reparent(_responsive_hud_row, false)
@@ -256,7 +256,7 @@ func _update_layout() -> void:
 		if portrait and annotation_mode_button.get_parent() != _responsive_hud_row:
 			annotation_mode_button.reparent(_responsive_hud_row, false)
 	else:
-		board_view.custom_minimum_size = Vector2(340.0, 340.0)
+		board_container.custom_minimum_size = Vector2(340.0, 340.0)
 		sidebar.custom_minimum_size = Vector2(292.0, 520.0)
 		if tempo_label.get_parent() != sidebar_contents:
 			tempo_label.reparent(sidebar_contents, false)
@@ -309,7 +309,7 @@ func _on_sound_button_pressed() -> void:
 
 
 func _on_annotation_mode_toggled(enabled: bool) -> void:
-	board_view.set_annotation_mode(enabled)
+	board_container.set_annotation_mode(enabled)
 	if enabled:
 		status_label.text = "Разметка: коснитесь двух клеток для стрелки или одной клетки дважды для круга."
 	else:
@@ -324,7 +324,7 @@ func _create_session() -> void:
 
 	selected_piece_id = ""
 	selected_moves.clear()
-	board_view.clear_tactical_annotations()
+	board_container.clear_tactical_annotations()
 	_last_paradox_sound_second = -1
 	white_setup = null
 	black_setup = null
@@ -411,7 +411,7 @@ func _prepare_training_match() -> void:
 		else "Слепая тренировка: постройте свою позицию, не видя крепость ИИ."
 	)
 	ai_rating_label.text = "Сила ИИ: %d Эло" % ai_rating
-	board_view.set_board_state(board_model, active_color, training_scout_mode, "", [])
+	board_container.set_board_state(board_model, active_color, training_scout_mode, "", [])
 	_refresh_view()
 	_refresh_history()
 	_refresh_controls()
@@ -474,7 +474,7 @@ func _prepare_siege_match() -> void:
 		if training_scout_mode
 		else "Слепой штурм: составьте расстановку за Белых, не видя крепость ИИ."
 	)
-	board_view.set_board_state(board_model, active_color, training_scout_mode, "", [])
+	board_container.set_board_state(board_model, active_color, training_scout_mode, "", [])
 	_refresh_history()
 	_refresh_controls()
 	_refresh_view()
@@ -580,7 +580,7 @@ func _start_hotseat_side_setup(color: String) -> void:
 		black_setup = setup_engine
 
 	status_label.text = "Расстановка за Белых." if color == "w" else "Расстановка за Чёрных."
-	board_view.set_board_state(board_model, active_color, false, "", [])
+	board_container.set_board_state(board_model, active_color, false, "", [])
 	_refresh_history()
 	_refresh_controls()
 	_refresh_view()
@@ -720,8 +720,8 @@ func _commit_move(target: Vector2i) -> void:
 	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
 	selected_piece_id = ""
 	selected_moves.clear()
-	board_view.set_board_state(board_model, active_color, match_config.is_defender_visible, "", [])
-	board_view.animate_piece_moves(animated_moves)
+	board_container.set_board_state(board_model, active_color, match_config.is_defender_visible, "", [])
+	board_container.animate_piece_moves(animated_moves)
 	status_label.text = "Ход выполнен. Можно продолжать расстановку."
 	_refresh_history()
 	_refresh_controls()
@@ -741,8 +741,8 @@ func _on_history_step_selected(step_index: int) -> void:
 	selected_piece_id = ""
 	selected_moves.clear()
 	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
-	board_view.set_board_state(board_model, active_color, match_config.is_defender_visible, "", [])
-	board_view.animate_piece_moves(animated_moves)
+	board_container.set_board_state(board_model, active_color, match_config.is_defender_visible, "", [])
+	board_container.animate_piece_moves(animated_moves)
 	status_label.text = "Позиция возвращена к шагу %d." % step_index
 	_refresh_view()
 	_refresh_history()
@@ -883,7 +883,7 @@ func _refresh_controls() -> void:
 
 
 func _refresh_view() -> void:
-	if board_view == null or board_model == null:
+	if board_container == null or board_model == null:
 		return
 	var show_all_pieces: bool = (
 		match_config.is_defender_visible
@@ -894,8 +894,8 @@ func _refresh_view() -> void:
 		game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
 		or game_state_machine.current_state == GameStateMachineScript.State.STATE_GAME_OVER
 	)
-	board_view.set_fire_lanes_enabled(training_mode and training_show_fire_lanes and not in_battle)
-	board_view.set_board_state(
+	board_container.set_fire_lanes_enabled(training_mode and training_show_fire_lanes and not in_battle)
+	board_container.set_board_state(
 		board_model,
 		active_color,
 		show_all_pieces,
@@ -913,9 +913,10 @@ func _refresh_view() -> void:
 			if battle_engine.is_in_check
 			else Vector2i(-1, -1)
 		)
-		board_view.set_battle_overlays(last_from, last_to, checked_king)
+		board_container.set_battle_overlays(last_from, last_to, checked_king)
 	else:
-		board_view.set_battle_overlays(Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(-1, -1))
+		board_container.set_battle_overlays(Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(-1, -1))
+	EventBus.board_changed.emit()
 
 
 func _on_color_selected(index: int) -> void:
@@ -1038,7 +1039,7 @@ func _build_ai_black_setup() -> void:
 		match_config.get_moves_limit_for("b"),
 		selection_text
 	]
-	board_view.set_board_state(board_model, active_color, false, "", [])
+	board_container.set_board_state(board_model, active_color, false, "", [])
 	_refresh_history()
 	_refresh_controls()
 	_refresh_view()
@@ -1118,8 +1119,7 @@ func _handle_completed_collision(result: String) -> void:
 		selected_moves.clear()
 		subtitle_label.text = "Фаза 2 · Боевая партия"
 		tempo_label.text = "Ход: Белые"
-		board_view.set_board_state(board_model, active_color, true, "", [])
-		board_view.animate_fog_reveal()
+		board_container.set_board_state(board_model, active_color, true, "", [])
 		blitz_panel.visible = true
 		_refresh_battle_clock()
 		if battle_engine.is_game_over:
@@ -1392,7 +1392,7 @@ func _commit_battle_move(piece_id: String, target: Vector2i, promotion_type: Str
 	selected_piece_id = ""
 	selected_moves.clear()
 	_refresh_view()
-	board_view.animate_piece_moves(animated_moves)
+	board_container.animate_piece_moves(animated_moves)
 	_refresh_history()
 	_refresh_controls()
 	_refresh_battle_clock()
