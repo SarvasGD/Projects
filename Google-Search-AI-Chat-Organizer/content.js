@@ -304,6 +304,11 @@
     // different snapshots in the same millisecond, so resolve timestamp ties
     // from normalized record content instead of each tab preferring itself.
     return JSON.stringify([
+      // On an equal timestamp, prefer a record that is still visible and has
+      // no pending deletion. A stale/contending tab must not hide a confirmed
+      // local chat merely because the remaining fields sort differently.
+      !item.missing,
+      !item.missingPending,
       typeof item.title === "string" ? item.title : "",
       typeof item.text === "string" ? item.text : "",
       !!item.textTruncated,
