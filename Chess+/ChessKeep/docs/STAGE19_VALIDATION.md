@@ -30,4 +30,4 @@ CI found and corrected the Node3D viewport/ConeMesh API mismatches, BoardContain
 
 ## Remaining platform verification
 
-The final local MVP implementation is present in main, but this record does not claim a runtime-verified release build. The final in-engine smoke / GL Compatibility performance acceptance must be run in an environment with the project's Godot version and graphics renderer.
+The final CI run completed successfully on Godot 4.7.2: import/parse passed; Stage17 13/0, Stage18 8/0, Stage19 14/0; full regression through Stage14 421/0. Headless checks do not replace the final in-engine visual smoke / GL Compatibility performance acceptance, which must be run with the project renderer on a target machine.

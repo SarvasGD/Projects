@@ -180,11 +180,13 @@ func _finish_stage15_tests() -> void:
 
 func _run_stage19_tests() -> void:
 	_test_stage19_board_container_contracts()
+	await process_frame
 	_finish_stage19_tests()
 
 
 func _run_stage18_tests() -> void:
 	_test_stage18_visual_contracts()
+	await process_frame
 	_finish_stage18_tests()
 
 
@@ -395,7 +397,7 @@ func _test_stage18_visual_contracts() -> void:
 		board_view.is_fog_overlay_visible(),
 		"Changing defender visibility starts the animated fog reveal."
 	)
-	board_view.free()
+	board_view.queue_free()
 
 
 func _test_stage15_feature_contracts() -> void:

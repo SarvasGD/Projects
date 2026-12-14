@@ -1,4 +1,4 @@
-name: Chess Keep Final Portrait Smoke Validation
+name: Chess Keep Final Cleanup Validation
 
 on:
   push:
