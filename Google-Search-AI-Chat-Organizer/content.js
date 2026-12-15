@@ -2203,6 +2203,13 @@
       scroller.scrollTop=Math.min(progress.initialScrollTop,maxTop);
     };
     restoreScroll();
+    if (typeof window.__GSACO_TEST__ === "object") {
+      window.__GSACO_TEST__.lastPrimingSummary={
+        stable,steps:progress.steps,rows:progress.rows.size,
+        expectedCount:progress.expectedCount,initialCandidateCount:progress.initialCandidateCount,
+        stableSteps:progress.stableSteps
+      };
+    }
     if (stable) completedSnapshots.set(scroller,{
       rows:Array.from(progress.rows.values()),
       unclassifiedCount:progress.hasUnclassified?1:0,

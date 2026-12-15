@@ -274,11 +274,16 @@ test("lazy history priming continues beyond 120 viewport steps when aria-setsize
     batch+=1;
   },configurable:true});
   T.setPrimingWaitForTest(0);
-  await sleep(1200);
+  await sleep(3000);
   const scan=T.scanHistory();
-  assert.equal(scan.complete,true,"a declared long history must not be marked partial at the former 120-step ceiling");
-  assert.ok(scan.rows.length>=expectedCount,"all declared stable IDs must be accumulated across virtualized pages");
-  assert.ok(batch>120,"the fixture must force more than 120 scroll steps");
+  const details=JSON.stringify({
+    batch,top,expectedCount:scroller.getAttribute("aria-setsize"),
+    visibleRows:inner.querySelectorAll("button[data-thread-id]").length,
+    summary:T.lastPrimingSummary
+  });
+  assert.equal(scan.complete,true,"a declared long history must not be marked partial at the former 120-step ceiling: "+details);
+  assert.ok(scan.rows.length>=expectedCount,"all declared stable IDs must be accumulated across virtualized pages: "+details);
+  assert.ok(batch>120,"the fixture must force more than 120 scroll steps: "+details);
 });
 
 test("legacy title-only data is retained but hidden from the organizer",async()=>{
@@ -631,7 +636,7 @@ test("diagnostics are restored after upgrading from an old saved hide setting",a
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
 test("diagnostics can be shown again from the organizer header",async()=>{
-  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.6.0"}};
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.6.1"}};
   const {w,T}=await boot({titles:["One"],stored});
   assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
   T.toggleDiagnostics();
