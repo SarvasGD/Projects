@@ -59,6 +59,7 @@
   let storageQueue = Promise.resolve();
   let importJob = null;
   let importTimer = null;
+  let importStepWaitOverride = null;
   let importGeneration = 0;
   let dataEpoch = "";
   let reconciliationObservationSerial = 0;
@@ -862,7 +863,7 @@
         pauseHistoryImport("runtime-error");
         showPageToast("Импорт приостановлен из-за внутренней ошибки. Прогресс сохранён; можно продолжить.");
       });
-    },Math.max(0,delay));
+    },importStepWaitOverride===null?Math.max(0,delay):importStepWaitOverride);
   }
 
   function scrollToImportRow(key) {
@@ -2802,6 +2803,7 @@
       handleExternalStorageChanges:handleExternalStorageChanges,
       setImportPrimingForTest:()=>{activePriming=null;},
       setPrimingWaitForTest:(value)=>{primingWaitOverride=Number.isFinite(value)?Math.max(0,value):null;},
+      setImportStepWaitForTest:(value)=>{importStepWaitOverride=Number.isFinite(value)?Math.max(0,value):null;},
       flushStorageForTest:()=>storageQueue,
       findNativeRow:findNativeRow,
       startHistoryImport:startHistoryImport,pauseHistoryImport:pauseHistoryImport,

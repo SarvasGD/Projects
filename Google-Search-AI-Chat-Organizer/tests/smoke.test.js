@@ -7,7 +7,6 @@ const CODE = fs.readFileSync(process.argv[2] || path.join(__dirname, "../content
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(__dirname, "../manifest.json"), "utf8"));
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(__dirname, "../package.json"), "utf8"));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const testWindows = new Set();
 
 const PATCH = [
   'Element.prototype.getBoundingClientRect = function () {',
@@ -56,7 +55,6 @@ async function boot(opts = {}) {
     runScripts: "outside-only", pretendToBeVisual: true
   });
   const w = dom.window;
-  testWindows.add(w);
   let storageSetHandler=null;
   const defaultLockManager = {
     request:(_name,_options,callback)=>Promise.resolve().then(callback)
@@ -1126,6 +1124,7 @@ test("history importer processes multiple stable-ID chats sequentially through n
   scan.complete=true;
   scan.unclassifiedCount=0;
   T.setImportScanForTest(scan);
+  T.setImportStepWaitForTest(0);
 
   const started=await T.startHistoryImport();
   assert.equal(started.started,true);
@@ -1620,12 +1619,6 @@ test("organizer teardown restores native history when sidebar disappears",async(
   for(const [name,run] of tests){
     try{await run();console.log("ok  "+name);}
     catch(error){failed++;console.error("FAIL "+name+"\n"+(error.stack||error).toString().split("\n").slice(0,7).join("\n"));}
-    finally{
-      for(const testWindow of testWindows){
-        try{testWindow.close();}catch{}
-      }
-      testWindows.clear();
-    }
   }
   console.log(failed ? String(failed)+" failed of "+tests.length : "all "+tests.length+" passed");
   process.exit(failed?1:0);
