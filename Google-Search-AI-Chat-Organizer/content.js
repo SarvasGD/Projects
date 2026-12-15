@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "0.6.0";
+  const VERSION = "0.6.1";
   const FOLDERS_KEY = "google_ai_folders";
   const CHATS_KEY = "google_ai_chats";
   const UI_KEY = "google_ai_ui";
@@ -13,6 +13,8 @@
   const MAX_INDEX_TEXT = 100000;
   // Match the history scanner's bounded aria-setsize range; never truncate a persisted job at 20k.
   const MAX_IMPORT_ITEMS = 100000;
+  const DEFAULT_HISTORY_PRIMING_STEPS = 120;
+  const MAX_HISTORY_PRIMING_STEPS = 10000;
   const HOST_Z_INDEX = 2147483000;
   const FOLDER_COLORS = ["#4285F4", "#34A853", "#FBBC04", "#EA4335", "#A142F4", "#00ACC1", "#F4511E", "#8D6E63"];
   const RECENT_LABEL = /^(recent|recent chats|recent searches|недавние|недавнее|récents|recientes|zuletzt|最近|最近の会話|최근|son aramalar)(?: *[0-9]+)?$/i;
@@ -32,6 +34,7 @@
   const completedSnapshots = new WeakMap();
   let activePriming = null;
   let primingProgress = null;
+  let primingWaitOverride = null;
   let launcher = null;
   let pageToast = null;
   let pageToastTimer = null;
@@ -2216,6 +2219,21 @@
     scheduleScan();
   }
 
+  function getHistoryPrimingStepLimit(progress,scroller,heading) {
+    const clientHeight=Math.max(1,Number(scroller.clientHeight)||640);
+    const stepSize=Math.max(180,Math.floor(clientHeight*0.9));
+    const maxTop=Math.max(0,(Number(scroller.scrollHeight)||0)-clientHeight);
+    const geometrySteps=Math.ceil(maxTop/stepSize)+20;
+    const visibleCandidates=Math.max(1,Number(progress.initialCandidateCount)||
+      getHistoryRowCandidates(scroller,heading).length);
+    const expectedRowsPerStep=Math.max(1,Math.floor(visibleCandidates*0.7));
+    const expectedSteps=progress.expectedCount>0
+      ? Math.ceil(progress.expectedCount/expectedRowsPerStep)+20
+      : 0;
+    return Math.min(MAX_HISTORY_PRIMING_STEPS,
+      Math.max(DEFAULT_HISTORY_PRIMING_STEPS,geometrySteps,expectedSteps));
+  }
+
   function stepPriming(scroller,heading,progress) {
     if (!scroller.isConnected) { finishPriming(scroller,progress,false); return; }
     const clientHeight = Math.max(1,Number(scroller.clientHeight)||640);
@@ -2257,9 +2275,9 @@
       progress.expectedCount=Math.max(progress.expectedCount||0,getExpectedHistoryRowCount(scroller));
       const countReached = progress.expectedCount>0 && progress.rows.size>=progress.expectedCount;
       if (countReached || progress.stableSteps>=4) finishPriming(scroller,progress,true);
-      else if (progress.steps>=120) finishPriming(scroller,progress,false);
+      else if (progress.steps>=getHistoryPrimingStepLimit(progress,scroller,heading)) finishPriming(scroller,progress,false);
       else stepPriming(scroller,heading,progress);
-    },busyWait(scroller,progress));
+    },primingWaitOverride===null?busyWait(scroller,progress):primingWaitOverride);
   }
 
   function busyWait(scroller,progress) {
@@ -2288,7 +2306,8 @@
       initialScrollTop:scroller.scrollTop, initialScrollBehavior:scroller.style.scrollBehavior, rows, hasUnclassified:scan.unclassifiedCount>0,
       excludedSearchCount:scan.excludedSearchCount||0,
       previousScrollHeight:Number(scroller.scrollHeight)||0,
-      stableSteps:0, steps:0, expectedCount:getExpectedHistoryRowCount(scroller)
+      stableSteps:0, steps:0, expectedCount:getExpectedHistoryRowCount(scroller),
+      initialCandidateCount:getHistoryRowCandidates(scroller,scan.heading).length
     };
     primingProgress = progress;
     syncLauncher(scan);
@@ -2763,6 +2782,7 @@
       pauseRestoredImportJob:pauseRestoredImportJob,
       handleExternalStorageChanges:handleExternalStorageChanges,
       setImportPrimingForTest:()=>{activePriming=null;},
+      setPrimingWaitForTest:(value)=>{primingWaitOverride=Number.isFinite(value)?Math.max(0,value):null;},
       flushStorageForTest:()=>storageQueue,
       findNativeRow:findNativeRow,
       startHistoryImport:startHistoryImport,pauseHistoryImport:pauseHistoryImport,

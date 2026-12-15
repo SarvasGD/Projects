@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM } = require("jsdom");
 const CODE = fs.readFileSync(process.argv[2] || path.join(__dirname, "../content.js"), "utf8");
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(__dirname, "../manifest.json"), "utf8"));
+const PACKAGE = JSON.parse(fs.readFileSync(path.join(__dirname, "../package.json"), "utf8"));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PATCH = [
@@ -32,12 +34,14 @@ function makeRows(kind, titles, y0 = 214) {
     return "<div " + rect + ' role="button" tabindex="0">' + text + "</div>";
   }).join("");
 }
-function pageHtml(kind, titles) {
+function pageHtml(kind, titles, expectedCount) {
+  const setSize = Number.isInteger(expectedCount) && expectedCount > 0
+    ? ' aria-setsize="' + expectedCount + '"' : "";
   return '<main data-rect="300,80,900,700">Google AI Mode content</main><nav data-rect="0,0,261,995">' +
     '<a data-rect="-9999,0,1,1" href="/search?q=x&udm=50#settings">Skip to settings</a>' +
     '<a data-rect="8,64,241,40" href="/">Новый чат</a>' +
     '<div role="button" data-rect="8,110,241,40">Поиск цепочек</div>' +
-    '<div id="scroller" style="overflow-y:auto" data-rect="8,166,241,780" data-sh="2300" data-ch="780">' +
+    '<div id="scroller" style="overflow-y:auto" data-rect="8,166,241,780" data-sh="2300" data-ch="780"' + setSize + '>' +
     '<div id="history-inner" data-rect="8,166,241,8572"><button role="button" data-rect="9,166,240,40">Недавнее</button>' +
     makeRows(kind, titles) + "</div></div></nav>";
 }
@@ -46,7 +50,7 @@ async function boot(opts = {}) {
   const titles = opts.titles || [];
   const saved = opts.storageStore || structuredClone(opts.stored || {});
   const storageBus = opts.storageBus || { listeners: [] };
-  const dom = new JSDOM("<!doctype html><body>" + pageHtml(kind, titles) + "</body>", {
+  const dom = new JSDOM("<!doctype html><body>" + pageHtml(kind, titles, opts.expectedCount) + "</body>", {
     url: opts.url || "https://www.google.com/search?udm=50&q=test",
     runScripts: "outside-only", pretendToBeVisual: true
   });
@@ -89,6 +93,13 @@ async function boot(opts = {}) {
 }
 const tests=[];
 function test(name, fn){tests.push([name,fn]);}
+
+test("runtime diagnostic version matches the extension manifest and package",async()=>{
+  assert.equal(MANIFEST.version,PACKAGE.version);
+  const {T}=await boot();
+  const snapshot=T.buildSnapshot(T.scanHistory());
+  assert.equal(snapshot.split("\n")[0],"--- DOM snapshot (v"+MANIFEST.version+") ---");
+});
 
 test("imports rows by explicit thread ID", async()=>{
   const {T}=await boot({titles:["Первый","Второй"]});
@@ -238,6 +249,38 @@ test("lazy loading accumulates identities across virtualized history pages",asyn
   assert.equal(scan.rows.length,12);
   assert.equal(new Set(scan.rows.map(row=>row.key)).size,12);
 });
+test("lazy history priming continues beyond 120 viewport steps when aria-setsize declares a large list",async()=>{
+  const expectedCount=2500,pageSize=18;
+  const titles=Array.from({length:pageSize},(_,index)=>"Large chat "+index);
+  const {w,T}=await boot({titles,expectedCount});
+  const scroller=w.document.getElementById("scroller");
+  const inner=w.document.getElementById("history-inner");
+  let top=Number(scroller.scrollTop)||0,batch=1;
+  Object.defineProperty(scroller,"scrollHeight",{get(){return 100000;},configurable:true});
+  Object.defineProperty(scroller,"clientHeight",{get(){return 780;},configurable:true});
+  Object.defineProperty(scroller,"scrollTop",{get(){return top;},set(value){
+    top=value;
+    const start=batch*pageSize;
+    inner.querySelectorAll("button[data-thread-id]").forEach(node=>node.remove());
+    for(let i=0;i<pageSize&&start+i<expectedCount;i+=1){
+      const id=start+i;
+      const row=w.document.createElement("button");
+      row.type="button";
+      row.setAttribute("data-thread-id","thread-"+id);
+      row.setAttribute("data-rect","8,"+(214+(i*40))+",241,40");
+      row.textContent="Large chat "+id;
+      inner.appendChild(row);
+    }
+    batch+=1;
+  },configurable:true});
+  T.setPrimingWaitForTest(0);
+  await sleep(1200);
+  const scan=T.scanHistory();
+  assert.equal(scan.complete,true,"a declared long history must not be marked partial at the former 120-step ceiling");
+  assert.ok(scan.rows.length>=expectedCount,"all declared stable IDs must be accumulated across virtualized pages");
+  assert.ok(batch>120,"the fixture must force more than 120 scroll steps");
+});
+
 test("legacy title-only data is retained but hidden from the organizer",async()=>{
   const stored={
     google_ai_chats:{"t:old search":{title:"Old search",text:"Keep this indexed text",updatedAt:1}},
