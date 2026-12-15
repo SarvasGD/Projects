@@ -1,6 +1,6 @@
 # Реестр веток и Pull Request
 
-**Срез:** 14.12.2026. **Репозиторий:** SarvasGD/Projects.
+**Срез:** 15.12.2026. **Репозиторий:** SarvasGD/Projects.
 **Важно:** это оперативный снимок, а не замена GitHub refs/compare API. SHA, ahead/behind, CI и PR state перепроверяй перед каждым merge/cleanup.
 
 ## Текущее состояние refs
@@ -10,20 +10,20 @@
 | Ветка | HEAD на момент проверки | Назначение | Статус |
 |---|---|---|---|
 | main | Проверять live через GitHub refs перед действием | Каноническая ветка проектов | active / canonical |
-| organizer-sync-convergence-0.6.1 | 7bc63594f258cc5ef6213d7422edd404392d2647 | Крупная веха Organizer v0.6.1 | active / PR #30 open |
+| organizer-sync-convergence-0.6.1 | f204838fbc89a9f55f3c4f21193074d5efc87711 | Крупная веха Organizer v0.6.1 | active / PR #30 open; 38 ahead / 0 behind на момент среза |
 
 ## Активный PR
 
 | PR | Проект / задача | Статус |
 |---|---|---|
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — исправления межвкладочной синхронизации и завершение workflow-вехи | Open; branch organizer-sync-convergence-0.6.1; head 7bc6359 |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — исправления межвкладочной синхронизации и завершение workflow-вехи | Open; branch organizer-sync-convergence-0.6.1; head f204838 |
 
 Состояние GitHub API на момент проверки:
-- PR #30 открыт, не merged; PR metadata всё ещё ссылались на старый base SHA 25250a512adc976480045eaf3fcd49a1c2806b7f. На срезе compare merge-base был aa45d7d83ce3eadd659cebf64f497c4dc96a93ec. Diff относительно актуального main — 11 файлов только Organizer. Точные ahead/behind и mergeability не фиксировать как постоянные значения: проверять live непосредственно перед интеграцией.
-- PR #30 описывает работу в крупной вехе и прямо фиксирует распоряжение владельца не проводить промежуточное независимое AI-review до завершения вехи и отдельного поручения.
-- Точный CI [#49186540637](https://github.com/SarvasGD/Projects/actions/runs/49186540637) завершился success на HEAD 7bc63594f258cc5ef6213d7422edd404392d2647.
-- Перед интеграцией требуется сверить live compare/changed files, обновить ветку от актуального main и повторить CI на новом HEAD. Не использовать устаревший PR files list как единственный diff, если base metadata рассинхронизирована.
-
+- PR #30 открыт, не merged; base `main` = `20d9023509fb571442212c990d075df4a2466b09`, head = `f204838fbc89a9f55f3c4f21193074d5efc87711`.
+- Compare: 38 commits ahead / 0 behind; diff — 11 файлов, все в `Google-Search-AI-Chat-Organizer/`; GitHub сообщает `mergeable: true`.
+- Ветку синхронизировали обычными двухродительскими merge-коммитами, без force update: сначала актуальный main, затем документальные коммиты в проекте. Последний HEAD после code-unchanged documentation sync — `f204838...`.
+- Push CI [#49555937926](https://github.com/SarvasGD/Projects/actions/runs/49555937926) и PR CI [#49555950163](https://github.com/SarvasGD/Projects/actions/runs/49555950163) завершились success на точном HEAD `f204838...`: Manifest V3, JS syntax, DOM smoke tests и Playwright Chromium.
+- Перед интеграцией всё равно перепроверить live refs/compare/mergeability и CI: общая `main` может продвигаться параллельно с работой над проектами.
 ## Завершённые ветки Organizer
 
 | Ветка | Последний HEAD | Результат |
