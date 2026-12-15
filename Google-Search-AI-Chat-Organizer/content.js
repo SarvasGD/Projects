@@ -2202,28 +2202,39 @@
       scroller.style.scrollBehavior="auto";
       scroller.scrollTop=Math.min(progress.initialScrollTop,maxTop);
     };
-    restoreScroll();
-    if (typeof window.__GSACO_TEST__ === "object") {
-      window.__GSACO_TEST__.lastPrimingSummary={
-        stable,steps:progress.steps,rows:progress.rows.size,
-        expectedCount:progress.expectedCount,initialCandidateCount:progress.initialCandidateCount,
-        stableSteps:progress.stableSteps
-      };
-    }
-    if (stable) completedSnapshots.set(scroller,{
-      rows:Array.from(progress.rows.values()),
-      unclassifiedCount:progress.hasUnclassified?1:0,
-      excludedSearchCount:progress.excludedSearchCount||0
-    });
-    else primedScrollers.delete(scroller);
-    activePriming=null;
-    primingProgress=null;
-    syncLauncher(lastScan);
+    // Restoring scroll can replace virtualized rows. Let MutationObserver consume
+    // those expected DOM changes before publishing the completed full-history snapshot.
     window.setTimeout(()=>{
+      if (!scroller.isConnected) {
+        primedScrollers.delete(scroller);
+        activePriming=null;
+        primingProgress=null;
+        syncLauncher(lastScan);
+        scheduleScan();
+        return;
+      }
       restoreScroll();
       scroller.style.scrollBehavior=originalBehavior;
+      window.setTimeout(()=>{
+        if (stable && scroller.isConnected) completedSnapshots.set(scroller,{
+          rows:Array.from(progress.rows.values()),
+          unclassifiedCount:progress.hasUnclassified?1:0,
+          excludedSearchCount:progress.excludedSearchCount||0
+        });
+        else primedScrollers.delete(scroller);
+        if (typeof window.__GSACO_TEST__ === "object") {
+          window.__GSACO_TEST__.lastPrimingSummary={
+            stable:stable&&scroller.isConnected,steps:progress.steps,rows:progress.rows.size,
+            expectedCount:progress.expectedCount,initialCandidateCount:progress.initialCandidateCount,
+            stableSteps:progress.stableSteps
+          };
+        }
+        activePriming=null;
+        primingProgress=null;
+        syncLauncher(lastScan);
+        scheduleScan();
+      },0);
     },0);
-    scheduleScan();
   }
 
   function getHistoryPrimingStepLimit(progress,scroller,heading) {

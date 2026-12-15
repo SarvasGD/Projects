@@ -255,12 +255,9 @@ test("lazy history priming continues beyond 120 viewport steps when aria-setsize
   const {w,T}=await boot({titles,expectedCount});
   const scroller=w.document.getElementById("scroller");
   const inner=w.document.getElementById("history-inner");
-  let top=Number(scroller.scrollTop)||0,batch=1;
-  Object.defineProperty(scroller,"scrollHeight",{get(){return 100000;},configurable:true});
-  Object.defineProperty(scroller,"clientHeight",{get(){return 780;},configurable:true});
-  Object.defineProperty(scroller,"scrollTop",{get(){return top;},set(value){
-    top=value;
-    const start=batch*pageSize;
+  const initialTop=Number(scroller.scrollTop)||0;
+  let top=initialTop,batch=1,maxBatch=1;
+  const renderBatch=(start)=>{
     inner.querySelectorAll("button[data-thread-id]").forEach(node=>node.remove());
     for(let i=0;i<pageSize&&start+i<expectedCount;i+=1){
       const id=start+i;
@@ -271,19 +268,34 @@ test("lazy history priming continues beyond 120 viewport steps when aria-setsize
       row.textContent="Large chat "+id;
       inner.appendChild(row);
     }
+  };
+  Object.defineProperty(scroller,"scrollHeight",{get(){return 100000;},configurable:true});
+  Object.defineProperty(scroller,"clientHeight",{get(){return 780;},configurable:true});
+  Object.defineProperty(scroller,"scrollTop",{get(){return top;},set(value){
+    const previousTop=top;
+    top=value;
+    if(value<previousTop){
+      // Returning to the original viewport re-mounts the first virtualized page.
+      renderBatch(0);
+      batch=1;
+      return;
+    }
+    renderBatch(batch*pageSize);
     batch+=1;
+    maxBatch=Math.max(maxBatch,batch);
   },configurable:true});
   T.setPrimingWaitForTest(0);
   await sleep(3000);
   const scan=T.scanHistory();
   const details=JSON.stringify({
-    batch,top,expectedCount:scroller.getAttribute("aria-setsize"),
+    batch,maxBatch,top,expectedCount:scroller.getAttribute("aria-setsize"),
     visibleRows:inner.querySelectorAll("button[data-thread-id]").length,
     summary:T.lastPrimingSummary
   });
   assert.equal(scan.complete,true,"a declared long history must not be marked partial at the former 120-step ceiling: "+details);
   assert.ok(scan.rows.length>=expectedCount,"all declared stable IDs must be accumulated across virtualized pages: "+details);
-  assert.ok(batch>120,"the fixture must force more than 120 scroll steps: "+details);
+  assert.ok(maxBatch>120,"the fixture must force more than 120 scroll steps: "+details);
+  assert.ok(T.lastPrimingSummary&&T.lastPrimingSummary.steps>120,"the full snapshot must be collected after more than 120 priming steps: "+details);
 });
 
 test("legacy title-only data is retained but hidden from the organizer",async()=>{
