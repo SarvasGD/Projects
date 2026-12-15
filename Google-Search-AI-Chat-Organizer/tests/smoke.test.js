@@ -86,7 +86,7 @@ async function boot(opts = {}) {
     removeListener:(listener)=>{const index=storageBus.listeners.indexOf(listener);if(index>=0)storageBus.listeners.splice(index,1);}
   } } };
   w.eval(PATCH);
-  w.__GSACO_TEST__ = {};
+  w.__GSACO_TEST__ = { skipPriming: !!opts.skipPriming };
   w.eval(CODE);
   await w.__GSACO_TEST__.loaded;
   return { w, T:w.__GSACO_TEST__, saved, setStorageSetHandler:(handler)=>{storageSetHandler=handler;}, dispatchStorageChanges:(changes,area="local")=>storageBus.listeners.slice().forEach(listener=>listener(changes,area)) };
@@ -1096,7 +1096,8 @@ test("history importer completes a stable-ID transcript end-to-end and persists 
 test("history importer processes multiple stable-ID chats sequentially through native navigation",async()=>{
   const {w,T,saved}=await boot({
     titles:["First conversation","Second conversation"],
-    url:"https://www.google.com/search?udm=50&mtid=thread-0"
+    url:"https://www.google.com/search?udm=50&mtid=thread-0",
+    skipPriming:true
   });
   const main=w.document.querySelector("main");
   const firstHtml=[
@@ -1122,7 +1123,6 @@ test("history importer processes multiple stable-ID chats sequentially through n
   scan.complete=true;
   scan.unclassifiedCount=0;
   T.setImportScanForTest(scan);
-  T.setImportPrimingForTest();
 
   const started=await T.startHistoryImport();
   assert.equal(started.started,true);

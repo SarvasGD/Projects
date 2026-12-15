@@ -2313,6 +2313,7 @@
   }
 
   function startPriming(scan) {
+    if (typeof window.__GSACO_TEST__ === "object" && window.__GSACO_TEST__.skipPriming) return;
     const scroller = scan.scroller;
     if (!scroller || primedScrollers.has(scroller) || completedSnapshots.has(scroller) || activePriming) return;
     primedScrollers.add(scroller);
