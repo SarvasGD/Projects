@@ -1,6 +1,6 @@
 # Stage 19 — Shared 2D/3D Board and Final MVP Integration
 
-**Статус:** реализация добавлена в main (14.12.2026).  
+**Статус:** реализация интегрирована в main (14.12.2026); headless-контракты проходят. Полная runtime-проверка Stage19 и приёмка MVP не завершены.  
 **Scope:** shared board presentation, both board screens, user renderer preference and 3D camera input. Game rules and offline-first model ownership remain unchanged.
 
 ## Реализовано
@@ -28,6 +28,13 @@ TestRunner.gd --stage19-only contains contracts for:
 
 CI found and corrected the Node3D viewport/ConeMesh API mismatches, BoardContainer autoload compilation, and an empty duplicate BoardGeometry node shadowing the populated geometry in the same frame. Stage18/19 runtime checks now run after the SceneTree has completed initialization, ensuring newly added views have entered the tree and executed _ready() before their visual state is asserted. Focused runner checks explicitly fail when renderer scripts cannot instantiate. Visual acceptance through Phase 1, merge, Phase 2, export, and stable 60 FPS in GL Compatibility remains separate from headless CI. TestRunner remains command-line only; there are no TestRunner controls embedded in game scenes.
 
-## Remaining platform verification
+## Что действительно подтверждено и что ещё нет
 
-The final Godot 4.7.2 CI run confirms import/parse, Stage17 13/0, Stage18 8/0, Stage19 14/0 and full regression through Stage14 421/0. Shutdown cleanup was tightened for BoardView3D viewport callbacks/tweens, EventBus callables are now retained through disconnect, and the procedural audio generator is skipped in headless mode. Headless checks do not replace the final in-engine visual smoke / GL Compatibility performance acceptance, which must be run with the project renderer on a target machine.
+Последний Godot 4.7.2 CI подтверждает импорт/разбор проекта, Stage17 13/0, Stage18 8/0, Stage19 14/0 и регрессию 421/0. Это headless-проверки. Текущий workflow **не выполняет экспорт** ни одного из трёх профилей из export_presets.cfg и не запускает готовую игру. Следовательно, пока не подтверждены: создание пригодных Windows/Web/Android-артефактов, запуск этих артефактов, работа реального рендера и ввода, полный путь от меню до завершённой партии, сохранение/повторная загрузка в запущенной игре и FPS/RAM на целевых устройствах.
+
+Оригинальный критерий Stage19 — запустить игру, переключить 2D/3D в Фазе 1, завершить стыковку, вернуться в 2D и довести партию до конца — **фактически ещё не выполнен**. Реализация Stage19 есть в main, но этот критерий нельзя считать пройденным только по focused runner.
+
+## Обязательные заключительные этапы
+
+- **Stage20 — внутренний AI QA и стабилизация:** ИИ проверяет требования и весь критический пользовательский путь, настраивает/выполняет экспорты Windows, Web и Android, запускает каждую доступную целевую сборку в соответствующей среде, проверяет меню, профили, конструктор, тренировку, осаду, Фазу 1, стыковку, Фазу 2, полное завершение партии, переключение 2D/3D, камеру, звук, сохранение, адаптивность и ввод. Анализирует ошибки/логи/производительность/ресурсы, исправляет подтверждённые дефекты, выполняет уместный рефакторинг и повторяет регрессию. Недоступные платформы и причины фиксируются отдельно; headless CI не подменяет runtime.
+- **Stage21 — пользовательская приёмка:** только после Stage20 ИИ выдаёт одну конкретную инструкцию с готовыми артефактами/ссылками, целевыми устройствами, шагами и ожидаемыми результатами. Пользователь выполняет оставшиеся невоспроизводимые ИИ проверки. Любой подтверждённый дефект возвращается в Stage20; Owner accepted ставится только после явного подтверждения владельца.
