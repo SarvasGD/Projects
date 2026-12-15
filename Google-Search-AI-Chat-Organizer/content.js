@@ -11,6 +11,8 @@
   const BACKUP_FORMAT_VERSION = 2;
   const MAX_DEPTH = 4;
   const MAX_INDEX_TEXT = 100000;
+  // Match the history scanner's bounded aria-setsize range; never truncate a persisted job at 20k.
+  const MAX_IMPORT_ITEMS = 100000;
   const HOST_Z_INDEX = 2147483000;
   const FOLDER_COLORS = ["#4285F4", "#34A853", "#FBBC04", "#EA4335", "#A142F4", "#00ACC1", "#F4511E", "#8D6E63"];
   const RECENT_LABEL = /^(recent|recent chats|recent searches|недавние|недавнее|récents|recientes|zuletzt|最近|最近の会話|최근|son aramalar)(?: *[0-9]+)?$/i;
@@ -299,8 +301,40 @@
     };
   }
 
+  function chatItemTieBreakSignature(item) {
+    // updatedAt is a millisecond timestamp. Two tabs can legitimately write
+    // different snapshots in the same millisecond, so resolve timestamp ties
+    // from normalized record content instead of each tab preferring itself.
+    return JSON.stringify([
+      // On an equal timestamp, prefer a record that is still visible and has
+      // no pending deletion. A stale/contending tab must not hide a confirmed
+      // local chat merely because the remaining fields sort differently.
+      !item.missing,
+      !item.missingPending,
+      typeof item.title === "string" ? item.title : "",
+      typeof item.text === "string" ? item.text : "",
+      !!item.textTruncated,
+      typeof item.url === "string" ? item.url : "",
+      typeof item.threadId === "string" ? item.threadId : "",
+      Number.isFinite(item.order) ? item.order : null,
+      !!item.missing,
+      !!item.missingPending,
+      Number(item.missingScanCount) || 0,
+      Number(item.missingSince) || 0,
+      typeof item.missingLastObservationId === "string" ? item.missingLastObservationId : "",
+      Number(item.googleMissingAt) || 0,
+      Number.isInteger(item.userMessageCount) ? item.userMessageCount : null,
+      typeof item.countSource === "string" ? item.countSource : "unknown",
+      typeof item.classification === "string" ? item.classification : "unknown"
+    ]);
+  }
+
   function mergeChatItems(a, b) {
-    const first = (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a;
+    const aUpdatedAt = Number(a.updatedAt) || 0;
+    const bUpdatedAt = Number(b.updatedAt) || 0;
+    const sameTimestampWinner = aUpdatedAt === bUpdatedAt &&
+      chatItemTieBreakSignature(b) > chatItemTieBreakSignature(a);
+    const first = bUpdatedAt > aUpdatedAt || sameTimestampWinner ? b : a;
     const other = first === a ? b : a;
     const useFirstText=typeof first.text==="string"&&first.text.length>0;
     return Object.assign({}, other, first, {
@@ -390,7 +424,11 @@
     }
     if (changes[IMPORT_KEY]) {
       const incoming=normalizeImportJob(changes[IMPORT_KEY].newValue);
-      if (JSON.stringify(incoming)!==JSON.stringify(importJob)) {
+      // storage.onChanged also fires in the writing tab. Normalize both values
+      // before comparison so object insertion order cannot make our own write
+      // look like a remote job mutation and cancel the freshly scheduled step.
+      const current=normalizeImportJob(importJob);
+      if (JSON.stringify(incoming)!==JSON.stringify(current)) {
         importGeneration+=1;
         if (importTimer) {window.clearTimeout(importTimer);importTimer=null;}
         importJob=incoming;
@@ -661,16 +699,16 @@
 
   function normalizeImportJob(value) {
     if (!value || typeof value!=="object" || Array.isArray(value) || value.schemaVersion!==1) return null;
-    const queue=Array.isArray(value.queue)?value.queue.filter(key=>typeof key==="string"&&isStableChatKey(key)).slice(0,20000):[];
+    const queue=Array.isArray(value.queue)?value.queue.filter(key=>typeof key==="string"&&isStableChatKey(key)).slice(0,MAX_IMPORT_ITEMS):[];
     const processed=Array.isArray(value.processed)?value.processed.filter(item=>
       item&&typeof item==="object"&&typeof item.key==="string"&&isStableChatKey(item.key)
-    ).slice(0,20000):[];
+    ).slice(0,MAX_IMPORT_ITEMS):[];
     const failed=Array.isArray(value.failed)?value.failed.filter(item=>
       item&&typeof item==="object"&&typeof item.key==="string"&&isStableChatKey(item.key)
-    ).slice(0,20000):[];
+    ).slice(0,MAX_IMPORT_ITEMS):[];
     const positions={};
     if (value.positions&&typeof value.positions==="object") {
-      Object.keys(value.positions).slice(0,20000).forEach(key=>{
+      Object.keys(value.positions).slice(0,MAX_IMPORT_ITEMS).forEach(key=>{
         const position=Number(value.positions[key]);
         if (isStableChatKey(key)&&Number.isInteger(position)&&position>0) positions[key]=position;
       });
@@ -2234,7 +2272,7 @@
     if (!root) return 0;
     const nodes = [root,...Array.from(root.querySelectorAll("[aria-setsize]"))];
     const sizes = nodes.map(node => Number(node.getAttribute && node.getAttribute("aria-setsize")))
-      .filter(value => Number.isInteger(value) && value>0 && value<100000);
+      .filter(value => Number.isInteger(value) && value>0 && value<=MAX_IMPORT_ITEMS);
     return sizes.length ? Math.max(...sizes) : 0;
   }
 
