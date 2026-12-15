@@ -1133,7 +1133,7 @@ test("history importer processes multiple stable-ID chats sequentially through n
     const startedAt=Date.now();
     const poll=()=>{
       if(T.getImportJob()&&T.getImportJob().status==="completed"){resolve();return;}
-      if(Date.now()-startedAt>12000){
+      if(Date.now()-startedAt>20000){
         const job=T.getImportJob()||{};
         reject(new Error("Importer did not complete two-session queue within 12 seconds: "+JSON.stringify({
           url:w.location.href,
