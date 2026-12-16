@@ -30,6 +30,7 @@ async function waitForOrganizer(page, expectedDisplay) {
   try {
     context = await chromium.launchPersistentContext(profilePath, {
       headless: false,
+      acceptDownloads: true,
       viewport: { width: 1280, height: 900 },
       locale: "ru-RU",
       args: [
@@ -91,6 +92,51 @@ async function waitForOrganizer(page, expectedDisplay) {
       { title: "Ещё один диалог", key: "id:123" }
     ], "opened session must update the existing history row, not create a duplicate");
 
+    // Exercise MVP organization/search/export flows against the actual MV3 UI in Chromium.
+    const host = page.locator("#google-search-ai-chat-organizer");
+    const folderDialogPromise = page.waitForEvent("dialog").then(async (dialog) => {
+      assert.equal(dialog.type(), "prompt");
+      await dialog.accept("MVP Work");
+      return dialog;
+    });
+    await host.locator('button[aria-label="Создать папку верхнего уровня"]').click();
+    await folderDialogPromise;
+
+    const folder = host.locator("details.folder").filter({ hasText: "MVP Work" }).first();
+    await folder.waitFor({ state: "attached", timeout: 5000 });
+    await host.evaluate((root) => {
+      const shadow = root.shadowRoot;
+      const source = shadow.querySelector('a[data-chat-key="id:thread-101"]');
+      const target = Array.from(shadow.querySelectorAll("details.folder"))
+        .find(node => node.querySelector(":scope > summary .folder-name")?.textContent === "MVP Work");
+      if (!source || !target) throw new Error("Chat drag source or folder drop target is missing");
+      const transfer = new DataTransfer();
+      source.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      target.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    });
+    await folder.locator('a[data-chat-key="id:thread-101"]').waitFor({ state: "attached", timeout: 5000 });
+
+    const search = host.locator('input[aria-label="Поиск по AI-чатам"]');
+    await search.fill("Уточняющий вопрос пользователя");
+    await page.waitForFunction(() => {
+      const root = document.querySelector("#google-search-ai-chat-organizer")?.shadowRoot;
+      const links = root ? Array.from(root.querySelectorAll("a.chat-link")) : [];
+      return links.length === 1 && links[0].dataset.chatKey === "id:thread-101";
+    }, { timeout: 5000 });
+    await search.fill("");
+
+    const downloadPromise = page.waitForEvent("download");
+    await host.evaluate((root) => {
+      const shadow = root.shadowRoot;
+      const row = Array.from(shadow.querySelectorAll(".chat-row"))
+        .find(node => node.querySelector('a[data-chat-key="id:thread-101"]'));
+      const button = row && row.querySelector('button[aria-label="Экспортировать в Markdown"]');
+      if (!button) throw new Error("Markdown export action is missing from the chat row");
+      button.click();
+    });
+    const markdownDownload = await downloadPromise;
+    assert.ok(markdownDownload.suggestedFilename().endsWith(".md"), "the export action must download a Markdown file");
 
     const nativeVisibility = await page.locator("#history-region").evaluate((node) => getComputedStyle(node).visibility);
     assert.equal(nativeVisibility, "hidden", "native history is hidden only after the stable-ID scan");
@@ -173,7 +219,7 @@ async function waitForOrganizer(page, expectedDisplay) {
     await ordinaryPage.close();
 
     if (browserErrors.length) throw new Error("Browser page errors: " + browserErrors.join(" | "));
-    console.log("Playwright extension smoke tests passed: mtid identity, explicit DOM ID, user-turn count, filter, external sync, collapse/restore and q-only fallback.");
+    console.log("Playwright extension smoke tests passed: identity, user-turn count, folder creation/drag-drop, full-text search, Markdown download, filter, external sync, collapse/restore and q-only fallback.");
   } catch (error) {
     console.error(error.stack || error);
     process.exitCode = 1;
