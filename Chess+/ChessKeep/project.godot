@@ -8,7 +8,6 @@ config/features=PackedStringArray("4.0", "GL Compatibility")
 run/main_scene="res://src/ui/MainMenu.tscn"
 
 [autoload]
-EventBus="*res://src/core/EventBus.gd"
 ProfileManager="*res://src/storage/ProfileManager.gd"
 SoundManager="*res://src/visual/SoundManager.gd"
 

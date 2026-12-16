@@ -85,7 +85,6 @@ func _start_setup(color: String, limit: int, moves: Array[String] = []) -> bool:
 	selected_piece_id = ""
 	selected_moves.clear()
 	board_container.set_board_state(setup_engine.board_model, active_color, false, "", [])
-	EventBus.board_changed.emit()
 	_refresh_tempo()
 	_refresh_slots()
 	return true
@@ -119,7 +118,6 @@ func _refresh_board() -> void:
 		selected_piece_id,
 		selected_moves
 	)
-	EventBus.board_changed.emit()
 
 
 func _refresh_tempo() -> void:

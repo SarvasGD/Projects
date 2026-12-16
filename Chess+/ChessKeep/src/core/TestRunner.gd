@@ -179,7 +179,7 @@ func _finish_stage15_tests() -> void:
 
 
 func _run_stage19_tests() -> void:
-	_test_stage19_board_container_contracts()
+	await _test_stage19_board_container_contracts()
 	await process_frame
 	_finish_stage19_tests()
 
@@ -333,12 +333,26 @@ func _test_stage19_board_container_contracts() -> void:
 		and board_container.get_2d_view().visible,
 		"Switching back to 2D preserves the same board state."
 	)
-	var event_bus: Node = root.get_node_or_null("EventBus")
 	_expect(
-		event_bus != null
-		and event_bus.is_connected("board_changed", board_container._on_board_changed)
-		and event_bus.is_connected("piece_moved", board_container._on_piece_moved),
-		"BoardContainer subscribes to global board and move events."
+		str(ProjectSettings.get_setting("autoload/EventBus", "")).is_empty()
+		and root.get_node_or_null("EventBus") == null,
+		"Board presentation no longer depends on a global EventBus autoload."
+	)
+	var animation_piece = board.get_piece_at(Vector2i(0, 1))
+	var animation_moves: Array[Dictionary] = []
+	if animation_piece != null:
+		animation_moves.append({
+			"id": str(animation_piece.id),
+			"from": Vector2i(0, 1),
+			"to": Vector2i(0, 2)
+		})
+	board_container.animate_piece_moves(animation_moves)
+	await process_frame
+	_expect(
+		animation_piece != null
+		and board_container.get_2d_view()._animated_moves.size() == 1
+		and board_container.get_3d_view()._piece_animation_tween != null,
+		"BoardContainer forwards one deferred move batch directly to both renderers."
 	)
 	board_container.get_3d_view().reset_camera()
 	_expect(

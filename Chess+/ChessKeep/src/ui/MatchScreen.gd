@@ -916,7 +916,6 @@ func _refresh_view() -> void:
 		board_container.set_battle_overlays(last_from, last_to, checked_king)
 	else:
 		board_container.set_battle_overlays(Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(-1, -1))
-	EventBus.board_changed.emit()
 
 
 func _on_color_selected(index: int) -> void:

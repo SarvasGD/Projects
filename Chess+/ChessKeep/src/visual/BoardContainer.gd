@@ -28,26 +28,21 @@ var _last_move_to: Vector2i = Vector2i(-1, -1)
 var _checked_king_position: Vector2i = Vector2i(-1, -1)
 var _view_mode: String = "2d"
 var _has_board_state: bool = false
-var _pending_event_moves: Array[Dictionary] = []
-var _event_flush_scheduled: bool = false
-var _event_bus: Node
+var _pending_piece_moves: Array[Dictionary] = []
+var _piece_move_flush_scheduled: bool = false
 var _profile_manager: Node
-var _event_bus_callbacks: Dictionary = {}
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(280.0, 332.0)
-	_event_bus = get_node_or_null("/root/EventBus")
 	_profile_manager = get_node_or_null("/root/ProfileManager")
 	_build_views()
 	_build_toolbar()
-	_connect_event_bus()
 	_set_view_mode(_get_saved_view_mode(), false)
 
 
 func _exit_tree() -> void:
-	_disconnect_event_bus()
-	_pending_event_moves.clear()
+	_pending_piece_moves.clear()
 
 
 func _build_views() -> void:
@@ -117,33 +112,6 @@ func _build_toolbar() -> void:
 	_camera_reset_button.tooltip_text = "Вернуть исходный изометрический ракурс."
 	_camera_reset_button.pressed.connect(_on_camera_reset_pressed)
 	row.add_child(_camera_reset_button)
-
-
-func _connect_event_bus() -> void:
-	if _event_bus == null:
-		return
-	_event_bus_callbacks = {
-		"board_reset": Callable(self, "_on_board_reset"),
-		"board_changed": Callable(self, "_on_board_changed"),
-		"piece_moved": Callable(self, "_on_piece_moved"),
-		"piece_added": Callable(self, "_on_piece_changed"),
-		"piece_removed": Callable(self, "_on_piece_changed"),
-		"terrain_changed": Callable(self, "_on_terrain_changed")
-	}
-	for signal_name in _event_bus_callbacks:
-		var callback: Callable = _event_bus_callbacks[signal_name]
-		if not _event_bus.is_connected(signal_name, callback):
-			_event_bus.connect(signal_name, callback)
-
-
-func _disconnect_event_bus() -> void:
-	if _event_bus == null:
-		return
-	for signal_name in _event_bus_callbacks:
-		var callback: Callable = _event_bus_callbacks[signal_name]
-		if _event_bus.is_connected(signal_name, callback):
-			_event_bus.disconnect(signal_name, callback)
-	_event_bus_callbacks.clear()
 
 
 func set_board_state(
@@ -288,61 +256,38 @@ func animate_fog_reveal(duration: float = 0.86) -> void:
 		_view_3d.animate_fog_reveal(duration)
 
 
-## Move notifications are published through EventBus; both views consume the same batch.
+## Defer one move batch until the controller finishes refreshing the shared board state.
 func animate_piece_moves(moves: Array[Dictionary]) -> void:
+	if _board_model == null:
+		return
 	for move in moves:
 		var piece_id: String = str(move.get("id", ""))
 		var from_value: Variant = move.get("from", null)
 		var to_value: Variant = move.get("to", null)
 		if piece_id.is_empty() or not (from_value is Vector2i) or not (to_value is Vector2i):
 			continue
-		if _event_bus != null:
-			_event_bus.emit_signal("piece_moved", piece_id, from_value, to_value)
+		var piece = _board_model.get_piece(piece_id)
+		if piece == null:
+			continue
+		_pending_piece_moves.append({
+			"id": piece_id,
+			"from": from_value,
+			"to": to_value,
+			"type_id": piece.type_id,
+			"color": piece.color
+		})
+	if not _pending_piece_moves.is_empty() and not _piece_move_flush_scheduled:
+		_piece_move_flush_scheduled = true
+		call_deferred("_flush_pending_piece_moves")
 
 
-func _on_board_reset() -> void:
-	_pending_event_moves.clear()
-	clear_tactical_annotations()
-	_apply_state()
-
-
-func _on_board_changed() -> void:
-	_apply_state()
-
-
-func _on_piece_changed(_piece_id: String) -> void:
-	_apply_state()
-
-
-func _on_terrain_changed(_position: Vector2i, _terrain_id: String) -> void:
-	_apply_state()
-
-
-func _on_piece_moved(piece_id: String, from_position: Vector2i, to_position: Vector2i) -> void:
-	if _board_model == null:
+func _flush_pending_piece_moves() -> void:
+	_piece_move_flush_scheduled = false
+	if _board_model == null or _pending_piece_moves.is_empty():
+		_pending_piece_moves.clear()
 		return
-	var piece = _board_model.get_piece(piece_id)
-	if piece == null:
-		return
-	_pending_event_moves.append({
-		"id": piece_id,
-		"from": from_position,
-		"to": to_position,
-		"type_id": piece.type_id,
-		"color": piece.color
-	})
-	if not _event_flush_scheduled:
-		_event_flush_scheduled = true
-		call_deferred("_flush_event_piece_moves")
-
-
-func _flush_event_piece_moves() -> void:
-	_event_flush_scheduled = false
-	if _board_model == null or _pending_event_moves.is_empty():
-		_pending_event_moves.clear()
-		return
-	var moves: Array[Dictionary] = _pending_event_moves.duplicate(true)
-	_pending_event_moves.clear()
+	var moves: Array[Dictionary] = _pending_piece_moves.duplicate(true)
+	_pending_piece_moves.clear()
 	_apply_state()
 	_view_2d.animate_piece_moves(moves)
 	_view_3d.animate_piece_moves(moves)
