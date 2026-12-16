@@ -4,6 +4,7 @@ extends Control
 
 const MatchScreenPath: String = "res://src/ui/MatchScreen.tscn"
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
+const MatchLaunchRequestScript = preload("res://src/core/MatchLaunchRequest.gd")
 
 var player_color_option: OptionButton
 var player_moves_slider: HSlider
@@ -21,30 +22,6 @@ var _color_row: BoxContainer
 var _actions_row: BoxContainer
 
 
-static func normalize_match_settings(settings: Dictionary) -> Dictionary:
-	var player_color: String = str(settings.get("player_color", "w"))
-	var player_moves: int = int(settings.get("player_moves_limit", 20))
-	var ai_moves: int = int(settings.get("ai_moves_limit", 16))
-	var ai_rating: int = int(settings.get("ai_rating", 1200))
-	if player_color != "w" and player_color != "b":
-		return {"ok": false, "error": "Выберите цвет игрока."}
-	if player_moves < Constants.MIN_HANDICAP_MOVES or player_moves > Constants.MAX_SANDBOX_MOVES:
-		return {"ok": false, "error": "Лимит игрока должен быть в диапазоне 4–54."}
-	if ai_moves < Constants.MIN_HANDICAP_MOVES or ai_moves > Constants.MAX_COMPETITIVE_MOVES:
-		return {"ok": false, "error": "Лимит ИИ должен быть в диапазоне 4–36."}
-	if ai_rating < 600 or ai_rating > 2400 or ai_rating % 100 != 0:
-		return {"ok": false, "error": "Рейтинг ИИ должен быть от 600 до 2400 с шагом 100."}
-	return {
-		"ok": true,
-		"config": {
-			"player_color": player_color,
-			"player_moves_limit": player_moves,
-			"ai_moves_limit": ai_moves,
-			"ai_rating": ai_rating,
-			"scout_mode": bool(settings.get("scout_mode", false)),
-			"show_fire_lanes": bool(settings.get("show_fire_lanes", false))
-		}
-	}
 
 
 func _ready() -> void:
@@ -219,9 +196,14 @@ func _start_training() -> void:
 		"scout_mode": scout_check.button_pressed,
 		"show_fire_lanes": fire_lanes_check.button_pressed
 	}
-	var normalized: Dictionary = normalize_match_settings(settings)
-	if not bool(normalized.get("ok", false)):
-		status_label.text = str(normalized.get("error", "Проверьте настройки матча."))
+	var request = MatchLaunchRequestScript.new()
+	var validation_error: String = request.configure_training(settings)
+	if not validation_error.is_empty():
+		status_label.text = validation_error
 		return
-	get_tree().root.set_meta("chess_keep_training_config", normalized["config"])
-	get_tree().change_scene_to_file(MatchScreenPath)
+	var root: Window = get_tree().root
+	root.set_meta(MatchLaunchRequestScript.ROOT_META_KEY, request)
+	var error: Error = get_tree().change_scene_to_file(MatchScreenPath)
+	if error != OK:
+		root.remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
+		status_label.text = "Не удалось открыть тренировочный матч: %s." % error

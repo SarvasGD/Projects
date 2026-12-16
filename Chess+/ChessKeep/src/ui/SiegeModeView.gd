@@ -6,6 +6,7 @@ const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
+const MatchLaunchRequestScript = preload("res://src/core/MatchLaunchRequest.gd")
 
 var deck_storage
 var siege_storage
@@ -360,18 +361,20 @@ func _add_target_card(target: Dictionary) -> void:
 
 
 func _start_raid(target: Dictionary) -> void:
-	if str(target.get("source", "")) != "local_ai" or str(target.get("id", "")).is_empty():
-		raid_status.text = "Выбрана некорректная цель."
+	var request = MatchLaunchRequestScript.new()
+	var validation_error: String = request.configure_siege(
+		target,
+		current_limit,
+		scout_check.button_pressed
+	)
+	if not validation_error.is_empty():
+		raid_status.text = validation_error
 		return
 	var root: Window = get_tree().root
-	root.set_meta("chess_keep_siege_config", {
-		"target": target.duplicate(true),
-		"player_moves_limit": current_limit,
-		"scout_mode": scout_check.button_pressed
-	})
+	root.set_meta(MatchLaunchRequestScript.ROOT_META_KEY, request)
 	var error: Error = get_tree().change_scene_to_file("res://src/ui/MatchScreen.tscn")
 	if error != OK:
-		root.remove_meta("chess_keep_siege_config")
+		root.remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
 		raid_status.text = "Не удалось открыть экран штурма: %s." % error
 
 

@@ -1,6 +1,7 @@
 extends Control
 
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
+const MatchLaunchRequestScript = preload("res://src/core/MatchLaunchRequest.gd")
 
 ## Entry point for the Phase 1 setup screen and local Hotseat flow.
 
@@ -119,13 +120,26 @@ func _victory_word(count: int) -> String:
 
 
 func _on_start_pressed() -> void:
-	get_tree().root.set_meta("chess_keep_hotseat", false)
-	get_tree().change_scene_to_file("res://src/ui/MatchScreen.tscn")
+	_open_match(false)
 
 
 func _on_hotseat_pressed() -> void:
-	get_tree().root.set_meta("chess_keep_hotseat", true)
-	get_tree().change_scene_to_file("res://src/ui/MatchScreen.tscn")
+	_open_match(true)
+
+
+func _open_match(hotseat: bool) -> void:
+	var request = MatchLaunchRequestScript.new()
+	request.mode = (
+		MatchLaunchRequestScript.Mode.HOTSEAT
+		if hotseat
+		else MatchLaunchRequestScript.Mode.STANDARD
+	)
+	var root: Window = get_tree().root
+	root.set_meta(MatchLaunchRequestScript.ROOT_META_KEY, request)
+	var error: Error = get_tree().change_scene_to_file("res://src/ui/MatchScreen.tscn")
+	if error != OK:
+		root.remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
+		push_error("MainMenu: could not open MatchScreen (%s)." % error)
 
 func _on_deck_builder_pressed() -> void:
 	get_tree().change_scene_to_file("res://src/ui/DeckBuilderView.tscn")

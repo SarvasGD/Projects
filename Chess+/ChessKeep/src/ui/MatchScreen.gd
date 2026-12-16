@@ -1,6 +1,7 @@
 extends Control
 
 const MatchConfigScript = preload("res://src/core/MatchConfig.gd")
+const MatchLaunchRequestScript = preload("res://src/core/MatchLaunchRequest.gd")
 const BoardModelScript = preload("res://src/core/BoardModel.gd")
 const SetupEngineScript = preload("res://src/core/SetupEngine.gd")
 const CollisionResolverScript = preload("res://src/core/CollisionResolver.gd")
@@ -9,7 +10,6 @@ const BattleEngineScript = preload("res://src/core/BattleEngine.gd")
 const ChessAIScript = preload("res://src/ai/ChessAI.gd")
 const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
-const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 
@@ -44,6 +44,7 @@ const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 @onready var handover_button: Button = $HandoverOverlay/CenterContainer/HandoverCard/HandoverContents/HandoverButton
 
 var match_config
+var launch_request
 var game_state_machine
 var collision_resolver
 var board_model
@@ -59,12 +60,10 @@ var ai_opponent_enabled: bool = false
 var ai_rating: int = 1200
 var ai_color: String = "b"
 var training_mode: bool = false
-var training_settings: Dictionary = {}
 var training_human_color: String = "w"
 var training_scout_mode: bool = false
 var training_show_fire_lanes: bool = false
 var siege_mode: bool = false
-var siege_settings: Dictionary = {}
 var siege_target: Dictionary = {}
 var siege_storage
 var siege_result_recorded: bool = false
@@ -132,68 +131,54 @@ func _ready() -> void:
 	ResponsiveLayoutScript.apply_touch_targets(self)
 
 	var root: Window = get_tree().root
-	training_mode = root.has_meta("chess_keep_training_config")
-	siege_mode = root.has_meta("chess_keep_siege_config") and not training_mode
+	var has_launch_request: bool = root.has_meta(MatchLaunchRequestScript.ROOT_META_KEY)
+	if has_launch_request:
+		var raw_request: Variant = root.get_meta(MatchLaunchRequestScript.ROOT_META_KEY)
+		root.remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
+		if not raw_request is MatchLaunchRequest:
+			status_label.text = "Конфигурация запуска матча имеет неверный тип."
+			return
+		launch_request = raw_request
+	else:
+		launch_request = MatchLaunchRequestScript.new()
+
+	var request_error: String = launch_request.get_validation_error()
+	if not request_error.is_empty():
+		status_label.text = request_error
+		return
+
+	training_mode = launch_request.mode == MatchLaunchRequestScript.Mode.TRAINING
+	siege_mode = launch_request.mode == MatchLaunchRequestScript.Mode.SIEGE
+	hotseat_mode = launch_request.mode == MatchLaunchRequestScript.Mode.HOTSEAT
+
 	if siege_mode:
-		var raw_siege: Variant = root.get_meta("chess_keep_siege_config")
-		root.remove_meta("chess_keep_siege_config")
-		if not raw_siege is Dictionary or not raw_siege.get("target", {}) is Dictionary:
-			status_label.text = "Настройки локального рейда повреждены."
-			return
-		siege_settings = raw_siege.duplicate(true)
-		siege_target = siege_settings.get("target", {}).duplicate(true)
-		var player_limit: int = int(siege_settings.get("player_moves_limit", 0))
-		var target_limit: int = int(siege_target.get("moves_limit", 0))
-		var target_rating: int = int(siege_target.get("rating", 0))
-		if (
-			str(siege_target.get("source", "")) != "local_ai"
-			or str(siege_target.get("id", "")).is_empty()
-			or player_limit < Constants.MIN_HANDICAP_MOVES
-			or player_limit > Constants.MAX_COMPETITIVE_MOVES
-			or target_limit < Constants.MIN_HANDICAP_MOVES
-			or target_limit > Constants.MAX_COMPETITIVE_MOVES
-			or target_rating < 600
-			or target_rating > 2400
-		):
-			status_label.text = "Выбранная AI-крепость содержит недопустимые параметры."
-			return
+		siege_target = launch_request.siege_target.duplicate(true)
 		ai_color = "b"
-		ai_rating = target_rating
+		ai_rating = launch_request.ai_rating
 		ai_opponent_enabled = true
-		training_scout_mode = bool(siege_settings.get("scout_mode", false))
-		match_config.set_moves_limit_for("w", player_limit)
-		match_config.set_moves_limit_for("b", target_limit)
-		match_config.is_defender_visible = training_scout_mode
+		training_scout_mode = launch_request.scout_mode
+		match_config.set_moves_limit_for("w", launch_request.player_moves_limit)
+		match_config.set_moves_limit_for("b", launch_request.ai_moves_limit)
 		siege_storage = SiegeStorageScript.new()
 		ai_setup_panel.visible = false
 		debug_panel.visible = false
 		fire_lanes_button.visible = false
+
 	if training_mode:
-		var raw_training: Variant = root.get_meta("chess_keep_training_config")
-		root.remove_meta("chess_keep_training_config")
-		var normalized: Dictionary = TrainingViewScript.normalize_match_settings(
-			raw_training if raw_training is Dictionary else {}
-		)
-		if not bool(normalized.get("ok", false)):
-			status_label.text = str(normalized.get("error", "Настройки тренировки недопустимы."))
-			return
-		training_settings = normalized["config"]
-		training_human_color = str(training_settings["player_color"])
+		training_human_color = launch_request.player_color
 		ai_color = "b" if training_human_color == "w" else "w"
-		ai_rating = int(training_settings["ai_rating"])
-		training_scout_mode = bool(training_settings["scout_mode"])
-		training_show_fire_lanes = bool(training_settings["show_fire_lanes"])
-		match_config.set_moves_limit_for(training_human_color, int(training_settings["player_moves_limit"]))
-		match_config.set_moves_limit_for(ai_color, int(training_settings["ai_moves_limit"]))
+		ai_rating = launch_request.ai_rating
+		training_scout_mode = launch_request.scout_mode
+		training_show_fire_lanes = launch_request.show_fire_lanes
+		match_config.set_moves_limit_for(training_human_color, launch_request.player_moves_limit)
+		match_config.set_moves_limit_for(ai_color, launch_request.ai_moves_limit)
 		match_config.is_defender_visible = training_scout_mode
 		ai_opponent_enabled = true
 		ai_setup_panel.visible = false
 		debug_panel.visible = false
 		fire_lanes_button.button_pressed = training_show_fire_lanes
 		fire_lanes_button.visible = true
-	elif bool(root.get_meta("chess_keep_hotseat", false)):
-		hotseat_mode = true
-		root.remove_meta("chess_keep_hotseat")
+
 	ai_setup_panel.visible = hotseat_mode
 	if training_mode:
 		_prepare_training_match()
@@ -361,7 +346,7 @@ func _prepare_training_match() -> void:
 
 	var bot_result: Dictionary = bot_director.build_setup(
 		ai_color,
-		int(training_settings["ai_moves_limit"]),
+		launch_request.ai_moves_limit,
 		false,
 		null
 	)
@@ -389,7 +374,7 @@ func _prepare_training_match() -> void:
 	setup_engine = SetupEngineScript.new(
 		training_human_color,
 		player_board,
-		int(training_settings["player_moves_limit"])
+		launch_request.player_moves_limit
 	)
 	if setup_engine.board_model == null:
 		status_label.text = "Не удалось инициализировать тренировочную расстановку."

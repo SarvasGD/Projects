@@ -17,7 +17,7 @@ const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
-const TrainingViewScript = preload("res://src/ui/TrainingView.gd")
+const MatchLaunchRequestScript = preload("res://src/core/MatchLaunchRequest.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 const BoardView2DScript = preload("res://src/visual/BoardView2D.gd")
 const SoundManagerScript = preload("res://src/visual/SoundManager.gd")
@@ -41,6 +41,9 @@ func _script_can_instantiate(script_resource: Script) -> bool:
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage20-3-only"):
+		call_deferred("_run_stage20_3_tests")
+		return
 	if user_args.has("--stage19-only"):
 		call_deferred("_run_stage19_tests")
 		return
@@ -176,6 +179,126 @@ func _finish_stage15_tests() -> void:
 	print("")
 	print("Chess Keep Stage 15: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _run_stage20_3_tests() -> void:
+	_test_match_launch_request_contracts()
+	await _run_standard_launch_smoke_test()
+	await _run_ai_ui_smoke_test()
+	await _run_stage13_ui_smoke_test(false)
+	await process_frame
+	_finish_stage20_3_tests()
+
+
+func _finish_stage20_3_tests() -> void:
+	print("")
+	print("Chess Keep Stage 20.3: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _run_standard_launch_smoke_test() -> void:
+	var root: Window = get_root()
+	if root.has_meta(MatchLaunchRequestScript.ROOT_META_KEY):
+		root.remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
+	var match_scene: PackedScene = load("res://src/ui/MatchScreen.tscn") as PackedScene
+	var standard_screen: Node = match_scene.instantiate() if match_scene != null else null
+	if standard_screen != null:
+		root.add_child(standard_screen)
+	await process_frame
+	_expect(
+		standard_screen != null
+		and standard_screen.launch_request.mode == MatchLaunchRequestScript.Mode.STANDARD
+		and not standard_screen.hotseat_mode
+		and not standard_screen.training_mode
+		and not standard_screen.siege_mode
+		and standard_screen.setup_engine != null,
+		"MatchScreen defaults to a validated Standard request when opened without an explicit mode request."
+	)
+	if standard_screen != null:
+		standard_screen.queue_free()
+	await process_frame
+
+
+func _test_match_launch_request_contracts() -> void:
+	var standard = MatchLaunchRequestScript.new()
+	_expect(
+		standard.mode == MatchLaunchRequestScript.Mode.STANDARD
+		and standard.get_validation_error().is_empty(),
+		"Standard launch request has a valid typed default."
+	)
+	var hotseat = MatchLaunchRequestScript.new()
+	hotseat.mode = MatchLaunchRequestScript.Mode.HOTSEAT
+	_expect(
+		hotseat.get_validation_error().is_empty(),
+		"Hotseat launch request validates without optional AI configuration."
+	)
+
+	var training = MatchLaunchRequestScript.new()
+	var training_error: String = training.configure_training({
+		"player_color": "b",
+		"player_moves_limit": 20,
+		"ai_moves_limit": 16,
+		"ai_rating": 2000,
+		"scout_mode": true,
+		"show_fire_lanes": true
+	})
+	_expect(
+		training_error.is_empty()
+		and training.mode == MatchLaunchRequestScript.Mode.TRAINING
+		and training.player_color == "b"
+		and training.player_moves_limit == 20
+		and training.ai_moves_limit == 16
+		and training.ai_rating == 2000
+		and training.scout_mode
+		and training.show_fire_lanes,
+		"Training request normalizes its six typed settings and preserves both optional toggles."
+	)
+	var invalid_training = MatchLaunchRequestScript.new()
+	_expect(
+		not invalid_training.configure_training({
+			"player_color": "w",
+			"player_moves_limit": 20,
+			"ai_moves_limit": 54,
+			"ai_rating": 2000
+		}).is_empty(),
+		"Training request rejects an AI handicap above the supported 36 moves."
+	)
+
+	var target: Dictionary = {
+		"source": "local_ai",
+		"id": "local-ai-contract-test",
+		"moves_limit": 8,
+		"rating": 1200,
+		"seed": 20261216,
+		"archetype": "contract_test",
+		"preset_id": "contract_test_v1",
+		"name": "Contract test fortress"
+	}
+	var siege = MatchLaunchRequestScript.new()
+	var siege_error: String = siege.configure_siege(target, 4, true)
+	target["id"] = "mutated_after_handoff"
+	_expect(
+		siege_error.is_empty()
+		and siege.mode == MatchLaunchRequestScript.Mode.SIEGE
+		and siege.player_moves_limit == 4
+		and siege.ai_moves_limit == 8
+		and siege.ai_rating == 1200
+		and siege.scout_mode
+		and str(siege.siege_target.get("id", "")) == "local-ai-contract-test",
+		"Siege request validates and snapshots the selected AI target before scene change."
+	)
+	var invalid_siege = MatchLaunchRequestScript.new()
+	target["source"] = "online_player"
+	_expect(
+		not invalid_siege.configure_siege(target, 4, false).is_empty(),
+		"Siege request rejects non-local targets in the offline MVP."
+	)
+
+
+func _set_hotseat_launch_request() -> void:
+	var request = MatchLaunchRequestScript.new()
+	request.mode = MatchLaunchRequestScript.Mode.HOTSEAT
+	get_root().set_meta(MatchLaunchRequestScript.ROOT_META_KEY, request)
 
 
 func _run_stage19_tests() -> void:
@@ -460,7 +583,8 @@ func _test_stage15_feature_contracts() -> void:
 
 
 func _test_training_settings_and_asymmetric_bot_setups() -> void:
-	var settings: Dictionary = TrainingViewScript.normalize_match_settings({
+	var training_request = MatchLaunchRequestScript.new()
+	var training_error: String = training_request.configure_training({
 		"player_color": "w",
 		"player_moves_limit": 20,
 		"ai_moves_limit": 16,
@@ -469,19 +593,23 @@ func _test_training_settings_and_asymmetric_bot_setups() -> void:
 		"show_fire_lanes": true
 	})
 	_expect(
-		bool(settings.get("ok", false))
-		and int(settings["config"]["player_moves_limit"]) == 20
-		and int(settings["config"]["ai_moves_limit"]) == 16
-		and int(settings["config"]["ai_rating"]) == 2000,
+		training_error.is_empty()
+		and training_request.mode == MatchLaunchRequestScript.Mode.TRAINING
+		and training_request.player_moves_limit == 20
+		and training_request.ai_moves_limit == 16
+		and training_request.ai_rating == 2000,
 		"Training configuration accepts the documented 20-vs-16 scout scenario."
 	)
-	var invalid_settings: Dictionary = TrainingViewScript.normalize_match_settings({
-		"player_color": "b",
-		"player_moves_limit": 20,
-		"ai_moves_limit": 54,
-		"ai_rating": 2000
-	})
-	_expect(not bool(invalid_settings.get("ok", true)), "Training rejects an AI handicap above 36.")
+	var invalid_training_request = MatchLaunchRequestScript.new()
+	_expect(
+		not invalid_training_request.configure_training({
+			"player_color": "b",
+			"player_moves_limit": 20,
+			"ai_moves_limit": 54,
+			"ai_rating": 2000
+		}).is_empty(),
+		"Training rejects an AI handicap above 36."
+	)
 
 	var director = BotDirectorScript.new()
 	var white_bot: Dictionary = director.build_setup("w", 16, false, null, 13013)
@@ -1960,7 +2088,7 @@ func _test_chess_ai_prefers_free_material() -> void:
 
 
 func _run_ai_ui_smoke_test() -> void:
-	get_root().set_meta("chess_keep_hotseat", true)
+	_set_hotseat_launch_request()
 	var packed_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
 	_expect(packed_scene != null, "MatchScreen scene loads for Hotseat AI integration.")
 	if packed_scene == null:
@@ -2174,7 +2302,7 @@ func _test_bot_director_white_paradox_resolution() -> void:
 		"White rollback removes the offending tempo and leaves only Black in check."
 	)
 func _run_stage10_ui_smoke_test(finish_stage10: bool = true) -> void:
-	get_root().set_meta("chess_keep_hotseat", true)
+	_set_hotseat_launch_request()
 	var packed_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
 	if packed_scene == null:
 		_expect(false, "Stage 10 Hotseat scene loads.")
@@ -2316,7 +2444,8 @@ func _run_stage11_ui_smoke_test(finish_stage11: bool = true) -> void:
 	var storage = DeckStorageScript.new(STAGE11_TEST_STORAGE_PATH)
 	var stored: Dictionary = storage.save_deck("Quick load", "w", 4, ["e2e4"])
 	get_root().set_meta("chess_keep_decks_path", STAGE11_TEST_STORAGE_PATH)
-	get_root().set_meta("chess_keep_hotseat", false)
+	if get_root().has_meta(MatchLaunchRequestScript.ROOT_META_KEY):
+		get_root().remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
 
 	var editor_scene: PackedScene = load("res://src/ui/DeckBuilderView.tscn")
 	var match_scene: PackedScene = load("res://src/ui/MatchScreen.tscn")
@@ -2359,8 +2488,8 @@ func _run_stage11_ui_smoke_test(finish_stage11: bool = true) -> void:
 
 	_expect(ui_ok, "Deckbuilder opens and a saved preset loads into an editable Phase 1 match.")
 	get_root().remove_meta("chess_keep_decks_path")
-	if get_root().has_meta("chess_keep_hotseat"):
-		get_root().remove_meta("chess_keep_hotseat")
+	if get_root().has_meta(MatchLaunchRequestScript.ROOT_META_KEY):
+		get_root().remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
 	if FileAccess.file_exists(STAGE11_TEST_STORAGE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(STAGE11_TEST_STORAGE_PATH))
 	if finish_stage11:
@@ -2446,7 +2575,10 @@ func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:
 		}
 	]
 	for settings in training_cases:
-		get_root().set_meta("chess_keep_training_config", settings)
+		var training_request = MatchLaunchRequestScript.new()
+		var training_request_error: String = training_request.configure_training(settings)
+		_expect(training_request_error.is_empty(), "Training UI scenario creates a valid typed launch request.")
+		get_root().set_meta(MatchLaunchRequestScript.ROOT_META_KEY, training_request)
 		var screen = match_scene.instantiate()
 		get_root().add_child(screen)
 		await process_frame
@@ -2475,15 +2607,14 @@ func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:
 		)
 		screen.queue_free()
 		await process_frame
-		if get_root().has_meta("chess_keep_training_config"):
-			get_root().remove_meta("chess_keep_training_config")
+		if get_root().has_meta(MatchLaunchRequestScript.ROOT_META_KEY):
+			get_root().remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
 
 	if not raid_target.is_empty():
-		get_root().set_meta("chess_keep_siege_config", {
-			"target": raid_target,
-			"player_moves_limit": 4,
-			"scout_mode": false
-		})
+		var siege_request = MatchLaunchRequestScript.new()
+		var siege_request_error: String = siege_request.configure_siege(raid_target, 4, false)
+		_expect(siege_request_error.is_empty(), "Siege UI scenario creates a valid typed launch request.")
+		get_root().set_meta(MatchLaunchRequestScript.ROOT_META_KEY, siege_request)
 		var siege_match = match_scene.instantiate()
 		get_root().add_child(siege_match)
 		await process_frame
@@ -2511,8 +2642,8 @@ func _run_stage13_ui_smoke_test(finish_stage13: bool = true) -> void:
 			)
 		siege_match.queue_free()
 		await process_frame
-		if get_root().has_meta("chess_keep_siege_config"):
-			get_root().remove_meta("chess_keep_siege_config")
+		if get_root().has_meta(MatchLaunchRequestScript.ROOT_META_KEY):
+			get_root().remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
 
 	if finish_stage13:
 		_finish_stage13_tests()
