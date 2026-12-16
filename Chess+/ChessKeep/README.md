@@ -24,7 +24,7 @@
 | Задача | Читать | Основные подсистемы кода |
 |---|---|---|
 | Игровые правила, режимы, разведка, баланс | GDD: профильные разделы | `src/core/`, `src/ai/` в рамках назначенного scope |
-| Шахматный движок и состояние матча | GDD + TDD §§1, 4.1 | `BoardModel`, `SetupEngine`, `BattleEngine`, `CollisionResolver`, `GameStateMachine`, `WinConditionEvaluator` |
+| Шахматный движок и состояние матча | GDD + TDD §1 | `BoardModel`, `SetupEngine`, `BattleEngine`, `CollisionResolver`, `GameStateMachine`, `WinConditionEvaluator` |
 | AI и пресеты | GDD §6 + TDD §§2.1, 3 | `ChessAI`, `BotDirector`, `TargetProvider`, `data/bot_presets.json` |
 | Книга Построений / CK1 | TDD §2.2 | `DeckStorage`, `DeckBuilderView`, `MatchScreen`, `SetupEngine` |
 | Профиль / локальная Осада | GDD §4.1 + TDD §4.1 | `ProfileManager`, `SiegeStorage`, `TargetProvider`, `SiegeModeView`, `MatchScreen` |
