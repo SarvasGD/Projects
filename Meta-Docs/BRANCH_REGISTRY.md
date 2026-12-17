@@ -1,32 +1,35 @@
 # Реестр веток и Pull Request
 
-**Срез:** 16.12.2026. **Репозиторий:** SarvasGD/Projects.
-**Важно:** это оперативный снимок, а не замена GitHub refs/compare API. SHA, ahead/behind, CI и PR state перепроверяй перед каждым merge/cleanup.
+**Срез:** 18.12.2026. **Репозиторий:** SarvasGD/Projects.  
+Реестр — оперативная сводка; перед merge/cleanup всё равно перепроверяй GitHub refs, compare, PR и CI.
 
 ## Текущее состояние refs
 
-Последняя проверка вернула две ветки:
+Фактические refs по GitHub на момент проверки: три ветки. HEAD main на начало этой документационной итерации — e292279f81cf49f0cac2173e260643f21d30b696; текущий main продвинется на commit этой документационной итерации.
 
 | Ветка | HEAD на момент проверки | Назначение | Статус |
 |---|---|---|---|
-| main | Проверять live через GitHub refs перед действием | Каноническая ветка проектов | active / canonical |
-| organizer-sync-convergence-0.6.1 | 02fc52976f71023d1d99019b6e130431b04dcb24 | Крупная веха Organizer v0.6.1 | active / PR #30 open; 50 ahead / 0 behind на момент среза |
+| main | e292279f81cf49f0cac2173e260643f21d30b696 | Основная ветка рабочего пространства | active / canonical |
+| organizer-sync-convergence-0.6.1 | 02fc52976f71023d1d99019b6e130431b04dcb24 | Organizer v0.6.1, PR #30 | active / PR open |
+| docs/chesskeep-docs-consolidation-2026-12-16 | 702d9b11ea38645c9dd9cad4548bd050e42f4d51 | Консолидация документов ChessKeep, PR #31 | active / PR open |
 
-## Активный PR
+## Активные Pull Request
 
-| PR | Проект / задача | Статус |
-|---|---|---|
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — исправления межвкладочной синхронизации и завершение workflow-вехи | Open; branch organizer-sync-convergence-0.6.1; head 02fc529 |
+| PR | Проект / задача | Live-состояние | Что требуется дальше |
+|---|---|---|---|
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; branch organizer-sync-convergence-0.6.1; head 02fc529; compare с main: 50 ahead / 17 behind; 11 файлов | Ветка расходится с текущим main. Её diff отражает старую структуру Organizer; перед интеграцией синхронизировать с актуальным main, сохранить новые изменения обеих сторон и повторить CI на конечном HEAD. PR CI #49812541575 успешен на исходном HEAD 02fc529, но не подтверждает синхронизированный commit |
+| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep — консолидация GDD, roadmap и статусов | Open; branch docs/chesskeep-docs-consolidation-2026-12-16; head 702d9b1; compare с main: 1 ahead / 16 behind; 23 файла в Chess+/ChessKeep; GitHub metadata: mergeable=false | Не считать содержимое PR частью main. Перед интеграцией сравнить актуальные документы и сохранность evidence, синхронизировать с main и провести проверки на конечном HEAD. PR CI на точном HEAD не обнаружен |
 
-Состояние GitHub API на момент проверки:
-- PR #30 открыт, не merged; base `main` = `dd658616662b46c069565e155a94feb1f07a2bbd`, head = `02fc52976f71023d1d99019b6e130431b04dcb24`.
-- Compare: 50 commits ahead / 0 behind; diff — 11 файлов, все в `Google-Search-AI-Chat-Organizer/`. Merge commit `02fc529...` соединяет актуальный `main` первым родителем и прежнюю ветку `e3ad5fe...` вторым; force update не применялся.
-- После синхронизации `main` перед следующей интеграцией повторно проверить refs/compare: не считать этот снимок вечным.
-- Последний завершённый CI до текущей синхронизации: push [#49615621640](https://github.com/SarvasGD/Projects/actions/runs/49615621640) и PR [#49615640791](https://github.com/SarvasGD/Projects/actions/runs/49615640791) — success на HEAD `e3ad5fe...` (82/82 DOM tests + Playwright Chromium). Новый PR CI на HEAD `02fc529...` запущен: [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575); результат ещё не подтверждён.
-- Перед интеграцией всё равно перепроверить live refs/compare/mergeability и CI: общая `main` может продвигаться параллельно с работой над проектами.
+## Ошибка CI Organizer после переименования каталога
+
+- Push workflow run [#50106057149](https://github.com/SarvasGD/Projects/actions/runs/50106057149) завершился failure на commit 1fb12346c0a509ff20ae4bfd840000ca2f0d6890 от 17.12.2026.
+- Упал только шаг Validate Manifest V3; последующие шаги были пропущены.
+- Причина: каталог проекта переименован из Google-Search-AI-Chat-Organizer/ в GS-AI-Chat-Organizer/, а workflow продолжал использовать старый working-directory.
+- Путь в workflow исправлен в текущей документационной итерации. Результат нового push CI на её commit нужно проверить отдельно; старый failure не является результатом исправленной версии.
+
 ## Завершённые ветки Organizer
 
-| Ветка | Последний HEAD | Результат |
+| Ветка | Последний известный HEAD | Результат |
 |---|---|---|
 | feature/aimode-classification-prototype-v0.4.0 | 8fb24561edf80069e4efff3eaeb609c837b45fec | Superseded, удалена workflow #49152461098 |
 | feature/google-ai-chat-organizer-prototype-gate | 824f6ca6cd4f4a4dc88b517b41f8f73b5351520a | Уникальный ordinary-Google-Search negative case перенесён в PR #19; ветка удалена workflow #49152461098 |
@@ -38,8 +41,9 @@
 
 | PR | Проект / задача | Статус |
 |---|---|---|
-| [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0 reconciliation sync | Merged 14.12.2026; merge SHA a15e6ab6f7594f88d4e05db06127d4afe410b11f |
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 / крупная MVP-веха | Open |
+| [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0 reconciliation sync | Merged; merge SHA a15e6ab6f7594f88d4e05db06127d4afe410b11f |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 | Open |
+| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep document consolidation | Open |
 | [#15](https://github.com/SarvasGD/Projects/pull/15) | Organizer v0.4.0 | Closed without merge; superseded by PR #16 |
 | [#16](https://github.com/SarvasGD/Projects/pull/16) | Organizer v0.4.1 | Merged |
 | [#17](https://github.com/SarvasGD/Projects/pull/17) | Organizer v0.4.2 | Merged |
@@ -49,12 +53,6 @@
 | [#27](https://github.com/SarvasGD/Projects/pull/27) | Rival Knight Stage 4 — ТЗ | Merged |
 | [#28](https://github.com/SarvasGD/Projects/pull/28) | Rival Knight — визуальная планка, ревизия 2 ГДД/ТДД/ТЗ | Merged |
 | [#29](https://github.com/SarvasGD/Projects/pull/29) | Rival Knight — выдача инкрементов ТЗ-1/ТЗ-6 исполнителю | Merged |
-
-## Решение по PR #19
-
-Владелец прямо распорядился завершить интеграцию без ожидания независимого AI-review. PR #19 merged; review submission не было и результат нельзя называть review PASS. Post-merge CI [#49166734002](https://github.com/SarvasGD/Projects/actions/runs/49166734002) завершился success: Manifest V3, JavaScript syntax, 67/67 DOM tests и Playwright Chromium.
-
-Это разовое решение владельца для PR #19. Оно не означает, что независимое ревью было выполнено или что все будущие project gates автоматически отменены.
 
 ## Правила предотвращения накопления refs
 

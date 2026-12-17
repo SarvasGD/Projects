@@ -5,11 +5,11 @@ on:
     branches:
       - main
     paths:
-      - "Google-Search-AI-Chat-Organizer/**"
+      - "GS-AI-Chat-Organizer/**"
       - ".github/workflows/google-search-ai-chat-organizer.yml"
   push:
     paths:
-      - "Google-Search-AI-Chat-Organizer/**"
+      - "GS-AI-Chat-Organizer/**"
       - ".github/workflows/google-search-ai-chat-organizer.yml"
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: Google-Search-AI-Chat-Organizer
+        working-directory: GS-AI-Chat-Organizer
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

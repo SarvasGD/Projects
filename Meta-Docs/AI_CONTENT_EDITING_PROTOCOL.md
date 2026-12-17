@@ -45,7 +45,7 @@ Therefore:
 
 - Do not use an acronym as the only explanation of a product or feature.
 - On first use, expand it and explain its meaning in plain language; if the full term is still specialist, add a user-facing description.
-- Prefer the user's actual product behavior over a generic category label. Example: “a web board where selecting a picture tile speaks the associated word” is clearer than “AAC communicator”.
+- Prefer the user's actual product behavior over a generic category label.
 - If the project source does not establish what a feature does, ask one focused question instead of inventing details.
 
 ## Implementation rules
@@ -68,6 +68,13 @@ Before declaring completion:
 5. Check long and short representative entries; ensure no clipping, overflow or layout-specific regression.
 6. Inspect the diff and update the project README, state, roadmap, QA checklist and artifact registry where affected.
 7. Distinguish source-level checks, automated browser tests, live-page visual acceptance and owner acceptance.
+
+## Presentation and publication integrity
+
+- Display order, visual prominence and product priority are separate properties. Do not infer one from another unless the owner or canonical source explicitly defines that relationship.
+- Generated mockups, concept images and exploratory layouts are research artifacts, not approved product design until explicitly accepted.
+- Before public release of portfolio or project content, check source accuracy, rights/permissions and privacy. Do not expose user account data, private histories, credentials, API keys or unrelated personal details.
+- Correct source data does not by itself prove correct rendering; verify the actual UI and representative edge cases.
 
 ## Failure patterns to reject
 
