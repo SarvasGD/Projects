@@ -9,7 +9,7 @@
 
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
-| main | live; базовый commit данного аудита — 059396c09b363a916eefa46f60c63bed5539c6ed | Основная ветка рабочего пространства | active / canonical |
+| main | `cd7e77c14e3bb6bb65c38e6c058c4696d8c52620` на момент начала этого обновления реестра | Основная интеграционная ветка рабочего пространства | active / canonical |
 | organizer-sync-convergence-0.6.1 | 02fc52976f71023d1d99019b6e130431b04dcb24 | Organizer v0.6.1, PR #30 | active / PR open |
 | docs/chesskeep-docs-consolidation-2026-12-16 | 702d9b11ea38645c9dd9cad4548bd050e42f4d51 | Консолидация документов ChessKeep, PR #31 | active / PR open |
 
@@ -17,8 +17,8 @@
 
 | PR | Проект / задача | Live-состояние | Что требуется дальше |
 |---|---|---|---|
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; branch organizer-sync-convergence-0.6.1; head 02fc529; ветка diverged от main; compare пересчитывать live | Ветка содержит изменения по старому пути Google-Search-AI-Chat-Organizer/, тогда как main использует GS-AI-Chat-Organizer/. Перед интеграцией синхронизировать с актуальным main, сохранить функциональные изменения и повторить CI на конечном HEAD |
-| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep — консолидация GDD, roadmap и статусов | Open; branch docs/chesskeep-docs-consolidation-2026-12-16; head 702d9b1; ветка diverged от main; compare пересчитывать live | Diff содержит только Chess+/ChessKeep/; по смыслу это документационная работа. Новая фильтрация финального Godot workflow не запускает полный regression на одни только docs/ и README. Перед интеграцией сверить актуальность документации и evidence |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; diverged: 50 ahead / 20 behind относительно main `cd7e77c` | Diff использует старый путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`. Перед интеграцией синхронизировать с актуальным main, сохранить функциональные изменения и повторить CI на конечном HEAD |
+| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep — консолидация GDD, roadmap и статусов | Open; head `702d9b1`; diverged: 1 ahead / 19 behind относительно main `cd7e77c` | Diff только в `Chess+/ChessKeep/`, но удаляет ряд прежних validation/architecture документов (`STAGE10–20_VALIDATION`, `STAGE20_ARCHITECTURE_AUDIT.md`, `GAME_BALANCE.md`, `Other.md`). Перед интеграцией проверить, что ценные сведения перенесены в канонические документы и что удаления действительно намеренные; затем повторить необходимые проверки.
 
 ## GitHub Actions: откуда брались лишние запуски и ошибки
 
@@ -79,6 +79,6 @@
 - Orphan/superseded refs удаляются только через exact-SHA allowlist .github/branch-cleanup.json с повторной проверкой SHA, защиты и open PR.
 - Не считать ветку удалённой, пока она действительно не отсутствует в GitHub refs.
 
-## Решение по постоянным веткам проектов
+## Решение по постоянным веткам проектов — 18.12.2026
 
-Постоянные ветки project/<slug> не утверждены как общая политика. Рекомендация CRPEA и компромиссы рассматриваются отдельно; не создавать новые постоянные ветки до решения владельца.
+Постоянные ветки `project/<slug>` не вводятся. В едином монорепозитории каждая такая ветка неизбежно отстаёт от общей интеграционной `main`, поэтому её регулярная синхронизация создаёт постоянную работу и конфликты. Для небольших безопасных изменений остаётся прямой `main`; для крупной самостоятельной порции, параллельной работы или необходимости изолировать историю создаётся одна временная ветка и PR. После merge временная ветка удаляется; короткие веточные серии коммитов по умолчанию объединяются через Squash and merge. Это согласуется с REPOSITORY_GOVERNANCE.md §§3.1–3.5. Открытые PR #30 и #31 остаются отдельными временными ветками и не переименовываются в постоянные project/* refs.
