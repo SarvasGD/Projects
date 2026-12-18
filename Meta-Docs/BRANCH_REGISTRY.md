@@ -32,6 +32,8 @@
 
 ### Сокращение лишних Actions
 
+- Новый конфигурационный прогон на commit 1202381e0084548365b87d6d886da83d61a25e5c завершился success на всех четырёх затронутых workflow: Organizer [#50193282735](https://github.com/SarvasGD/Projects/actions/runs/50193282735), ChessKeep final [#50193282899](https://github.com/SarvasGD/Projects/actions/runs/50193282899), ChessKeep Stage 12 [#50193282964](https://github.com/SarvasGD/Projects/actions/runs/50193282964), HDMS [#50193282786](https://github.com/SarvasGD/Projects/actions/runs/50193282786). Это ожидаемые однократные проверки изменённых workflow, не дубли одного события.
+- Старые branch HEAD PR #30 и #31 ещё не включают новые workflow настройки из main. До синхронизации PR #30 может продолжить запускать и push, и pull_request проверки; после обновления head branch должен остаться один PR-прогон.
 В текущем workflow-пакете:
 - Organizer CI запускается на pull_request к main, на push только main и вручную через workflow_dispatch; push в PR-ветку больше не запускает вторую копию тестов.
 - Organizer path filters ограничены manifest.json, content.js, package.json, tests/** и самим workflow. Изменения README, Meta и документации не запускают полный code/browser suite.
