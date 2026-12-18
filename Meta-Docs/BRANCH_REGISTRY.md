@@ -9,7 +9,7 @@
 
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
-| main | `cd7e77c14e3bb6bb65c38e6c058c4696d8c52620` на момент начала этого обновления реестра | Основная интеграционная ветка рабочего пространства | active / canonical |
+| main | live; HEAD сверять через GitHub перед любым Git-действием | Основная интеграционная ветка рабочего пространства | active / canonical |
 | organizer-sync-convergence-0.6.1 | 02fc52976f71023d1d99019b6e130431b04dcb24 | Organizer v0.6.1, PR #30 | active / PR open |
 | docs/chesskeep-docs-consolidation-2026-12-16 | 702d9b11ea38645c9dd9cad4548bd050e42f4d51 | Консолидация документов ChessKeep, PR #31 | active / PR open |
 
@@ -17,8 +17,8 @@
 
 | PR | Проект / задача | Live-состояние | Что требуется дальше |
 |---|---|---|---|
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; diverged: 50 ahead / 20 behind относительно main `cd7e77c` | Diff использует старый путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`. Перед интеграцией синхронизировать с актуальным main, сохранить функциональные изменения и повторить CI на конечном HEAD |
-| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep — консолидация GDD, roadmap и статусов | Open; head `702d9b1`; diverged: 1 ahead / 19 behind относительно main `cd7e77c` | Diff только в `Chess+/ChessKeep/`, но удаляет ряд прежних validation/architecture документов (`STAGE10–20_VALIDATION`, `STAGE20_ARCHITECTURE_AUDIT.md`, `GAME_BALANCE.md`, `Other.md`). Перед интеграцией проверить, что ценные сведения перенесены в канонические документы и что удаления действительно намеренные; затем повторить необходимые проверки.
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; compare с live main проверять непосредственно перед синхронизацией и интеграцией | Diff использует старый путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`. Перед интеграцией синхронизировать с актуальным main, сохранить функциональные изменения и повторить CI на конечном HEAD |
+| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep — консолидация GDD, roadmap и статусов | Open; head `702d9b1`; compare с live main проверять непосредственно перед синхронизацией и интеграцией | Diff только в `Chess+/ChessKeep/`, но удаляет ряд прежних validation/architecture документов (`STAGE10–20_VALIDATION`, `STAGE20_ARCHITECTURE_AUDIT.md`, `GAME_BALANCE.md`, `Other.md`). Перед интеграцией проверить, что ценные сведения перенесены в канонические документы и что удаления действительно намеренные; затем повторить необходимые проверки.
 
 ## GitHub Actions: откуда брались лишние запуски и ошибки
 
