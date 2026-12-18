@@ -2,14 +2,25 @@ name: HDMS CI
 
 on:
   push:
+    branches:
+      - main
     paths:
       - "HDMS/hdms-mvp/**"
       - ".github/workflows/hdms-ci.yml"
   pull_request:
+    branches:
+      - main
     paths:
       - "HDMS/hdms-mvp/**"
       - ".github/workflows/hdms-ci.yml"
   workflow_dispatch:
+
+concurrency:
+  group: hdms-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   verify:

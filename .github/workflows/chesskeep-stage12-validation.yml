@@ -3,12 +3,11 @@ name: Chess Keep Stage 12 Profile Validation
 on:
   push:
     branches:
-      - "**"
+      - main
     paths:
       - "Chess+/ChessKeep/src/storage/ProfileManager.gd"
       - "Chess+/ChessKeep/src/core/TestRunner.gd"
       - "Chess+/ChessKeep/src/core/Constants.gd"
-      - "Chess+/ChessKeep/docs/STAGE12_VALIDATION.md"
       - ".github/workflows/chesskeep-stage12-validation.yml"
   pull_request:
     branches:
@@ -19,6 +18,10 @@ on:
       - "Chess+/ChessKeep/src/core/Constants.gd"
       - ".github/workflows/chesskeep-stage12-validation.yml"
   workflow_dispatch:
+
+concurrency:
+  group: chesskeep-stage12-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

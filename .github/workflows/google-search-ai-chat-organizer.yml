@@ -5,12 +5,25 @@ on:
     branches:
       - main
     paths:
-      - "GS-AI-Chat-Organizer/**"
+      - "GS-AI-Chat-Organizer/manifest.json"
+      - "GS-AI-Chat-Organizer/content.js"
+      - "GS-AI-Chat-Organizer/package.json"
+      - "GS-AI-Chat-Organizer/tests/**"
       - ".github/workflows/google-search-ai-chat-organizer.yml"
   push:
+    branches:
+      - main
     paths:
-      - "GS-AI-Chat-Organizer/**"
+      - "GS-AI-Chat-Organizer/manifest.json"
+      - "GS-AI-Chat-Organizer/content.js"
+      - "GS-AI-Chat-Organizer/package.json"
+      - "GS-AI-Chat-Organizer/tests/**"
       - ".github/workflows/google-search-ai-chat-organizer.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: organizer-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

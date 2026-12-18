@@ -3,17 +3,25 @@ name: Chess Keep Final Autoload Shutdown Validation
 on:
   push:
     branches:
-      - "**"
+      - main
     paths:
       - "Chess+/ChessKeep/**"
+      - "!Chess+/ChessKeep/README.md"
+      - "!Chess+/ChessKeep/docs/**"
       - ".github/workflows/chesskeep-final-validation.yml"
   pull_request:
     branches:
       - main
     paths:
       - "Chess+/ChessKeep/**"
+      - "!Chess+/ChessKeep/README.md"
+      - "!Chess+/ChessKeep/docs/**"
       - ".github/workflows/chesskeep-final-validation.yml"
   workflow_dispatch:
+
+concurrency:
+  group: chesskeep-final-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
