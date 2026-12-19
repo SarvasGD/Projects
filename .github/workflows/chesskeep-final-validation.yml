@@ -56,6 +56,7 @@ jobs:
       - name: Validate typed match launch request and mode handoff (Stage 20.3)
         run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage20-3-only
 
+      # Exercises the UI history view and the stateless Phase 2 move coordinator.
       - name: Validate MatchScreen history and move application boundaries (Stage 20.4)
         run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage20-4-only
 
