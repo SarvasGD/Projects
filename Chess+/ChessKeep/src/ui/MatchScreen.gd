@@ -13,7 +13,7 @@ const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 const MatchHistoryViewScript = preload("res://src/ui/MatchHistoryView.gd")
-const MatchMoveCoordinatorScript = preload("res://src/core/MatchMoveCoordinator.gd")
+const MatchMoveCoordinatorScript = preload("res://src/application/MatchMoveCoordinator.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var sidebar: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar
