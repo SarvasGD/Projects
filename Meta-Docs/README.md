@@ -39,7 +39,7 @@
 | Продюсер / постановщик проекта | AI_WORKFLOW + канонический roadmap и план назначенного проекта |
 | Ведущий продюсер портфеля | [roles/lead_producer.md](roles/lead_producer.md) + [portfolio_directives.md](portfolio_directives.md) + [token_economy_cycle.md](token_economy_cycle.md); [PROJECT_REGISTRY.md](PROJECT_REGISTRY.md) — для межпроектного обзора. BRANCH_REGISTRY открывать только при задаче о Git-состоянии. |
 | Интегратор Git | REPOSITORY_GOVERNANCE + BRANCH_REGISTRY |
-| CRPEA / аудитор экосистемы | PROJECT_REGISTRY + BRANCH_REGISTRY + REPOSITORY_GOVERNANCE + входящие записки в папке Заметки аудитору; документы проектов — только затрагиваемых областей |
+| CRPEA / аудитор экосистемы | [roles/repository_ecosystem_architect.md](roles/repository_ecosystem_architect.md) + PROJECT_REGISTRY + BRANCH_REGISTRY + REPOSITORY_GOVERNANCE + входящие записки в папке Заметки аудитору; документы проектов — только затрагиваемых областей |
 | Независимый reviewer | Фактический diff, требования и проверки нужного проекта; процедура — AI_WORKFLOW |
 | Пользователь, составляющий контентное ТЗ | CONTENT_TASK_GUIDE_FOR_USERS |
 
