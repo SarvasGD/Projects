@@ -11,14 +11,15 @@
 |---|---|---|---|
 | main | live; HEAD сверять через GitHub перед любым Git-действием | Основная интеграционная ветка рабочего пространства | active / canonical |
 | organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged: 50 ahead, 49 behind |
-| docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Консолидация документов ChessKeep, PR #31 | active / PR open / diverged: 1 ahead, 48 behind |
+| docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Устаревшая консолидация документов ChessKeep, PR #31 | superseded / PR closed without merge / ref retained for traceability |
 
 ## Активные Pull Request
 
 | PR | Проект / задача | Live-состояние | Что требуется дальше |
 |---|---|---|---|
+
 | [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; compare с main: diverged, 50 ahead / 49 behind; GitHub `mergeable: false`; последний запуск на точном HEAD — PR CI [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Ветка и diff всё ещё используют legacy-путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`; в workflow ветки также остались старые path filters и push без ограничения main. Не интегрировать как есть: перенести только нужные изменения в актуальную структуру, принять текущие workflow-настройки main и повторить полный PR CI на конечном HEAD |
-| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep — консолидация GDD, roadmap и статусов | Open; head `702d9b1`; compare с main: diverged, 1 ahead / 48 behind; GitHub `mergeable: false`; review отсутствует; Actions на точном HEAD не запускались (изменения docs-only, не попадают в code-validation path filters) | Перед интеграцией синхронизировать документационную ветку с актуальным main; отдельно перепроверить перенос полезных сведений из удаляемых validation/architecture-документов и актуализировать статус Stage 20 по текущим доказательствам. После этого — Markdown/link и consistency checks; не сливать до устранения расхождений и проверки сохранности содержания |
+
 
 ## GitHub Actions: откуда брались лишние запуски и ошибки
 
@@ -42,7 +43,7 @@
 - ChessKeep final workflow не запускает Godot regression только из-за изменений README.md и docs/**; ручной запуск через workflow_dispatch сохранён.
 - Старые Stage 9–11 workflow оставлены без реструктуризации: они привязаны к историческим именам веток и не входили в текущий active-run noise.
 
-Важно: активные старые PR-ветки пока не обновили свои workflow-файлы. Они могут продолжить использовать старую конфигурацию до синхронизации с main. После обновления ветки должны унаследовать новый порядок запусков.
+Важно: PR #30 не синхронизирован с актуальным main и продолжает использовать старые workflow-файлы до переноса функциональных изменений в текущую структуру. PR #31 закрыт без merge как superseded; его ветка сохранена для трассируемости и не является активной.
 
 ### Повторная сверка live workflow — 20.12.2026
 
@@ -68,7 +69,7 @@
 |---|---|---|
 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0 reconciliation sync | Merged; merge SHA a15e6ab6f7594f88d4e05db06127d4afe410b11f |
 | [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 | Open |
-| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep document consolidation | Open |
+| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep document consolidation | Closed without merge; superseded by main consolidation; branch retained for traceability |
 | [#15](https://github.com/SarvasGD/Projects/pull/15) | Organizer v0.4.0 | Closed without merge; superseded by PR #16 |
 | [#16](https://github.com/SarvasGD/Projects/pull/16) | Organizer v0.4.1 | Merged |
 | [#17](https://github.com/SarvasGD/Projects/pull/17) | Organizer v0.4.2 | Merged |
