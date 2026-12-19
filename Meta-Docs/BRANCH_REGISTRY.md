@@ -9,16 +9,16 @@
 
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
-| main | `47f23ce8960e2e42e3406ec45638d4268a2e3e0c` (20.12.2026) | Основная интеграционная ветка рабочего пространства | active / canonical |
-| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged: 50 ahead, 46 behind |
-| docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Консолидация документов ChessKeep, PR #31 | active / PR open / diverged: 1 ahead, 45 behind |
+| main | live; HEAD сверять через GitHub перед любым Git-действием | Основная интеграционная ветка рабочего пространства | active / canonical |
+| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged: 50 ahead, 49 behind |
+| docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Консолидация документов ChessKeep, PR #31 | active / PR open / diverged: 1 ahead, 48 behind |
 
 ## Активные Pull Request
 
 | PR | Проект / задача | Live-состояние | Что требуется дальше |
 |---|---|---|---|
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; compare с main `47f23ce`: diverged, 50 ahead / 46 behind; GitHub `mergeable: false`; последний запуск на точном HEAD — PR CI [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Ветка и diff всё ещё используют legacy-путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`; в workflow ветки также остались старые path filters и push без ограничения main. Не интегрировать как есть: перенести только нужные изменения в актуальную структуру, принять текущие workflow-настройки main и повторить полный PR CI на конечном HEAD |
-| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep — консолидация GDD, roadmap и статусов | Open; head `702d9b1`; compare с main `47f23ce`: diverged, 1 ahead / 45 behind; GitHub `mergeable: false`; review отсутствует; Actions на точном HEAD не запускались (изменения docs-only, не попадают в code-validation path filters) | Перед интеграцией синхронизировать документационную ветку с актуальным main; отдельно перепроверить перенос полезных сведений из удаляемых validation/architecture-документов и актуализировать статус Stage 20 по текущим доказательствам. После этого — Markdown/link и consistency checks; не сливать до устранения расхождений и проверки сохранности содержания |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; compare с main: diverged, 50 ahead / 49 behind; GitHub `mergeable: false`; последний запуск на точном HEAD — PR CI [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Ветка и diff всё ещё используют legacy-путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`; в workflow ветки также остались старые path filters и push без ограничения main. Не интегрировать как есть: перенести только нужные изменения в актуальную структуру, принять текущие workflow-настройки main и повторить полный PR CI на конечном HEAD |
+| [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep — консолидация GDD, roadmap и статусов | Open; head `702d9b1`; compare с main: diverged, 1 ahead / 48 behind; GitHub `mergeable: false`; review отсутствует; Actions на точном HEAD не запускались (изменения docs-only, не попадают в code-validation path filters) | Перед интеграцией синхронизировать документационную ветку с актуальным main; отдельно перепроверить перенос полезных сведений из удаляемых validation/architecture-документов и актуализировать статус Stage 20 по текущим доказательствам. После этого — Markdown/link и consistency checks; не сливать до устранения расхождений и проверки сохранности содержания |
 
 ## GitHub Actions: откуда брались лишние запуски и ошибки
 
