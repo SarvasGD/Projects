@@ -1494,6 +1494,12 @@ func _test_match_history_view_contracts() -> void:
 		and (container.get_child(2) as Label).text == "1.… e7e8 = queen",
 		"Stage 20.4 battle history preserves move numbering, side marker and promotion text."
 	)
+	history_view.render_setup_history(container, ["bad"], on_step_selected)
+	_expect(
+		container.get_child_count() == 2
+		and (container.get_child(1) as Button).text == "01. bad",
+		"Stage 20.4 history preserves unrecognized move text instead of silently dropping it."
+	)
 	history_view.clear(container)
 	_expect(container.get_child_count() == 0, "Stage 20.4 history view clears prior rows before rendering a new state.")
 	container.queue_free()
