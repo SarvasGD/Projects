@@ -20,6 +20,7 @@ const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
 const MatchLaunchRequestScript = preload("res://src/core/MatchLaunchRequest.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 const MatchHistoryViewScript = preload("res://src/ui/MatchHistoryView.gd")
+const MatchMoveCoordinatorScript = preload("res://src/core/MatchMoveCoordinator.gd")
 const BoardView2DScript = preload("res://src/visual/BoardView2D.gd")
 const SoundManagerScript = preload("res://src/visual/SoundManager.gd")
 const BoardView3DScript = preload("res://src/visual/BoardView3D.gd")
@@ -178,6 +179,7 @@ func _run_all_tests() -> void:
 	_test_siege_local_battle_flow()
 	_test_stage15_feature_contracts()
 	_test_match_history_view_contracts()
+	_test_match_move_coordinator_contracts()
 
 
 func _finish_stage15_tests() -> void:
@@ -188,6 +190,7 @@ func _finish_stage15_tests() -> void:
 
 func _run_stage20_4_tests() -> void:
 	_test_match_history_view_contracts()
+	_test_match_move_coordinator_contracts()
 	await process_frame
 	print("")
 	print("Chess Keep Stage 20.4: %d passed, %d failed." % [_passed, _failed])
@@ -1503,6 +1506,56 @@ func _test_match_history_view_contracts() -> void:
 	history_view.clear(container)
 	_expect(container.get_child_count() == 0, "Stage 20.4 history view clears prior rows before rendering a new state.")
 	container.queue_free()
+
+
+func _test_match_move_coordinator_contracts() -> void:
+	var board := BoardModelScript.new(8, 8)
+	_expect(board.initialize_standard_position(), "Stage 20.4.2 fixture initializes a standard board.")
+	var engine := BattleEngineScript.new(board)
+	var coordinator = MatchMoveCoordinatorScript.new()
+	var before_positions: Dictionary = coordinator.capture_positions(board)
+	_expect(
+		before_positions.size() == board.pieces.size()
+		and before_positions.has("w_pawn_e2"),
+		"MatchMoveCoordinator captures a transient snapshot without replacing the authoritative BoardModel."
+	)
+
+	var result: BattleMoveResult = coordinator.commit_battle_move(
+		engine,
+		"w_pawn_e2",
+		Vector2i(4, 3),
+		"queen"
+	)
+	_expect(
+		result.accepted
+		and engine.side_to_move == "b"
+		and engine.move_history.size() == 1,
+		"MatchMoveCoordinator commits a legal move through BattleEngine and leaves turn/history ownership there."
+	)
+	_expect(
+		result.animated_moves.size() == 1
+		and result.animated_moves[0]["id"] == "w_pawn_e2"
+		and result.animated_moves[0]["from"] == Vector2i(4, 1)
+		and result.animated_moves[0]["to"] == Vector2i(4, 3),
+		"MatchMoveCoordinator returns the exact before/after delta needed by the renderer."
+	)
+
+	var rejected_board := BoardModelScript.new(8, 8)
+	_expect(rejected_board.initialize_standard_position(), "Rejected-move fixture initializes a standard board.")
+	var rejected_engine := BattleEngineScript.new(rejected_board)
+	var rejected := coordinator.commit_battle_move(
+		rejected_engine,
+		"b_pawn_e7",
+		Vector2i(4, 4),
+		"queen"
+	)
+	_expect(
+		not rejected.accepted
+		and rejected_engine.side_to_move == "w"
+		and rejected_engine.move_history.is_empty()
+		and rejected_engine.board_model.get_piece("b_pawn_e7").origin_pos == Vector2i(4, 6),
+		"Rejected commands leave the live battle position, turn and history unchanged."
+	)
 
 
 func _test_battle_initial_legal_moves_and_turn_order() -> void:
