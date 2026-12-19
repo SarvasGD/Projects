@@ -19,6 +19,7 @@ const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const TargetProviderScript = preload("res://src/ai/TargetProvider.gd")
 const MatchLaunchRequestScript = preload("res://src/core/MatchLaunchRequest.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
+const MatchHistoryViewScript = preload("res://src/ui/MatchHistoryView.gd")
 const BoardView2DScript = preload("res://src/visual/BoardView2D.gd")
 const SoundManagerScript = preload("res://src/visual/SoundManager.gd")
 const BoardView3DScript = preload("res://src/visual/BoardView3D.gd")
@@ -41,6 +42,9 @@ func _script_can_instantiate(script_resource: Script) -> bool:
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage20-4-only"):
+		call_deferred("_run_stage20_4_tests")
+		return
 	if user_args.has("--stage20-3-only"):
 		call_deferred("_run_stage20_3_tests")
 		return
@@ -56,6 +60,7 @@ func _initialize() -> void:
 		return
 	if user_args.has("--stage15-only"):
 		_test_stage15_feature_contracts()
+	_test_match_history_view_contracts()
 		call_deferred("_finish_stage15_tests")
 		return
 	if user_args.has("--stage14-only"):
@@ -178,6 +183,14 @@ func _run_all_tests() -> void:
 func _finish_stage15_tests() -> void:
 	print("")
 	print("Chess Keep Stage 15: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _run_stage20_4_tests() -> void:
+	_test_match_history_view_contracts()
+	await process_frame
+	print("")
+	print("Chess Keep Stage 20.4: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
@@ -1445,6 +1458,45 @@ func _expect(condition: bool, description: String) -> void:
 	else:
 		_failed += 1
 		push_error("FAIL: %s" % description)
+
+
+func _test_match_history_view_contracts() -> void:
+	var container := VBoxContainer.new()
+	root.add_child(container)
+	var history_view = MatchHistoryViewScript.new()
+	var selected_steps: Array[int] = []
+	var on_step_selected := func(step_index: int) -> void:
+		selected_steps.append(step_index)
+	var setup_moves: Array[String] = ["e2e4", "g8f6"]
+	history_view.render_setup_history(container, setup_moves, on_step_selected)
+	_expect(
+		container.get_child_count() == 3
+		and container.get_child(0) is Button
+		and (container.get_child(0) as Button).text == "Начальная позиция"
+		and (container.get_child(1) as Button).text == "01. e2 → e4"
+		and (container.get_child(2) as Button).text == "02. g8 → f6",
+		"Stage 20.4 setup history renders the initial position and formatted move buttons."
+	)
+	(container.get_child(1) as Button).pressed.emit()
+	_expect(
+		selected_steps == [1],
+		"Stage 20.4 setup history delegates undo selection through its narrow callback."
+	)
+	var battle_history: Array[Dictionary] = [
+		{"uci": "e2e4", "fullmove_number": 1, "color": "w", "promotion": ""},
+		{"uci": "e7e8", "fullmove_number": 1, "color": "b", "promotion": "queen"}
+	]
+	history_view.render_battle_history(container, battle_history)
+	_expect(
+		container.get_child_count() == 3
+		and (container.get_child(0) as Label).text == "Начальная позиция"
+		and (container.get_child(1) as Label).text == "1. e2e4"
+		and (container.get_child(2) as Label).text == "1.… e7e8 = queen",
+		"Stage 20.4 battle history preserves move numbering, side marker and promotion text."
+	)
+	history_view.clear(container)
+	_expect(container.get_child_count() == 0, "Stage 20.4 history view clears prior rows before rendering a new state.")
+	container.queue_free()
 
 
 func _test_battle_initial_legal_moves_and_turn_order() -> void:

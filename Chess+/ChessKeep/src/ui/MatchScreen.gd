@@ -12,6 +12,7 @@ const BotDirectorScript = preload("res://src/ai/BotDirector.gd")
 const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
+const MatchHistoryViewScript = preload("res://src/ui/MatchHistoryView.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var sidebar: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar
@@ -81,9 +82,11 @@ var selected_piece_id: String = ""
 var selected_moves: Array[Vector2i] = []
 var handover_action: String = ""
 var _last_paradox_sound_second: int = -1
+var history_view
 
 
 func _ready() -> void:
+	history_view = MatchHistoryViewScript.new()
 	match_config = MatchConfigScript.new()
 	bot_director = BotDirectorScript.new()
 	var storage_root: Window = get_tree().root
@@ -771,47 +774,16 @@ func _build_animation_moves(before_positions: Dictionary) -> Array[Dictionary]:
 
 
 func _refresh_history() -> void:
-	for child in move_list.get_children():
-		move_list.remove_child(child)
-		child.queue_free()
-
 	if battle_engine != null:
-		var start_label: Label = Label.new()
-		start_label.text = "Начальная позиция"
-		move_list.add_child(start_label)
-		for index in range(battle_engine.move_history.size()):
-			var record: Dictionary = battle_engine.move_history[index]
-			var move_label: Label = Label.new()
-			var move_number: int = int(record.get("fullmove_number", index + 1))
-			var color_prefix: String = " " if str(record.get("color", "w")) == "w" else "… "
-			var move_text: String = (
-				str(record.get("uci", ""))
-				+ (" = " + str(record.get("promotion", "")) if not str(record.get("promotion", "")).is_empty() else "")
-			)
-			move_label.text = ("%d.%s%s" % [move_number, color_prefix, move_text])
-			move_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			move_list.add_child(move_label)
-		return
-
-	if setup_engine == null:
-		return
-
-	var moves: Array[String] = setup_engine.export_moves_uci()
-	move_list.add_child(_make_history_button("Начальная позиция", 0))
-
-	for index in range(moves.size()):
-		var move_text: String = _format_uci_move(moves[index])
-		move_list.add_child(_make_history_button("%02d. %s" % [index + 1, move_text], index + 1))
-
-
-func _make_history_button(label_text: String, step_index: int) -> Button:
-	var button: Button = Button.new()
-	button.text = label_text
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size = Vector2(48.0, 48.0)
-	button.pressed.connect(_on_history_step_selected.bind(step_index))
-	return button
+		history_view.render_battle_history(move_list, battle_engine.move_history)
+	elif setup_engine != null:
+		history_view.render_setup_history(
+			move_list,
+			setup_engine.export_moves_uci(),
+			_on_history_step_selected
+		)
+	else:
+		history_view.clear(move_list)
 
 
 func _refresh_controls() -> void:
@@ -1235,12 +1207,6 @@ func _piece_name(piece) -> String:
 		"king": "король"
 	}
 	return "%s (%s)" % [str(names.get(piece.type_id, piece.type_id)), piece.color.to_upper()]
-
-
-func _format_uci_move(uci_move: String) -> String:
-	if uci_move.length() != 4:
-		return uci_move
-	return "%s → %s" % [uci_move.substr(0, 2), uci_move.substr(2, 2)]
 
 
 func _on_claim_draw_pressed() -> void:
