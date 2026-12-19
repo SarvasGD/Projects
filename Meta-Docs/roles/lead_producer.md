@@ -52,7 +52,7 @@ PROJECT_REGISTRY.md — основной индекс текущих проек�
 | Проект / направление | Стартовый маршрут |
 |---|---|
 | 3D-Tech / «Всё из кода» | [Стандарт разработки](../../3D-Tech/Docs/Стандарт разработки по технологии - Всё из кода.md) и [составной план](../../3D-Tech/Docs/СОСТАВНОЙ ПЛАН ДО ЦЕЛЕВОГО ВИЗУАЛА.md). Проект методики и производственного процесса, не игровая папка. |
-| ChessKeep | [README](../../Chess+/ChessKeep/README.md); затем GDD/TDD и [implementation roadmap](../../Chess+/ChessKeep/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md) только для оценки этого проекта. |
+| ChessKeep | [README](../../Chess+/ChessKeep/README.md); затем [GDD](../../Chess+/ChessKeep/docs/GDD.md), [TDD](../../Chess+/ChessKeep/docs/TDD.md) и [implementation roadmap](../../Chess+/ChessKeep/docs/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md) только для оценки этого проекта. |
 | Google Search AI Chat Organizer | [README](../../GS-AI-Chat-Organizer/README.md); дальнейшие канонические источники и актуальную реализацию определяй по его точке входа. Не загружай всю историю/архивы. |
 | Gravity Breach | [README](../../Gravity_Breach/README.md), [GDD](../../Gravity_Breach/docs/GDD.md) и [технический обзор](../../Gravity_Breach/docs/TECHNICAL_OVERVIEW.md). |
 | HDMS | [START_HERE](../../HDMS/docs/START_HERE.md); после выбора проекта — governance и [roadmap](../../HDMS/docs/09_roadmap.md). |
