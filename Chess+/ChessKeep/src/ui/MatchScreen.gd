@@ -13,6 +13,7 @@ const DeckStorageScript = preload("res://src/storage/DeckStorage.gd")
 const SiegeStorageScript = preload("res://src/storage/SiegeStorage.gd")
 const ResponsiveLayoutScript = preload("res://src/ui/ResponsiveLayout.gd")
 const MatchHistoryViewScript = preload("res://src/ui/MatchHistoryView.gd")
+const MatchMoveCoordinatorScript = preload("res://src/core/MatchMoveCoordinator.gd")
 
 @onready var main_layout: BoxContainer = $ContentScroll/MarginContainer/MainLayout
 @onready var sidebar: PanelContainer = $ContentScroll/MarginContainer/MainLayout/Sidebar
@@ -83,10 +84,12 @@ var selected_moves: Array[Vector2i] = []
 var handover_action: String = ""
 var _last_paradox_sound_second: int = -1
 var history_view
+var move_coordinator
 
 
 func _ready() -> void:
 	history_view = MatchHistoryViewScript.new()
+	move_coordinator = MatchMoveCoordinatorScript.new()
 	match_config = MatchConfigScript.new()
 	bot_director = BotDirectorScript.new()
 	var storage_root: Window = get_tree().root
@@ -722,13 +725,13 @@ func _commit_move(target: Vector2i) -> void:
 func _on_history_step_selected(step_index: int) -> void:
 	if setup_engine == null or not _is_setup_editable():
 		return
-	var before_positions: Dictionary = _capture_piece_positions()
+	var before_positions: Dictionary = move_coordinator.capture_positions(board_model)
 	if not setup_engine.undo_to_step(step_index):
 		return
 
 	selected_piece_id = ""
 	selected_moves.clear()
-	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
+	var animated_moves: Array[Dictionary] = move_coordinator.build_animation_moves(board_model, before_positions)
 	board_container.set_board_state(board_model, active_color, match_config.is_defender_visible, "", [])
 	board_container.animate_piece_moves(animated_moves)
 	status_label.text = "Позиция возвращена к шагу %d." % step_index
@@ -738,39 +741,6 @@ func _on_history_step_selected(step_index: int) -> void:
 
 	if game_state_machine.current_state == GameStateMachineScript.State.STATE_RESOLVE_PARADOX:
 		_refresh_paradox_validation()
-
-
-func _capture_piece_positions() -> Dictionary:
-	var positions: Dictionary = {}
-	if board_model == null:
-		return positions
-	for piece_id in board_model.pieces:
-		var piece = board_model.get_piece(str(piece_id))
-		positions[piece.id] = {
-			"position": piece.origin_pos,
-			"type_id": piece.type_id,
-			"color": piece.color
-		}
-	return positions
-
-
-func _build_animation_moves(before_positions: Dictionary) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if board_model == null:
-		return result
-	for piece_id in board_model.pieces:
-		var piece = board_model.get_piece(str(piece_id))
-		var previous: Dictionary = before_positions.get(piece.id, {})
-		if previous.is_empty() or previous["position"] == piece.origin_pos:
-			continue
-		result.append({
-			"id": piece.id,
-			"from": previous["position"],
-			"to": piece.origin_pos,
-			"type_id": piece.type_id,
-			"color": piece.color
-		})
-	return result
 
 
 func _refresh_history() -> void:
@@ -1331,22 +1301,26 @@ func _on_promotion_confirmed() -> void:
 func _commit_battle_move(piece_id: String, target: Vector2i, promotion_type: String) -> void:
 	if battle_engine == null:
 		return
-	var before_positions: Dictionary = _capture_piece_positions()
-	if not battle_engine.try_move(piece_id, target, promotion_type):
+	var move_result: BattleMoveResult = move_coordinator.commit_battle_move(
+		battle_engine,
+		piece_id,
+		target,
+		promotion_type
+	)
+	if not move_result.accepted:
 		status_label.text = "Ход отклонён: он нарушает правила шахмат."
 		return
 
 	SoundManager.play_piece_place()
-	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
 	active_color = battle_engine.side_to_move
 	selected_piece_id = ""
 	selected_moves.clear()
 	_refresh_view()
-	board_container.animate_piece_moves(animated_moves)
+	board_container.animate_piece_moves(move_result.animated_moves)
 	_refresh_history()
 	_refresh_controls()
 	_refresh_battle_clock()
-	# game_over is emitted synchronously by try_move(); don't overwrite the final result UI.
+	# game_over is emitted synchronously by BattleEngine.try_move(); don't overwrite the final result UI.
 	if battle_engine.is_game_over:
 		return
 
