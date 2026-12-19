@@ -701,14 +701,14 @@ func _is_setup_editable() -> bool:
 
 
 func _commit_move(target: Vector2i) -> void:
-	var before_positions: Dictionary = _capture_piece_positions()
+	var before_positions: Dictionary = move_coordinator.capture_positions(board_model)
 	var moving_id: String = selected_piece_id
 	if not setup_engine.try_move(moving_id, target):
 		status_label.text = "Ход отклонён движком."
 		return
 
 	SoundManager.play_piece_place()
-	var animated_moves: Array[Dictionary] = _build_animation_moves(before_positions)
+	var animated_moves: Array[Dictionary] = move_coordinator.build_animation_moves(board_model, before_positions)
 	selected_piece_id = ""
 	selected_moves.clear()
 	board_container.set_board_state(board_model, active_color, match_config.is_defender_visible, "", [])
