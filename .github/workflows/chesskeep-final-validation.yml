@@ -53,11 +53,11 @@ jobs:
       - name: Validate shared 2D/3D board and renderer preference
         run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage19-only
 
-      - name: Validate MatchScreen history presentation boundary (Stage 20.4)
-        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage20-4-only
-
       - name: Validate typed match launch request and mode handoff (Stage 20.3)
         run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage20-3-only
+
+      - name: Validate MatchScreen history presentation boundary (Stage 20.4)
+        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage20-4-only
 
       - name: Run full regression suite
         run: godot --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd
