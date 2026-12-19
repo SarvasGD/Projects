@@ -4,14 +4,15 @@
 
 ## Точка входа
 
-1. Общие правила: корневой README → `Meta-Docs/README.md` → `Meta-Docs/AI_WORKFLOW.md`.
-2. Роли, pipeline, формат задач и правила документации: [`docs/PROJECT_GOVERNANCE.md`](docs/PROJECT_GOVERNANCE.md).
-3. Этапы 1–21, статусы и единственный актуальный следующий шаг: [`docs/IMPLEMENTATION ROADMAP & PROMPTS.md`](docs/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md), таблица в начале документа.
-4. Игровые правила и баланс: [`docs/GDD.md`](docs/GDD.md).
-5. Архитектура, технические контракты и схемы данных: [`docs/TDD.md`](docs/TDD.md).
-6. Будущие функции: [`docs/PRODUCT_BACKLOG.md`](docs/PRODUCT_BACKLOG.md).
-7. Анализ игровых референсов: [`docs/GAME_REFERENCES.md`](docs/GAME_REFERENCES.md).
-8. Бренд, аудитория, выпуск, монетизация и продвижение: [`docs/GTM-STRATEGY.md`](docs/GTM-STRATEGY.md).
+1. Общие правила: `Meta-Docs/README.md` → `Meta-Docs/AI_WORKFLOW.md`.
+2. Роли, полномочия и общая организация работы: [`docs/PROJECT_GOVERNANCE.md`](docs/PROJECT_GOVERNANCE.md).
+3. Проектирование продукта, UX-потоков, визуального направления, макетов и контроль качества: [`docs/PRODUCT_DESIGN_PIPELINE.md`](docs/PRODUCT_DESIGN_PIPELINE.md).
+4. Этапы 1–21, статусы и единственный актуальный следующий шаг: [`docs/IMPLEMENTATION ROADMAP & PROMPTS.md`](docs/IMPLEMENTATION%20ROADMAP%20%26%20PROMPTS.md), таблица в начале документа.
+5. Игровые правила и UX: [`docs/GDD.md`](docs/GDD.md).
+6. Архитектура, технические контракты и схемы данных: [`docs/TDD.md`](docs/TDD.md).
+7. Будущие функции: [`docs/PRODUCT_BACKLOG.md`](docs/PRODUCT_BACKLOG.md).
+8. Анализ игровых референсов: [`docs/GAME_REFERENCES.md`](docs/GAME_REFERENCES.md).
+9. Бренд, аудитория, выпуск, монетизация и продвижение: [`docs/GTM-STRATEGY.md`](docs/GTM-STRATEGY.md).
 
 ## Роли
 
