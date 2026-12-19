@@ -10,7 +10,7 @@
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
 | main | live; HEAD сверять через GitHub перед любым Git-действием | Основная интеграционная ветка рабочего пространства | active / canonical |
-| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged: 50 ahead, 49 behind |
+| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged: 50 ahead, 51 behind |
 | docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Устаревшая консолидация документов ChessKeep, PR #31 | superseded / PR closed without merge / ref retained for traceability |
 
 ## Активные Pull Request
@@ -18,7 +18,7 @@
 | PR | Проект / задача | Live-состояние | Что требуется дальше |
 |---|---|---|---|
 
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; compare с main: diverged, 50 ahead / 49 behind; GitHub `mergeable: false`; последний запуск на точном HEAD — PR CI [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Ветка и diff всё ещё используют legacy-путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`; в workflow ветки также остались старые path filters и push без ограничения main. Не интегрировать как есть: перенести только нужные изменения в актуальную структуру, принять текущие workflow-настройки main и повторить полный PR CI на конечном HEAD |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; compare с main `75f8bf1`: diverged, 50 ahead / 51 behind; GitHub `mergeable: false`; последний запуск на точном HEAD — PR CI [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Ветка и diff всё ещё используют legacy-путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`; в workflow ветки также остались старые path filters и push без ограничения main. Не интегрировать как есть: перенести только нужные изменения в актуальную структуру, принять текущие workflow-настройки main и повторить полный PR CI на конечном HEAD |
 
 
 ## GitHub Actions: откуда брались лишние запуски и ошибки
