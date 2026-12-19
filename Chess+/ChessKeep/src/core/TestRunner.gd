@@ -60,7 +60,6 @@ func _initialize() -> void:
 		return
 	if user_args.has("--stage15-only"):
 		_test_stage15_feature_contracts()
-	_test_match_history_view_contracts()
 		call_deferred("_finish_stage15_tests")
 		return
 	if user_args.has("--stage14-only"):
@@ -178,6 +177,7 @@ func _run_all_tests() -> void:
 	_test_siege_storage_and_target_provider_contract()
 	_test_siege_local_battle_flow()
 	_test_stage15_feature_contracts()
+	_test_match_history_view_contracts()
 
 
 func _finish_stage15_tests() -> void:
@@ -1462,7 +1462,7 @@ func _expect(condition: bool, description: String) -> void:
 
 func _test_match_history_view_contracts() -> void:
 	var container := VBoxContainer.new()
-	root.add_child(container)
+	get_root().add_child(container)
 	var history_view = MatchHistoryViewScript.new()
 	var selected_steps: Array[int] = []
 	var on_step_selected := func(step_index: int) -> void:
