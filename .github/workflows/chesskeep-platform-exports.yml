@@ -1,0 +1,230 @@
+name: ChessKeep Platform Export Validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Chess+/ChessKeep/**"
+      - ".github/workflows/chesskeep-platform-exports.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    name: Export Windows, Web and Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android export dependencies
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install \
+            "platform-tools" \
+            "build-tools;35.0.1" \
+            "platforms;android-35" \
+            "cmdline-tools;latest" \
+            "ndk;28.1.13356709" \
+            "cmake;3.10.2.4988404"
+
+      - name: Install Godot 4.7.2 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Configure headless Android export and temporary debug signing
+        shell: bash
+        working-directory: Chess+/ChessKeep
+        run: |
+          mkdir -p "$HOME/.config/godot" build/win build/web build/android
+
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/chesskeep-debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+          cat >> export_presets.cfg <<EOF
+          keystore/debug="$RUNNER_TEMP/chesskeep-debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          EOF
+
+      - name: Import and parse project
+        run: godot --headless --path "Chess+/ChessKeep" --editor --quit
+
+      - name: Export Windows Desktop
+        run: godot --headless --path "Chess+/ChessKeep" --export-release "Windows Desktop" "build/win/ChessKeep.exe"
+
+      - name: Export Web
+        run: godot --headless --path "Chess+/ChessKeep" --export-release "Web" "build/web/index.html"
+
+      - name: Export Android debug APK
+        run: godot --headless --path "Chess+/ChessKeep" --export-debug "Android" "build/android/ChessKeep.apk"
+
+      - name: Validate exported artifacts
+        shell: bash
+        working-directory: Chess+/ChessKeep
+        run: |
+          set -euo pipefail
+
+          test -s build/win/ChessKeep.exe
+          test -s build/web/index.html
+          test -s build/android/ChessKeep.apk
+          test -s build/web/index.wasm
+          test -s build/web/index.pck
+
+          unzip -t build/android/ChessKeep.apk
+          unzip -l build/android/ChessKeep.apk | grep -q "lib/arm64-v8a/libgodot_android.so"
+
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/android/ChessKeep.apk \
+            | grep -F "package: name='com.sarvasgd.chesskeep' versionCode='1' versionName='1.0'"
+
+          echo "Windows EXE: $(du -h build/win/ChessKeep.exe | cut -f1)"
+          echo "Web export: $(du -sh build/web | cut -f1)"
+          echo "Android APK: $(du -h build/android/ChessKeep.apk | cut -f1)"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesskeep-windows
+          path: Chess+/ChessKeep/build/win/ChessKeep.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesskeep-web
+          path: Chess+/ChessKeep/build/web/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chesskeep-android-debug
+          path: Chess+/ChessKeep/build/android/ChessKeep.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-runtime:
+    name: Launch exported Windows build
+    needs: export
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: chesskeep-windows
+          path: windows-package
+
+      - name: Headless launch smoke test
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "windows-package/ChessKeep.exe"
+          if (!(Test-Path $exe)) { throw "Windows export artifact is missing: $exe" }
+          $process = Start-Process -FilePath $exe -ArgumentList @("--headless", "--quit-after", "5") -PassThru -Wait -NoNewWindow
+          if ($process.ExitCode -ne 0) {
+            throw "Windows export exited with code $($process.ExitCode)"
+          }
+          Write-Host "Windows export launched and exited cleanly."
+
+  web-runtime:
+    name: Launch exported Web build in Chromium
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download Web artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: chesskeep-web
+          path: web-package
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright Chromium
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/chesskeep-web-smoke" playwright
+          "$RUNNER_TEMP/chesskeep-web-smoke/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Serve Web export
+        shell: bash
+        run: |
+          python3 -m http.server 8765 --directory web-package > "$RUNNER_TEMP/chesskeep-web-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/chesskeep-web-server.pid"
+
+      - name: Browser launch smoke test
+        shell: bash
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/chesskeep-web-smoke/node_modules/playwright
+        run: |
+          cat > "$RUNNER_TEMP/chesskeep-web-smoke.cjs" <<'EOF'
+          const { chromium } = require(process.env.PLAYWRIGHT_MODULE);
+
+          (async () => {
+            const browser = await chromium.launch({
+              headless: true,
+              args: ["--enable-webgl", "--use-gl=angle", "--use-angle=swiftshader"]
+            });
+            try {
+              const page = await browser.newPage();
+              const pageErrors = [];
+              page.on("pageerror", error => pageErrors.push(error.message));
+              await page.goto("http://127.0.0.1:8765/", { waitUntil: "domcontentloaded", timeout: 30000 });
+              await page.waitForFunction(() => {
+                const canvas = document.querySelector("canvas");
+                return canvas && canvas.width > 0 && canvas.height > 0;
+              }, { timeout: 60000 });
+              await page.waitForTimeout(5000);
+
+              const wasmLoaded = await page.evaluate(() =>
+                performance.getEntriesByType("resource").some(entry => entry.name.endsWith(".wasm"))
+              );
+              if (!wasmLoaded) throw new Error("Godot WebAssembly module was not loaded.");
+              if (pageErrors.length) throw new Error("Browser runtime errors: " + pageErrors.join("; "));
+              console.log("Web export initialized in Chromium; canvas and WebAssembly are active.");
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          EOF
+          node "$RUNNER_TEMP/chesskeep-web-smoke.cjs"
