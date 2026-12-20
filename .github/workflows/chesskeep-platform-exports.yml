@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "Chess+/ChessKeep/**"
+      - "!Chess+/ChessKeep/README.md"
+      - "!Chess+/ChessKeep/docs/**"
       - ".github/workflows/chesskeep-platform-exports.yml"
   workflow_dispatch:
 
