@@ -1,5 +1,7 @@
 # 03 — Анализ конкурентов и что копировать
 
+> **Обновление после обнаружения Hearthstone Lab (21.12.2026):** прежние claims об уникальности matchup simulation устарели и ниже пересмотрены. Подробный source-level comparison, ограничения HSLab и новая продуктовая позиция — в разделе [Актуализация: Hearthstone Lab](#актуализация-hearthstone-lab--прямое-пересечение-с-hdms-21-декабря-2026).
+
 ## Сравнение: функции × сервисы
 
 **Легенда:** 🟢 есть / 🔴 нет / 🟡 частично.
@@ -25,14 +27,14 @@
 
 ## Итоговый вывод
 
-1. По базовым функциям HDMS не уступает конкурентам.
-2. По визуальному конструктору — конкурирует с FindStone и Firestone.
-3. **По симуляции matchup (winrate, ход, HP) — единственный.** Это уникальное торговое предложение.
-4. По winlines — единственный, кто генерирует их из симуляции, а не из реальных игр.
-5. **По быстрому циклу «правка → тест → дельта winrate» — единственный.** Killer-фича.
-6. По overlay и реальной статистике — проигрывает, но это не конкуренция, а дополнение.
-7. По мобильности (PWA) — выигрывает у HDT/Firestone (десктоп), проигрывает FindStone (нативный iOS).
-8. По цене — может конкурировать с бесплатными через Free+Premium ($3–5/мес).
+1. Базовая таблица выше — сравнительный срез от 16 ноября 2026 года; после обнаружения HSLab её нельзя считать исчерпывающей.
+2. **Симуляция A/B не является уникальной по факту наличия:** обнаружен публичный GitHub-проект Hearthstone Lab, автор которого заявляет deck builder и полноценный игровой simulator.
+3. Hearthstone Lab по верхнеуровневому списку функций шире текущего HDMS: у него заявлены база 7 800+ карт, manual/auto deck builder, AI/MCTS, турниры, meta-builder и card optimizer. В коде также есть движок, отдельные обработчики карт и event log.
+4. Однако его заявление о полном покрытии не доказано. В spell parser используются регулярные выражения по корейскому тексту карт; некоторые неизвестные тексты сводятся к заглушечному buff 0/0. Есть ручные card handlers и тесты механик, но не обнаружено независимого benchmark всех карт и взаимодействий.
+5. У HDMS остаётся отличающийся фокус на сравнении версий колоды, A/B и multi-deck Matrix, истории собственных гипотез и быстрых повторных экспериментах. Но наличие card optimizer в HSLab означает, что нельзя объявлять сам принцип «замена карты → повторная симуляция» уникальным.
+6. У HSLab не найдено публичного hosted-продукта / страницы запуска для игроков: README описывает локальный FastAPI dashboard на localhost. В GitHub API отсутствует объявленная лицензия; не копировать исходный код без отдельного разрешения.
+7. **Решение по продукту:** не пытаться выигрывать количеством фич. HDMS должен доказывать точность и прозрачность модели, удобство и скорость пользовательского цикла, воспроизводимость и качество объяснения результата. Для этого нужен собственный benchmark.
+8. Не объявлять HSLab «полным движком» без проверки и не объявлять HDMS «единственным симулятором». Подробный source-level разбор ниже.
 
 ---
 
@@ -123,3 +125,98 @@ Screenshot-to-code и Anima полезны только как вспомога�
 6. Мобильная версия ключевых сценариев.
 
 Для механик карточной игры нужен отдельный evidence log и воспроизводимый тест. Скриншот интерфейса конкурента не является доказательством корректности конкретного игрового правила.
+
+
+
+---
+
+## Актуализация: Hearthstone Lab — прямое пересечение с HDMS (21 декабря 2026)
+
+### Что обнаружено
+
+[JSLEEKR/hearthstone-lab](https://github.com/JSLEEKR/hearthstone-lab) — публичный исходный репозиторий с описанием "Hearthstone deck building & simulation laboratory". Это **не подтверждённый hosted SaaS-сервис**, а приложение, которое README предлагает запустить локально: Python 3.11+, FastAPI/Jinja2, SQLite/PostgreSQL, HTMX/Alpine.js; стандартный адрес — localhost:8000.
+
+README самого проекта заявляет:
+- 7 800+ collectible cards, английские и корейские названия;
+- фильтрацию по классу, стоимости, редкости, типу, расширению и формату;
+- manual deck builder, auto deck generation, правила колоды, mana curve, deckstring import/export;
+- simulator с боевыми keyword, Battlecry / Deathrattle, secrets, hero powers;
+- Greedy AI + Monte Carlo Tree Search (MCTS);
+- card database sync из HearthstoneJSON и Blizzard API;
+- web dashboard для Card DB, Deck Builder и Simulation.
+
+Это заявления автора проекта. Нельзя считать их независимым доказательством корректности всей карточной базы или полного rules coverage.
+
+### Сравнение HDMS и Hearthstone Lab
+
+| Возможность | HDMS — текущее направление | Hearthstone Lab — состояние по README / исходникам | Вывод |
+|---|---|---|---|
+| Карточная база | Card DB для поддерживаемого scope; фактическое покрытие и версии данных требуют проверки | README заявляет 7 800+ collectible cards, EN/KR | HSLab заявляет более широкую базу; независимая полнота не подтверждена |
+| Deck builder | Встроенный ручной Builder, поиск/добавление карт, импорт/экспорт deckstring | Manual builder + auto deck generation; deckstring import/export | HSLab шире по заявленным возможностям конструктора |
+| Matchup A vs B | Основной сценарий: моделирование колод, результат winrate и аналитика | Присутствует run_match / simulator, CLI и web API | Прямое функциональное пересечение; HDMS больше не может называть себя единственным |
+| Multi-deck Matrix | Специальный 2–8-deck Matrix workflow | Есть bulk simulation / tournaments; эквивалентная интерактивная NxN Matrix в просмотренных источниках не подтверждена | Возможный UX-edge HDMS, требует сравнения работающего UI |
+| AI оппонента | Эвристическое поведение в упрощённой модели | RuleBasedAI, ScoreBasedAI, MCTSAI | HSLab заявляет и реализует более широкий набор AI-стратегий |
+| Card optimizer | HDMS позволяет вручную менять колоду и сравнивать baseline/variant; полноценная автооптимизация — не подтверждена | CardDeckOptimizer: baseline runs, поиск кандидатов, симуляция замен и итоговая оценка | HSLab перекрывает/расширяет эту гипотезу на уровне исходного кода |
+| Tournament / Meta tools | Не являются центральным текущим MVP | В исходниках есть tournament / meta-builder / optimizer routes | HSLab шире по набору инженерных модулей |
+| Event log / replay | В текущей спецификации HDMS журнал партии ограничен и не является полной replay-системой | Есть GameEventLog и события матча (mulligan, draw, play, turn start/end, game over) | HSLab показывает более глубокую инфраструктуру логирования; качество/полнота replay не подтверждены |
+| Winlines / стратегические линии | Текущая классификация WinPath — грубая эвристика; библиотека реальных линий и ablation-анализ ещё не реализованы | Есть event log отдельных партий; автоматическое распознавание независимых стратегических winlines не доказано | Ни одному из проектов пока нельзя приписать полноценную доказанную winline analytics |
+| Game rules engine | Сознательно model-based / неполная модель; P0.4 — цель расширения правил | Автор заявляет full engine; видны GameEngine, spell parser, ручные card handlers, тесты общих механик | По амбиции и поверхности HSLab шире; по точности всех карт доказательств недостаточно |
+| Язык / locale | Проект ориентирован на RU/EN сценарий владельца; покрытие механик зависит от фактических card data | README указывает English/Korean names; API default region — kr; parser содержит regex-паттерны по корейскому тексту | Для RU/EN-текста и региона нужно отдельно проверять корректность парсинга HSLab |
+| Доступность для пользователя | HDMS также находится в разработке; актуальный публичный deployment не подтверждён этим анализом | README описывает локальный запуск; публичный hosted URL / product page в репозитории не обнаружены | Наличие исходников не означает доступный массовый сервис |
+| Автотесты / CI | Свои тесты и P0 проверки ведутся по roadmap | Есть 30+ test files; test_simulator_full.py покрывает ряд общих механик; workflow/CI в просмотренном дереве не обнаружен | Наличие тестов подтверждено; полный coverage / непрерывная проверка не подтверждены |
+| Лицензия / reuse | HDMS контролируется владельцем | В GitHub repo metadata license=null; LICENSE-файл не найден | Не копировать код и не переносить исходники без письменного разрешения / лицензии |
+
+### Source-level проверки HSLab
+
+Проверены не только README, но и фактические файлы:
+- [src/simulator/engine.py](https://github.com/JSLEEKR/hearthstone-lab/blob/main/src/simulator/engine.py) — игровой цикл, призыв существ, эффекты, боевые триггеры.
+- [src/simulator/spell_parser.py](https://github.com/JSLEEKR/hearthstone-lab/blob/main/src/simulator/spell_parser.py) — parsing card text.
+- [src/simulator/card_handlers.py](https://github.com/JSLEEKR/hearthstone-lab/blob/main/src/simulator/card_handlers.py) — ручные обработчики отдельных карт / Titan handlers.
+- [src/simulator/match.py](https://github.com/JSLEEKR/hearthstone-lab/blob/main/src/simulator/match.py) — запуск партий, mulligan, turn loop and event logging.
+- [src/simulator/ai.py](https://github.com/JSLEEKR/hearthstone-lab/blob/main/src/simulator/ai.py) — RuleBasedAI, ScoreBasedAI, MCTSAI.
+- [src/deckbuilder/card_optimizer.py](https://github.com/JSLEEKR/hearthstone-lab/blob/main/src/deckbuilder/card_optimizer.py) — подбор замен карт по baseline и повторным симуляциям.
+- [tests/test_simulator_full.py](https://github.com/JSLEEKR/hearthstone-lab/blob/main/tests/test_simulator_full.py) — тесты типовых mechanics и запуска матча.
+- [docs/mechanics_definition.md](https://github.com/JSLEEKR/hearthstone-lab/blob/main/docs/mechanics_definition.md) — реестр keywords и числа карт с соответствующими tag.
+
+**Критический риск точности:** spell parser ориентирован на корейский текст (в комментариях и patterns используются корейские формулировки). В конце parser есть универсальные fallbacks: неизвестный непустой текст длиннее пяти символов преобразуется в \`buff 0/0\`; наличие числа в незнакомом тексте также может породить такой buff вместо статуса "unsupported". Это может давать ложно-успешную обработку вместо явного сигнала о неподдерживаемой механике. В GameEngine есть и отдельные упрощённые fallback implementations, например generic fallback для неизвестного Titan.
+
+**Следствие:** HSLab не может считаться полностью достоверной симуляцией всех 7 800+ карт только на основании списка данных, keyword registry и количества файлов тестов. Для такого утверждения нужны per-card coverage, event-order / interaction tests, regressions на реальные deck scenarios, differential tests относительно правил Hearthstone и явный отчёт unsupported effects. В этой проверке полный pytest suite и production deployment не запускались; вывод относится к структуре исходников и опубликованным метаданным на 21.12.2026.
+
+### Репозиторий и зрелость
+
+По GitHub API на 21.12.2026:
+- repository создан 25.03.2026;
+- последний code push, который виден API, — 28.03.2026; последний commit — \`7f6f14459d6b3dec3156bbc902447c8d0023614a\` (overlay UI fix);
+- 1 star, 0 forks, 0 open issues;
+- нет homepage / Pages / опубликованного release в просмотренных сведениях;
+- repository metadata не содержит признанной лицензии; LICENSE path отсутствует;
+- в дереве \`.github/workflows\` не обнаружен CI workflow.
+
+Эти метрики не доказывают низкое качество или отсутствие пользователей, но не дают оснований считать HSLab коммерчески зрелым и массово принятым продуктом. Последняя дата push также не равна дате последнего редактирования README или metadata.
+
+### Что это означает для HDMS
+
+**Hearthstone Lab функционально перекрывает значительную часть текущего HDMS и местами заявляет / реализует более широкий набор функций.** Это нужно признать. Но это не равнозначно доказательству, что он полностью закрывает потребность владельца или предоставляет точные результаты.
+
+HDMS не должен конкурировать слоганом «у нас тоже есть симуляция, но только мы её умеем». Его проверяемая ценность должна быть:
+1. быстрый и удобный внутри одного приложения цикл проверки собственной гипотезы;
+2. честное отображение точности и границ модели;
+3. воспроизводимость: версии card data, model version, seed, противники, параметры и история;
+4. понятная разница baseline/variant и объяснение, за счёт каких событий изменился результат;
+5. покрытие механик и локализация, соответствующие реальным пользователям.
+
+Deck Lab — часть HDMS, которая объединяет builder, эксперимент и аналитику, а не отдельный продукт. Его ценность — в качестве единого цикла, не в самом названии.
+
+### Следующий конкурентный тест
+
+До любых сильных сравнительных claims провести clean-room benchmark:
+- выбрать 3–5 воспроизводимых deck matchup scenarios в Standard;
+- зафиксировать deck codes, card data version, seed, AI settings и ожидаемые контрольные события;
+- прогнать их в HDMS и HSLab только если оба приложения доступны и запускаются без нарушения лицензий;
+- сравнить обработку конкретных карточных эффектов, target selection, event order, death resolution, random effects and outcome distribution;
+- отдельно проверить unsupported-effect handling;
+- сохранить raw logs and a small set of minimal regression fixtures.
+
+Не копировать код HSLab и не включать его в HDMS до выяснения прав. Использовать только собственные clean-room specifications derived from observed behaviour and public game rules.
+
+**Продюсерский вывод:** HDMS продолжает разработку / discovery, но не Scale по функции "matchup simulation" как таковой. Главный следующий P0 — доверие к результату и интегрированный пользовательский цикл. HSLab необходимо отслеживать как прямой source-code competitor; его техническое качество остаётся непроверенным.
