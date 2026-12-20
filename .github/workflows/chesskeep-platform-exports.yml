@@ -35,7 +35,7 @@ jobs:
       - name: Install Android export dependencies
         shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null
+          printf 'y\n%.0s' {1..50} | sdkmanager --licenses >/dev/null
           sdkmanager --install \
             "platform-tools" \
             "build-tools;35.0.1" \
