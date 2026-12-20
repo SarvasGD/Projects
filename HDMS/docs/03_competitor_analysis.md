@@ -220,3 +220,71 @@ Deck Lab — часть HDMS, которая объединяет builder, эк�
 Не копировать код HSLab и не включать его в HDMS до выяснения прав. Использовать только собственные clean-room specifications derived from observed behaviour and public game rules.
 
 **Продюсерский вывод:** HDMS продолжает разработку / discovery, но не Scale по функции "matchup simulation" как таковой. Главный следующий P0 — доверие к результату и интегрированный пользовательский цикл. HSLab необходимо отслеживать как прямой source-code competitor; его техническое качество остаётся непроверенным.
+
+
+---
+
+## Другие симуляторы и движки Hearthstone — 21 декабря 2026
+
+**Ключевой ответ:** да, другие симуляторы существовали и существуют. Неверно говорить «других Hearthstone simulator вообще нет». При этом важно различать готовый пользовательский инструмент проверки собственных колод, историческое desktop-приложение, движок правил, CLI-симулятор и сборщик статистики уже сыгранных партий.
+
+### Сравнение по назначению и близости к пользовательской задаче HDMS
+
+| Продукт / проект | Категория | Что реально умеет / заявляет | Состояние и ограничения на 21.12.2026 | Близость к HDMS |
+|---|---|---|---|---|
+| [Hearthstone Lab](https://github.com/JSLEEKR/hearthstone-lab) | Локальное web-приложение / Deck Lab | Builder, 7 800+ card DB claim, manual/auto deck building, A/B match simulation, AI strategies, event log, tournament / meta tools, card optimizer | 122 commits; последний code push 28.03.2026. Local FastAPI UI. Parser heavily regex-based on Korean text; generic fallback may silently map unknown text to buff 0/0. No recognised licence. Full rules accuracy unproven | **Очень высокая.** Самый близкий современный repository-level конкурент по набору экранов и workflow. |
+| [MetaStone](https://github.com/demilich1/metastone) | Полноценный desktop GUI simulator | Автор описывал инструмент для card-value analysis, deck building и performance evaluation; custom cards; старые сборки позволяли строить колоды, играть против AI, запускать Simulation Mode / массовые матчи и анализировать win/loss; существовал sandbox | Последний commit upstream — 17.08.2018. В 2020 maintainer прямо сообщил, что проект не будет дальше развиваться и многие расширения / mechanics отсутствуют. README сам отмечал, что наиболее продвинутый AI сильно уступает человеку и нужны новые тесты. Card pool / mechanics не соответствуют современному Standard | **Очень высокая историческая.** Практически тот же продуктовый замысел, но устаревший и неподдерживаемый. Доказывает, что сама идея не новая. |
+| [Spellsource](https://github.com/hiddenswitch/Spellsource) | Активный game server + engine + developer tooling | Java engine, multiplayer server, web/Unity client ecosystem, Python CLI \`spellsource simulate\`. CLI принимает Hearthstone deck codes / community deck strings, наборы колод, AI behaviours, число игр и mirror option; возвращает winrate и игровые статистики. Есть отдельный trainer с matchup sampling, seed control и side-swapped games для оценки AI/feature variants | Активная разработка: последний push 20.12.2026. Но основной продукт позиционируется как Spellsource — community-authored card game. README говорит, что HearthstoneJSON используется для отслеживания недостающих официальных карт и перечисляет 230 unimplemented collectible cards; связанный report path не найден в публичном дереве, а private submodules ограничивают проверку фактического покрытия. CLI/developer workflow не равен готовому пользователю Deck Lab; локальная сборка требует Java, Docker, Node, backend, database/cache and client services | **Высокая технологическая; средняя продуктовая.** Реальная matchup simulation есть, не только декларация. Нужен benchmark именно на актуальных official Standard decks и проверка card coverage / клиентского UX. |
+| [Fireplace](https://github.com/jleclanche/fireplace) | Python rules-engine / simulator library | Реализация игрового движка на Python; declarative DSL для карточных эффектов. Есть Kettle server для связи с реальным клиентом и Joust web interface для игры | Репозиторий имеет тесты, AGPL-3.0, последний code push API — 19.12.2025. README по card implementation всё ещё указывает patch 17.6.0.53261 / наборы примерно до Scholomance era; это не подтверждает современное Standard coverage. Сам Fireplace — библиотека/engine, не Deck Lab | **Высокая техническая; низкая продуктовая.** Ценный reference / потенциальная engine база, но нужен отдельный frontend и актуализация карт. |
+| [Hearthstone AI in MetaStone](https://github.com/ails-lab/hearthstone_ai) | Research fork / AI agents | MCTSxgb, MCTSPruningNets, MCTSxgbPruningNets поверх MetaStone | Последний специфичный commit — 05.05.2022; fork опирается на старый MetaStone, JDK 8 и устаревшие ML dependencies | **Средняя техническая.** Интересно для AI search, не готовый пользовательский продукт. |
+| [Hearthstone Mulligan Simulator](https://github.com/starfi5h/Hearthstone-Mulligan-Sim) | Web sandbox для стартовой руки и ранней игры | Импорт deckstring, mulligan, симуляция добора и mana curve, ручной draw / Discover / Dredge / play actions, success counters | README прямо говорит, что автоматический эффект срабатывает только у некоторых карт; остальные эффекты пользователь запускает вручную. Нет полноценного engine matchup A/B. | **Средняя по одному важному сценарию.** Полезный пример UX для проверки стартовой руки и конкретного combo timing, но не заменяет полный матч-симулятор. |
+| [HearthstoneCurveSimulator](https://github.com/PJensen/HearthstoneCurveSimulator) | Draw / mana-curve probability model | Расчёт вероятностей добора и кривой | Не полноценный матч-симулятор; актуальность и card coverage требуют отдельной проверки | **Низкая / вспомогательная.** Может дополнять HDMS расчётами добора. |
+| [HSMatchSolver](https://github.com/jmikk/hearthstone-matchsolver) | Tournament lineup / ban optimizer | Поиск лучшей Conquest lineup / ban strategy по готовой таблице winrates | Оптимизирует уже заданные matchup rates; сам по себе не исполняет механику матчей и не симулирует замены отдельных карт | **Низкая для core HDMS.** Узкая tournament optimization utility. |
+| [HSReplay](https://hsreplay.net/) / [Hearthstone Deck Tracker](https://hsreplay.net/downloads/) / Firestone | Tracker, replay and real-game analytics | Собирают реальные матчи, статистику, winrates, replay, коллекцию и deck data | Не моделируют произвольную гипотетическую колоду через полноценный rules engine; статистика основана на реально сыгранных / загруженных матчах | **Средняя, но другой тип данных.** Конкурируют за мета-аналитику и attention, не за ту же engine simulation. |
+
+### Что особенно важно в Spellsource
+
+Это не просто старый форк MetaStone:
+- История \`hiddenswitch/Spellsource\` обновлялась 20.12.2026; в репозитории есть отдельные модули game engine, server, web, Python bridge and heuristic trainer.
+- \`spellsource simulate\` принимает sequence deck codes / deck files, AI behaviours, число игр, опцию mirror matchups и aggregation. В документации Python API указано, что возвращаются winrate и другие match statistics; для GameStateValueBehaviour отдельная партия может занимать до минуты на некоторых матчах.
+- \`GameContext.simulate\` поддерживает parallel simulation across matchup pairs; параметр \`includeMirrors\` включает обратное расположение сторон.
+- Heuristic trainer распределяет кандидатов по набору deck matchups и AI opponents, играет обе стороны с общими seed (Common Random Numbers), позволяя сравнивать кандидатов при контролируемой случайностью. Это сильный технический образец A/B evaluation.
+- Но проект позиционируется как community-authored Spellsource card game, а не как современный official Hearthstone simulator. \`README.md\` указывает 230 официальных collectible cards без реализации и ссылается на \`docs/missing-cards.md\`; на проверенной \`develop\` ветке этот путь не найден. Фактический набор карточных правил частично скрыт в private submodules; нельзя независимо заявить 100% coverage.
+- README описывает сложный локальный stack: Java server, Postgres/Redis, website, image generation/ComfyUI and Unity/Three.js client. Он требует заметной developer setup работы; не подтверждён как готовый hosted service для пользователя, который просто хочет проверить 2 колоды.
+- В публичном \`spellsource-cards-git/README.md\` указаны clean-room rules и запреты на нелицензированные/производные copyrighted card texts. В \`.gitmodules\` есть private card content and client submodules. Не копировать или форкать исходники/контент, пока не проверены лицензии каждого компонента и права.
+
+### Почему MetaStone важен для продуктовой истории
+
+MetaStone не просто движок в коде. Его README определял продукт как desktop GUI tool для:
+- оценки ценности карт;
+- построения колод;
+- тестирования custom cards;
+- оценки performance deck compositions;
+- игры AI vs AI / deck simulation.
+
+В сообщениях maintainer 2020 года сказано, что сам MetaStone больше не планируется обновлять: поддержка новых expansions и mechanics требовала большого объёма работы. В README того периода автор также признавал, что AI уступает человеческим игрокам и нужны дополнительные тесты. Это значит, что **идея HDMS имеет исторический precedent**, но не доказывает, что современная ниша полностью закрыта работающим продуктом.
+
+### Вывод: что реально может быть конкурентным преимуществом HDMS
+
+После этой проверки нельзя делать заявления:
+- «других симуляторов Hearthstone нет»;
+- «HDMS — единственный A/B simulator»;
+- «никто не умеет тестировать изменения колоды до игры».
+
+Более узкий и пока не опровергнутый тезис:
+**HDMS может стать удобной и transparent Deck Experiment Lab для актуальных Standard/Wild decks, если обеспечит проверяемое покрытие современных карт, быстрый baseline/variant workflow, reproducible matchups и понятную диагностику результата.**
+
+Для решения «строить с нуля / использовать existing engine / hybrid» нужна не новая абстрактная дискуссия, а сравнение существующих engines:
+1. HSLab — наиболее близкий современный repository-level Deck Lab, но проверить parser, actual card coverage, bugs and optimizer.
+2. Spellsource — активный backend / matchup CLI / training infrastructure; проверить legal card coverage, Standard deck inputs and ability to run independently of community game.
+3. Fireplace — сильный Python rules engine with declarative effects, but visible card coverage is old.
+4. MetaStone — исторический UX/product reference; не использовать как современную базу без полной оценки card pool and update cost.
+
+**Следующий технический experiment:** зафиксировать 3–5 modern Standard deck matchups и небольшой набор card mechanics; проверить HSLab и Spellsource на одном deck pair + reversed-side run + seed control + event log. Отдельно проверить, какую часть набора HDMS уже поддерживает. Не запускать разработку собственного полного engine и не интегрировать чужой код до результата benchmark и license review.
+
+Источники и дата проверки:
+- [MetaStone repository](https://github.com/demilich1/metastone) / [maintainer issue stating no further development](https://github.com/demilich1/metastone/issues/381).
+- [Spellsource repository](https://github.com/hiddenswitch/Spellsource), files \`spellsource-python/src/spellsource/cmd.py\`, \`spellsource-python/src/spellsource/utils.py\`, \`spellsource-game/.../GameContext.java\`, \`spellsource-heuristic-trainer/.../FitnessEvaluator.java\`, \`CONTRIBUTE.md\`, \`.gitmodules\`.
+- [Fireplace repository](https://github.com/jleclanche/fireplace) and [HearthSim Fireplace overview](https://hearthsim.info/fireplace/).
+- [Hearthstone Mulligan Simulator](https://github.com/starfi5h/Hearthstone-Mulligan-Sim).
+- [HearthstoneCurveSimulator](https://github.com/PJensen/HearthstoneCurveSimulator); [HSMatchSolver](https://github.com/jmikk/hearthstone-matchsolver).
