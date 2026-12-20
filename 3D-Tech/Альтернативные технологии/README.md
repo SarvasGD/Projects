@@ -11,6 +11,7 @@
 | [Blender и агентное создание сцены](Blender%20и%20агентное%20создание%20сцены.md) | Blender Python/Geometry Nodes, FI ShipKit, SpaceshipGenerator, reference preparation, CAD/DCC tools |
 | [Внешние Text/Image-to-3D сервисы](Внешние%20Text-Image-to-3D%20сервисы.md) | Tripo, Meshy, Claude + Tripo MCP, условия доступа, подписки/кредиты и права |
 | [Внешняя 2D-генерация](Внешняя%202D-генерация.md) | PixelKiln, ComfyUI, hosted image generation и ограничения моделей |
+| [ТЗ — исследование и стандарт AI-видеопроизводства](ТЗ-исследование-и-стандарт-AI-видеопроизводства.md) | Generative video: T2V/I2V, keyframes, reference / motion control, consistency, editing, tool access and rights |
 
 ## Правила
 
