@@ -28,12 +28,12 @@ Deck Lab — это интегрированная часть HDMS (констр
 |---|---|
 | −Формат | Стандарт (Вольный — позже, Итерация 3) |
 | −Аудитория | Игроки, которые хотят тестировать колоды до игры |
-| −Конкуренты | HSReplay, Hearthstone Deck Tracker, Firestone, FindStone, hearthstone-oracle; отдельный публичный кодовый проект Hearthstone Lab |
+| −Конкуренты | HSReplay / HDT / Firestone (real-match analytics); Hearthstone Lab (local Deck Lab code); MetaStone (historical GUI simulator); Spellsource (active engine/server + matchup CLI); Fireplace (rules engine) |
 | −Отличие от конкурентов | Скорость повторяемого цикла «редактирование → baseline/variant → матрица/сравнение → разбор модельных результатов»; конкурентная уникальность не доказана |
 | −Юридический статус | Не нарушает ToS Blizzard (не бот, не автоматизация игры) |
 ⚙
 
-**Конкурентная оговорка (21.12.2026):** найден публичный GitHub-проект Hearthstone Lab с собственным deck builder и simulator. Его функциональный охват перекрывается с HDMS и местами шире, но заявление автора о «полном движке» не подтверждено независимым benchmark; в коде обнаружены языко-зависимый regex-парсер и общие fallback-заглушки для неизвестных эффектов. Он представлен как локально запускаемое приложение, а не как доказанный массовый hosted service. Подробное сравнение и ограничения — в [03_competitor_analysis.md](./03_competitor_analysis.md).
+**Конкурентная оговорка (21.12.2026):** существуют и прямые, и исторические аналоги. Hearthstone Lab — современный локальный Deck Lab codebase с builder, matchup simulation и card optimizer, но с непроверенной полнотой и parser/fallback рисками. MetaStone — историческое GUI-приложение с тем же общим замыслом (deck building + AI play + simulation), upstream stopped in 2018. Spellsource — активный game engine/server с CLI matchup simulation на deck strings и trainer, но основной продукт — community-authored game; актуальное покрытие официальных HS карт и пригодность как user-facing Deck Lab не доказаны. Fireplace — rules engine/library, а не готовый Deck Lab; видимое покрытие карт устарело. Поэтому HDMS не заявляет уникальность симуляции; его потенциальная ценность — прозрачная модель актуальных карт, быстрый и удобный baseline/variant workflow и проверяемые результаты. Подробное сравнение — в [03_competitor_analysis.md](./03_competitor_analysis.md).
 
 ## Цели
 
