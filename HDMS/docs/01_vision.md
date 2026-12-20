@@ -28,7 +28,7 @@ Deck Lab — это интегрированная часть HDMS (констр
 |---|---|
 | −Формат | Стандарт (Вольный — позже, Итерация 3) |
 | −Аудитория | Игроки, которые хотят тестировать колоды до игры |
-| −Конкуренты | HSReplay / HDT / Firestone (real-match analytics); Hearthstone Lab (local Deck Lab code); MetaStone (historical GUI simulator); Spellsource (active engine/server + matchup CLI); Fireplace (rules engine) |
+| −Конкуренты | HSReplay / HDT / Firestone (real-match analytics); Hearthstone Lab (local Deck Lab code); MetaStone (historical GUI simulator); Spellsource-Server (legacy hosted card platform); Spellsource (active engine/server + matchup CLI); Fireplace / SabberStone (rules engines) |
 | −Отличие от конкурентов | Скорость повторяемого цикла «редактирование → baseline/variant → матрица/сравнение → разбор модельных результатов»; конкурентная уникальность не доказана |
 | −Юридический статус | Не нарушает ToS Blizzard (не бот, не автоматизация игры) |
 ⚙
