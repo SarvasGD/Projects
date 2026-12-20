@@ -180,7 +180,7 @@ README самого проекта заявляет:
 - [tests/test_simulator_full.py](https://github.com/JSLEEKR/hearthstone-lab/blob/main/tests/test_simulator_full.py) — тесты типовых mechanics и запуска матча.
 - [docs/mechanics_definition.md](https://github.com/JSLEEKR/hearthstone-lab/blob/main/docs/mechanics_definition.md) — реестр keywords и числа карт с соответствующими tag.
 
-**Критический риск точности:** spell parser ориентирован на корейский текст (в комментариях и patterns используются корейские формулировки). В конце parser есть универсальные fallbacks: неизвестный непустой текст длиннее пяти символов преобразуется в \`buff 0/0\`; наличие числа в незнакомом тексте также может породить такой buff вместо статуса "unsupported". Это может давать ложно-успешную обработку вместо явного сигнала о неподдерживаемой механике. В GameEngine есть и отдельные упрощённые fallback implementations, например generic fallback для неизвестного Titan.
+**Критический риск точности:** spell parser ориентирован на корейский текст (в комментариях и patterns используются корейские формулировки). В конце parser есть универсальные fallbacks: неизвестный непустой текст длиннее пяти символов преобразуется в `buff 0/0`; наличие числа в незнакомом тексте также может породить такой buff вместо статуса "unsupported". Это может давать ложно-успешную обработку вместо явного сигнала о неподдерживаемой механике. В GameEngine есть и отдельные упрощённые fallback implementations, например generic fallback для неизвестного Titan.
 
 **Дополнительная проверка конкурентной фичи optimizer:** это не только маркетинговое описание — файл `src/deckbuilder/card_optimizer.py` действительно выполняет baseline matches с card tracking, вычисляет underperformers, отбирает до 15 замен-кандидатов на карту и валидирует замену отдельными симуляциями. Затем выводит новую деку и сравнение. Это прямо перекрывает гипотезу HDMS о «заменить карты → посмотреть дельту». Но реализация имеет важные ограничения:
 - constructor по умолчанию использует 50 games/evaluation; web routes передают только 30 games/evaluation;
@@ -197,11 +197,11 @@ README самого проекта заявляет:
 
 По GitHub API на 21.12.2026:
 - repository создан 25.03.2026;
-- последний code push, который виден API, — 28.03.2026; последний commit — \`7f6f14459d6b3dec3156bbc902447c8d0023614a\` (overlay UI fix);
+- последний code push, который виден API, — 28.03.2026; последний commit — `7f6f14459d6b3dec3156bbc902447c8d0023614a` (overlay UI fix);
 - 122 commits in repository history; 1 star, 0 forks, 0 open issues (public GitHub signals at review time);
 - нет homepage / Pages / опубликованного release в просмотренных сведениях;
 - repository metadata не содержит признанной лицензии; LICENSE path отсутствует;
-- в дереве \`.github/workflows\` не обнаружен CI workflow.
+- в дереве `.github/workflows` не обнаружен CI workflow.
 
 Эти метрики не доказывают низкое качество или отсутствие пользователей, но не дают оснований считать HSLab коммерчески зрелым и массово принятым продуктом. Последняя дата push также не равна дате последнего редактирования README или metadata.
 
@@ -279,13 +279,13 @@ Deck Lab — часть HDMS, которая объединяет builder, эк�
 ### Что особенно важно в Spellsource
 
 Это не просто старый форк MetaStone:
-- История \`hiddenswitch/Spellsource\` обновлялась 20.12.2026; в репозитории есть отдельные модули game engine, server, web, Python bridge and heuristic trainer.
-- \`spellsource simulate\` принимает sequence deck codes / deck files, AI behaviours, число игр, опцию mirror matchups и aggregation. В документации Python API указано, что возвращаются winrate и другие match statistics; для GameStateValueBehaviour отдельная партия может занимать до минуты на некоторых матчах.
-- \`GameContext.simulate\` поддерживает parallel simulation across matchup pairs; параметр \`includeMirrors\` включает обратное расположение сторон.
+- История `hiddenswitch/Spellsource` обновлялась 20.12.2026; в репозитории есть отдельные модули game engine, server, web, Python bridge and heuristic trainer.
+- `spellsource simulate` принимает sequence deck codes / deck files, AI behaviours, число игр, опцию mirror matchups и aggregation. В документации Python API указано, что возвращаются winrate и другие match statistics; для GameStateValueBehaviour отдельная партия может занимать до минуты на некоторых матчах.
+- `GameContext.simulate` поддерживает parallel simulation across matchup pairs; параметр `includeMirrors` включает обратное расположение сторон.
 - Heuristic trainer распределяет кандидатов по набору deck matchups и AI opponents, играет обе стороны с общими seed (Common Random Numbers), позволяя сравнивать кандидатов при контролируемой случайностью. Это сильный технический образец A/B evaluation.
-- Но проект позиционируется как community-authored Spellsource card game, а не как современный official Hearthstone simulator. \`README.md\` указывает 230 официальных collectible cards без реализации и ссылается на \`docs/missing-cards.md\`; на проверенной \`develop\` ветке этот путь не найден. Фактический набор карточных правил частично скрыт в private submodules; нельзя независимо заявить 100% coverage.
+- Но проект позиционируется как community-authored Spellsource card game, а не как современный official Hearthstone simulator. `README.md` указывает 230 официальных collectible cards без реализации и ссылается на `docs/missing-cards.md`; на проверенной `develop` ветке этот путь не найден. Фактический набор карточных правил частично скрыт в private submodules; нельзя независимо заявить 100% coverage.
 - README описывает сложный локальный stack: Java server, Postgres/Redis, website, image generation/ComfyUI and Unity/Three.js client. Он требует заметной developer setup работы; не подтверждён как готовый hosted service для пользователя, который просто хочет проверить 2 колоды.
-- В публичном \`spellsource-cards-git/README.md\` указаны clean-room rules и запреты на нелицензированные/производные copyrighted card texts. В \`.gitmodules\` есть private card content and client submodules. Не копировать или форкать исходники/контент, пока не проверены лицензии каждого компонента и права.
+- В публичном `spellsource-cards-git/README.md` указаны clean-room rules и запреты на нелицензированные/производные copyrighted card texts. В `.gitmodules` есть private card content and client submodules. Не копировать или форкать исходники/контент, пока не проверены лицензии каждого компонента и права.
 
 ### Почему MetaStone важен для продуктовой истории
 
@@ -318,7 +318,7 @@ MetaStone не просто движок в коде. Его README опреде
 
 Источники и дата проверки:
 - [MetaStone repository](https://github.com/demilich1/metastone) / [maintainer issue stating no further development](https://github.com/demilich1/metastone/issues/381).
-- [Spellsource repository](https://github.com/hiddenswitch/Spellsource), files \`spellsource-python/src/spellsource/cmd.py\`, \`spellsource-python/src/spellsource/utils.py\`, \`spellsource-game/.../GameContext.java\`, \`spellsource-heuristic-trainer/.../FitnessEvaluator.java\`, \`CONTRIBUTE.md\`, \`.gitmodules\`.
+- [Spellsource repository](https://github.com/hiddenswitch/Spellsource), files `spellsource-python/src/spellsource/cmd.py`, `spellsource-python/src/spellsource/utils.py`, `spellsource-game/.../GameContext.java`, `spellsource-heuristic-trainer/.../FitnessEvaluator.java`, `CONTRIBUTE.md`, `.gitmodules`.
 - [Legacy Spellsource-Server README](https://github.com/Boso101/Spellsource-Server) — product description, 100% card-coverage claim, hosted client, matchmaking, collection and CLI simulator; [repository history](https://github.com/Boso101/Spellsource-Server/commits/master) shows its old snapshot.
 - [Fireplace repository](https://github.com/jleclanche/fireplace) and [HearthSim Fireplace overview](https://hearthsim.info/fireplace/).
 - [Official HearthSim simulator index](https://hearthsim.info/simulators/) lists Fireplace, SabberStone, Hearthbreaker, HearthShroud, Soot, Brazier and HearthSim, and explicitly marks several legacy projects unmaintained; [SabberStone README](https://github.com/HearthSim/Sabberstone) records its 2019 98% Year-of-the-Dragon scope.
