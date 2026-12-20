@@ -50,8 +50,15 @@ jobs:
       - name: Validate PBR shaders, fog and movement (Stage 18)
         run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage18-only
 
-      - name: Validate shared 2D/3D board and renderer preference
-        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage19-only
+      - name: Validate shared 2D/3D board and clean renderer shutdown (Stage 19)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage19-only 2>&1 | tee "$RUNNER_TEMP/chesskeep-stage19.log"
+          if grep -E "ObjectDB instances were leaked|Cannot get path of node as it is not in a scene tree|resources still in use at exit|Resource still in use:" "$RUNNER_TEMP/chesskeep-stage19.log"; then
+            echo "::error::Stage 19 must finish without object leaks, detached-node path errors, or resources retained at shutdown."
+            exit 1
+          fi
 
       - name: Validate typed match launch request and mode handoff (Stage 20.3)
         run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage20-3-only
