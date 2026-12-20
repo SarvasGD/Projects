@@ -45,7 +45,7 @@
 
 - Rival Knight: переписаны роль видеопродюсера и AI-video ТЗ по каноническому GDD и деконструкции; создано стартовое сообщение для одного видеопродюсерского чата; заведена Video/README.md с требованиями к binary asset storage.
 - AI-video research task вынесен в 3D-Tech/Альтернативные технологии отдельно от основной code-native технологии ViK; добавлен в navigation.
-- HDMS: Vision очищен от прежнего claim «единственный matchup simulator»; Deck Lab оформлен как часть приложения; source-level анализ Hearthstone Lab добавлен в HDMS/docs/03_competitor_analysis.md.
+- HDMS: Vision очищен от прежнего claim «единственный matchup simulator»; Deck Lab оформлен как часть приложения; source-level анализ HSLab дополнен историческими MetaStone и SabberStone, активным Spellsource CLI/engine, Fireplace, Hearthbreaker, HearthShroud и узкими simulator tools. Все подробности добавлены в HDMS/docs/03_competitor_analysis.md, краткий портфельный summary — в PROJECT_REGISTRY.
 - Space Troopers TD: обнаружение и ограничения исходных ссылок сохранены в Meta-Docs/PROJECT_REGISTRY.md; качество и состояние проекта не выдумывались без доступного GDD / Figma / Qwen export.
 - Видеопродюсерский pipeline не использует generic image-search slop как reference; будущие принятые изображения обязаны сохраняться в Git как бинарные файлы в правильных каталогах.
 
@@ -80,3 +80,8 @@ This is a proposal for review, not a self-authorized change to global AI_WORKFLO
 - Не считать локальное изменение Lead Producer role достаточным доказательством исправления всех project roles.
 - Не копировать в общий workflow весь локальный Rival Knight production standard; извлечь только повторно применимый guardrail.
 - Не приостанавливать проектную работу в ожидании обработки этой записки.
+
+
+## 7. Дополнение: проверка конкурентного landscape HDMS
+
+После первоначального создания записки исследование HDMS было расширено за пределы Hearthstone Lab: найден официальный HearthSim directory с несколькими engine/simulator implementations, включая SabberStone (AI + GUI/CLI, 98% Year of the Dragon card implementation in 2019), Fireplace, Hearthbreaker, HearthShroud и другие архивные движки; также подтверждён MetaStone как исторический full GUI deck builder / AI simulator и Spellsource как активный engine/server с matchup CLI, но другим основным продуктом и неполным official card coverage. Все выводы и границы доказательств сохранены в `HDMS/docs/03_competitor_analysis.md` и отражены в `HDMS/docs/01_vision.md` / `Meta-Docs/PROJECT_REGISTRY.md`. Это пример canonical write-through: исследование не осталось в чате и не ограничилось реестром.
