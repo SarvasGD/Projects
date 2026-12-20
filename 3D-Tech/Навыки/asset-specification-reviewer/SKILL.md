@@ -26,6 +26,19 @@ Prevent information loss between raw intent, evidence, design brief, technical s
 9. Return findings as BLOCKING / IMPORTANT / MINOR. Do not rewrite product decisions without authority. Give the Brain a concise, prioritized correction list.
 10. Re-check the revised version and state what remains unverified.
 
+## Multi-view and geometry-specific review
+
+For photographic multi-view references, additionally verify:
+
+- Every view has its own projection/camera status and recorded crop/orientation; perspective photos are not silently treated as orthographic.
+- Identity anchors map to one or more exact views. Landmark coordinates include uncertainty and are not promoted to world-space measurements without a camera/scale derivation.
+- The specification defines one shared 3D object and per-view cameras, rather than five independently fitted silhouettes.
+- A 3D reference has source identity, author, licence, units, coordinate frame and measured/derived provenance. Its mesh is not silently selected as the runtime asset.
+- Each major manufactured plate has a plausible continuous surface representation, explicit thickness/edge treatment, openings and contacts. Intersecting primitives are not used as a substitute for a continuous visible shell.
+- Geometry QA distinguishes intentional seams/overlaps from accidental coplanar faces, clashes, holes, non-manifold edges and detached components.
+- High-density review and runtime geometry share the same source parameters, and the approximation error is measured against the originating surface or declared silhouette tolerance.
+- Camera, geometry, decomposition, assembly and material mismatches are assigned separate root causes. A score or attractive render cannot clear a critical feature that is absent or wrong.
+
 ## Output
 
 - Coverage and traceability summary.
