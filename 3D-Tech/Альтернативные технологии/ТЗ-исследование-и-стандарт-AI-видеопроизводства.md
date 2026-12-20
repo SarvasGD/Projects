@@ -130,6 +130,23 @@
 
 **Бесплатность, доступ из РФ, право на загрузку собственного IP и право коммерческого использования — четыре отдельные проверки.** Не считать любой из них следствием другого.
 
+### 4.6.1 Проверенный snapshot возможностей моделей — 21 декабря 2026
+
+Это snapshot опубликованных vendor docs, а не утверждение о доступности сервиса в РФ или в аккаунте владельца.
+
+| Модель | Подтверждённые возможности по документации | Практическое значение для исследования | Не подтверждено |
+|---|---|---|---|
+| Kling 4.0 | Официальный guide lists T2V / I2V, 3–30s, 720p / 1080p / 4K, 9:16, up to 10 keyframe inputs. Omni Reference: up to 10 images, up to 5 videos, up to 7 elements; combined cap 15 assets. Standalone Keyframes entry does not accept additional reference assets; API docs also describe keyframe-based generation through the Omni entry. | Strong candidate for controlled shot production: keep identity anchors in Omni mode; use Keyframes entry where timeline states matter, or verify exact Omni + keyframe path in selected workspace/API. | Access from Russia, free credits, model version available in account, watermarks and commercial/input rights. Vendor documentation is internally route-specific; test the actual UI/API route. |
+| Seedance 2.0 | ByteDance Seed official launch (12 Feb 2026) describes mixed text/image/audio/video input; up to 9 images, 3 video clips and 3 audio clips plus text; up to 15s multi-shot output; promoted for complex multi-subject interactions, motion consistency and physical accuracy. | Especially relevant research candidate for a two-knight sequence because it can consume motion / camera / storyboard references as well as subject images. Prefer a small multi-subject action pilot over a generic beauty shot. | Vendor's qualitative claims are not independent validation. Access from Russia, owner-account availability, free quota, export limits, terms and rights remain to be verified. |
+| Wan2.2 TI2V-5B | Official model card lists text+image-to-video, 720p at 24fps. | Candidate for local experimentation without uploading project-specific assets to a hosted generator, subject to owner hardware and setup. | Actual GPU/VRAM, runtime speed, disk space, ease of installation and output quality on owner's machine; 24GB VRAM guidance is an estimate, not a guarantee. |
+
+Sources:
+- [Kling 4.0 User Guide](https://kling.ai/quickstart/kling-4-model-user-guide) and [Kling 4.0 API User Manual](https://kling.ai/document-api/api/usage-guide/kling-4-0).
+- [Seedance 2.0 official launch](https://seed.bytedance.com/en/blog/official-launch-of-seedance-2-0).
+- [Wan2.2 TI2V-5B model card](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B).
+
+**Selection rule:** do not decide “the best model” from a vendor demo. Select the top two accessible routes only after checking owner account, mode and terms, then compare them on the same approved shot brief and reference package. Judge action readability, subject identity, inter-character contact, camera continuity, artefacts, time/credit cost and rights.
+
 ### 4.7 Storage, provenance and versioning
 
 Задать единый формат:
