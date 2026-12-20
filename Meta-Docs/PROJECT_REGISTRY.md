@@ -176,3 +176,10 @@ Space Troopers is a **potential reactivation / repackaging candidate**, not yet 
 
 ### Decision gate
 After ingesting these sources, perform a concise audit: original product loop, tower/unit/enemy systems, progression, economy / monetization, UX/UI completeness, prototype status, reusable assets, missing implementation, differentiation, potential revival / asset sale / portfolio use, and estimated time to first testable artifact. Until then keep status **Discovery — source material pending**, do not allocate production resources or present the project as ready for launch.
+
+### Additional Library inventory check — 21.12.2026
+
+A current Library search also surfaced a native image named **«Космические десантники: битва у башни.png»** (PNG, 2.65 MB, modified 28.08.2026). Its visible content has a SPACE TROOPERS TD title, sci-fi tower-defence scene, soldiers and turrets. This is a potential existing project visual artefact, **not yet an approved canonical art reference**: provenance, whether it is AI-generated / concept / cover art, relationship to the original GDD and owner acceptance have not been verified. Do not import it into Git or use it as final game art until it is inspected in context and accepted.
+
+The same search surfaced multiple generic Markdown/TXT exports modified 31.08–03.09.2026 and a Qwen system-slice export dated 03.09.2026. Their file contents could not be read by the current Files reader, and materialization returned "no authorized raw-byte materialization path"; exact Space Troopers ownership/subject association therefore remains unverified. Do not infer their content from names or timestamps. The original Google Doc and Figma links also remain inaccessible through the current viewer.
+
