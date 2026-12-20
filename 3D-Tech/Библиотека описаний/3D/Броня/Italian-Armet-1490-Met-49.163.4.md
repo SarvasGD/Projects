@@ -28,6 +28,10 @@ These are photographic views, not confirmed orthographic drawings. Do not conver
 
 **Repository asset status:** the five source URLs and rights are recorded, but the original JPEG bytes are not yet committed under this card. The Evidence Pack is therefore not yet fully portable. Do not pretend that linked remote images are local reference files. Before handoff, save the original images in a dedicated subfolder beside this card, and record each IIIF image ID, source URL, retrieval date, original dimensions and SHA-256. Do not place the source photos in runtime.
 
+## Provenance nuance
+
+The Met catalogue classifies the object as Italian, ca. 1490. The museum also notes that the pierced right-side visor ventilation is unusual for Italian armets and appears on armets believed to be Flemish and on English examples. The catalogue does not resolve whether this object was made in Italy for export or made locally in England/Flanders by copying Italian models. Preserve the museum's catalogue classification, retain the unusual ventilation exactly as documented, and do not claim a more certain place of manufacture than the source supports.
+
 ## Museum-confirmed construction and state
 
 - Large cheekpieces are hinged to the base of the bowl just above the ears and close together in front of the chin.
