@@ -30,7 +30,7 @@ These are photographic views, not confirmed orthographic drawings. Do not conver
 
 ## Provenance nuance
 
-The Met catalogue classifies the object as Italian, ca. 1490. The museum also notes that the pierced right-side visor ventilation is unusual for Italian armets and appears on armets believed to be Flemish and on English examples. The catalogue does not resolve whether this object was made in Italy for export or made locally in England/Flanders by copying Italian models. Preserve the museum's catalogue classification, retain the unusual ventilation exactly as documented, and do not claim a more certain place of manufacture than the source supports.
+The Met catalogue classifies the object as Italian, ca. 1490. The museum notes that this right-side ventilation pattern is unusual for Italian armets and also occurs on armets believed to be Flemish and on English examples. For the group of armets with this pattern, the museum does not resolve whether they were made in Italy for export or locally in England/Flanders after Italian models. This is a provenance caveat, not grounds to override the catalogue classification of this specific object. The Met explains that the more exposed left side usually bore the brunt of blows and was therefore not weakened by ventilation holes. Preserve the right-side-only pattern exactly.
 
 ## Museum-confirmed construction and state
 
