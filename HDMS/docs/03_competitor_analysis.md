@@ -187,7 +187,7 @@ README самого проекта заявляет:
 По GitHub API на 21.12.2026:
 - repository создан 25.03.2026;
 - последний code push, который виден API, — 28.03.2026; последний commit — \`7f6f14459d6b3dec3156bbc902447c8d0023614a\` (overlay UI fix);
-- 1 star, 0 forks, 0 open issues;
+- 122 commits in repository history; 1 star, 0 forks, 0 open issues (public GitHub signals at review time);
 - нет homepage / Pages / опубликованного release в просмотренных сведениях;
 - repository metadata не содержит признанной лицензии; LICENSE path отсутствует;
 - в дереве \`.github/workflows\` не обнаружен CI workflow.
