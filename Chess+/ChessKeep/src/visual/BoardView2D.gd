@@ -70,6 +70,23 @@ func _ready() -> void:
 			_piece_textures[piece_type] = texture
 
 
+func _exit_tree() -> void:
+	_cancel_fog_reveal()
+	_cancel_piece_animation()
+
+
+func _cancel_fog_reveal() -> void:
+	if _fog_tween != null and _fog_tween.is_running():
+		_fog_tween.kill()
+	_fog_tween = null
+
+
+func _cancel_piece_animation() -> void:
+	if _animation_tween != null and _animation_tween.is_running():
+		_animation_tween.kill()
+	_animation_tween = null
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		queue_redraw()
@@ -113,8 +130,7 @@ func animate_fog_reveal(duration: float = 0.85) -> void:
 	defender_visible = true
 	_fog_reveal_active = true
 	_fog_reveal_progress = 0.0
-	if _fog_tween != null and _fog_tween.is_running():
-		_fog_tween.kill()
+	_cancel_fog_reveal()
 	_fog_tween = create_tween()
 	_fog_tween.tween_method(_set_fog_reveal_progress, 0.0, 1.0, maxf(0.05, duration))
 	_fog_tween.tween_callback(_finish_fog_reveal)
@@ -136,8 +152,7 @@ func _finish_fog_reveal() -> void:
 func animate_piece_moves(moves: Array[Dictionary]) -> void:
 	if moves.is_empty():
 		return
-	if _animation_tween != null and _animation_tween.is_running():
-		_animation_tween.kill()
+	_cancel_piece_animation()
 	_animated_moves = moves.duplicate(true)
 	_animation_progress = 0.0
 	_animation_tween = create_tween()
