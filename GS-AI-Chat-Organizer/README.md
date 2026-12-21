@@ -90,7 +90,7 @@
 
 ## Проверка в Vivaldi
 
-Vivaldi построен на Chromium и позволяет загружать unpacked extensions. Для локального теста открой `vivaldi://extensions`, включи Developer mode → Load unpacked и выбери папку `Google-Search-AI-Chat-Organizer`. Данные `chrome.storage.local` раздельные для каждого браузера: папки и индекс из Яндекс Браузера автоматически в Vivaldi не перенесутся. Поддержка MV3/Chrome API делает такой тест уместным, но один ручной smoke в Vivaldi всё равно нужен.
+Vivaldi построен на Chromium и позволяет загружать unpacked extensions. Для локального теста открой `vivaldi://extensions`, включи Developer mode → Load unpacked и выбери папку `GS-AI-Chat-Organizer`. Данные `chrome.storage.local` раздельные для каждого браузера: папки и индекс из Яндекс Браузера автоматически в Vivaldi не перенесутся. Поддержка MV3/Chrome API делает такой тест уместным, но один ручной smoke в Vivaldi всё равно нужен.
 
 Официальная инструкция: https://help.vivaldi.com/desktop/appearance-customization/extensions/
 
@@ -114,7 +114,7 @@ Vivaldi построен на Chromium и позволяет загружать 
 Выбирай корневую папку проекта расширения — в ней непосредственно лежит manifest.json:
 
 ~~~text
-E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
+E:\\AI\\Projects\\GS-AI-Chat-Organizer
 |-- manifest.json        активный manifest
 |-- content.js           единственный подключённый content script
 |-- package.json         тестовая конфигурация
@@ -129,7 +129,7 @@ E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
 
 Это не конфликтует. Браузер читает manifest.json из выбранного корня; он не обходит вложенные папки в поисках других manifest-файлов. В активном корневом manifest в content_scripts.js указан только content.js из корня. Поэтому Org - Claude, превью, README, Meta, документация и тесты не загружаются как часть расширения и не исполняются.
 
-Не выбирай Projects, Org - Claude, Документация или tests. Выбирай именно Google-Search-AI-Chat-Organizer. Вложенная Org - Claude/manifest.json относится к отдельной версии v0.3.0 и нужна только как исторический материал.
+Не выбирай Projects, Org - Claude, Документация или tests. Выбирай именно GS-AI-Chat-Organizer. Вложенная Org - Claude/manifest.json относится к отдельной версии v0.3.0 и нужна только как исторический материал.
 
 Официальное правило Chrome: manifest находится в корне выбранного каталога; скрипты, запускаемые на страницах, перечислены в content_scripts: https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world/ ; https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts/.
 
