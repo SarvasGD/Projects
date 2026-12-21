@@ -417,6 +417,11 @@ test("diagnostics can be shown again from the organizer header",async()=>{
   T.toggleDiagnostics();
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
+test("diagnostics are restored after an extension version upgrade",async()=>{
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.6.0"}};
+  const {w}=await boot({titles:["One"],stored});
+  assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
+});
 test("pinned launcher remains available during history preparation and reports why it is blocked",async()=>{
   const {T}=await boot({kind:"q",titles:["Unclassified search"]});
   const button=T.getLauncher();
