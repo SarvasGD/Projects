@@ -1,14 +1,14 @@
 ---
-applyTo: "Google-Search-AI-Chat-Organizer/**"
+applyTo: "GS-AI-Chat-Organizer/**"
 ---
 
 # Code review guidance — Google Search AI Chat Organizer
 
-Review the actual diff against this project's acceptance criteria and production code. Keep the scope inside Google-Search-AI-Chat-Organizer; do not propose unrelated changes to other projects in the monorepo.
+Review the actual diff against this project's acceptance criteria and production code. Keep the scope inside GS-AI-Chat-Organizer; do not propose unrelated changes to other projects in the monorepo.
 
 ## Product and data invariants
 
-- The active extension root is Google-Search-AI-Chat-Organizer/manifest.json. It loads the root content.js only. The nested Org - Claude directory is a separate historical v0.3.0 implementation, not part of the active bundle.
+- The active extension root is GS-AI-Chat-Organizer/manifest.json. It loads the root content.js only. The nested Org - Claude directory is a separate historical v0.3.0 implementation, not part of the active bundle.
 - The extension organizes Google AI Mode threads. A query string, visible label, or generic clickable row is not sufficient proof of chat identity.
 - Do not use title-only rebinding or the first history row as the current-chat fallback.
 - The live history evidence available in the repository is: 20/20 rows had data-thread-id on a nested button inside div[role=listitem]; the outer listitem carries the full title. Do not invent further current Google selectors or claim a fixture proves a live account DOM.
