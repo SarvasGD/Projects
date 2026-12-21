@@ -2384,7 +2384,7 @@ func _run_ai_thread_smoke_test() -> void:
 	await _run_stage13_ui_smoke_test(false)
 	await _run_stage14_ui_smoke_test(false)
 	print("")
-	print("Chess Keep regression through Stage 14: %d passed, %d failed." % [_passed, _failed])
+	print("Chess Keep full core/UI regression: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
 
 
