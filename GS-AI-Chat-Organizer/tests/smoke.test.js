@@ -411,7 +411,7 @@ test("diagnostics are restored after upgrading from an old saved hide setting",a
   assert.ok(w.document.getElementById("gsaco-detection-diagnostic"));
 });
 test("diagnostics can be shown again from the organizer header",async()=>{
-  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.6.0"}};
+  const stored={google_ai_ui:{open:true,diagHidden:true,diagVersion:"0.6.1"}};
   const {w,T}=await boot({titles:["One"],stored});
   assert.equal(w.document.getElementById("gsaco-detection-diagnostic"),null);
   T.toggleDiagnostics();
