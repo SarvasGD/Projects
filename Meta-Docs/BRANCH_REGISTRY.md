@@ -1,16 +1,17 @@
 # Реестр веток и Pull Request
 
-**Срез:** 21.12.2026. **Репозиторий:** SarvasGD/Projects. Main HEAD на момент среза: `7a1d5f729d64ed63e4233eba4abcdacfb0bc9d9c`; перед Git-действиями всё равно сверяй live refs.  
+**Срез:** 21.12.2026. **Репозиторий:** SarvasGD/Projects. Main HEAD на момент среза: `9a0493c82936aa719d6a3f5799d1a0f6722b7b0e`; перед Git-действиями всё равно сверяй live refs.  
 Это оперативная сводка; перед merge/cleanup всегда проверяй live GitHub refs, compare, PR и CI.
 
 ## Текущее состояние refs
 
-Последняя фактическая проверка вернула три ветки. Main SHA намеренно перепроверяется live, а не считается постоянным значением в этом файле.
+Последняя фактическая проверка вернула четыре ветки. Main SHA намеренно перепроверяется live, а не считается постоянным значением в этом файле.
 
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
 | main | live; HEAD сверять через GitHub перед любым Git-действием | Основная интеграционная ветка рабочего пространства | active / canonical |
-| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged; 50 ahead / 195 behind на main HEAD `7a1d5f7` (срез 21.12; compare динамический) |
+| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged; 50 ahead / 199 behind на main HEAD `9a0493c` (срез 21.12; compare динамический) |
+| organizer-v061-main-migration | `c6e58bcf3236c55256d4a9ae95e03dd593fe1ebf` | Перенос уникальных изменений PR #30 в текущий путь Organizer, PR #32 | active / PR open / draft; 7 ahead / 0 behind на main HEAD `9a0493c`; повторный CI по исправленным тестам ожидается |
 | docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Устаревшая консолидация документов ChessKeep, PR #31 | superseded / PR closed without merge / ref retained for traceability |
 
 ## Активные Pull Request
@@ -18,7 +19,8 @@
 | PR | Проект / задача | Live-состояние | Что требуется дальше |
 |---|---|---|---|
 
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; live compare с main HEAD `7a1d5f7`: diverged, 50 ahead / 195 behind; GitHub reported `mergeable: false`; последний известный PR CI на старом HEAD — [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Ветка и diff всё ещё используют legacy-путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`; в workflow ветки также остались старые path filters и push без ограничения main. Не интегрировать как есть: перенести только нужные изменения в актуальную структуру, принять текущие workflow-настройки main и повторить полный PR CI на конечном HEAD |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — legacy-кандидат крупной MVP-вехи | Open; head `02fc529`; live compare с main HEAD `9a0493c`: diverged, 50 ahead / 199 behind; `mergeable: false`; последний известный CI на старом HEAD — [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Не интегрировать старую ветку целиком. Уникальный код/тесты точечно переносятся в актуальную структуру через PR #32 |
+| [#32](https://github.com/SarvasGD/Projects/pull/32) | Organizer v0.6.1 — перенос в актуальный путь проекта | Open / draft; head `c6e58bc`; compare с main HEAD `9a0493c`: ahead 7 / behind 0; compare `ahead`; предыдущий CI на head `fb83c62` ещё выполняется после исправления version fixture; актуальный head `c6e58bc` требует своего прогона | Проверить финальный PR CI на точном актуальном HEAD, затем обновить канонические проектные документы и решить судьбу #30 как superseded после полного переноса уникальных изменений |
 
 
 ## GitHub Actions: откуда брались лишние запуски и ошибки
@@ -66,7 +68,7 @@ PR содержит 11 изменённых файлов, все под уста
 - четыре документа в `Документация/`: добавлены сведения о v0.6.1 candidate, тестовом покрытии и исторических CI. Это полезные факты, но в тексте есть устаревшие SHA/CI и конфликтующие упоминания independent review; синхронизировать выборочно после проверки кода, не заменять ими текущие документы.
 - PR не изменяет текущие workflow-файлы. Наследуемый workflow ветки и старые фильтры остаются устаревшими; не возвращать их.
 
-**План интеграции:** создать временную интеграционную ветку от актуального main; переносить изменения по функциям и тестовым hunks, а не заменять файлы PR-версией. Сначала code + test harness/tests + version files, затем перенести краткие доказанные candidate sections в текущие канонические документы. Проверить полный diff и выполнить полный PR CI на конечном HEAD. PR #30 остаётся открытым и неизменённым до подтверждения чистой миграции; без force-push и merge старой ветки.
+**План интеграции / фактический прогресс:** временная ветка `organizer-v061-main-migration` создана от current main `9a0493c`. В неё точечно перенесены `content.js`, 15 новых DOM regressions, расширенные Chromium flows, `manifest.json` и `package.json` v0.6.1. Draft PR #32 открыт; diff — пять текущих файлов под `GS-AI-Chat-Organizer/`. После одной ошибки старой version fixture добавлена отдельная регрессия на поведение диагностики при version upgrade; текущий branch HEAD `c6e58bc` содержит 7 commits ahead / 0 behind от исходной базы. CI #50809068967 на предыдущем HEAD `134200b` завершился failure из-за несогласованной тестовой фикстуры; повторный run #50809649444 проверяет промежуточный HEAD `fb83c62`. Для актуального HEAD `c6e58bc` нужен отдельный PR CI. PR #30 остаётся открытым и неизменённым; без force-push и merge старой ветки.
 
 ### Повторная сверка live workflow — 20.12.2026
 
@@ -74,7 +76,7 @@ PR содержит 11 изменённых файлов, все под уста
 - Ветка PR #30 всё ещё содержит прежнюю конфигурацию: `Google-Search-AI-Chat-Organizer/**`, `push` без ограничения ветки и старый `working-directory`. Поэтому её успешный PR run #49812541575 подтверждает тесты старого дерева, но не корректность переноса в текущую структуру main. На срезе 21.12.2026 live compare показывает 50 commits ahead / 195 behind относительно main HEAD `7a1d5f7`; перед дальнейшей интеграцией сравнение нужно повторить.
 - Финальный ChessKeep workflow в `main` исключает `README.md` и `docs/**`; отсутствие запуска на docs-only HEAD закрытой ветки PR #31 ожидаемо и не является CI failure.
 - HDMS workflow ограничен `HDMS/hdms-mvp/**` и собственным workflow-файлом, на push в main и PR в main.
-- Единственный открытый PR #30 на последнем чтении GitHub имел `mergeable: false` и не имел reviews/review comments. PR #31 закрыт без merge; обе рабочие ветки пока сохранены, #30 остаётся активной, #31 — только для трассируемости.
+- На срезе открыты PR #30 и draft PR #32; #30 имеет `mergeable: false`, #32 основан на current main и переносит функции в актуальный путь.  PR #31 закрыт без merge; обе рабочие ветки пока сохранены, #30 остаётся активной, #31 — только для трассируемости.
 
 ## Завершённые ветки Organizer
 
@@ -91,7 +93,8 @@ PR содержит 11 изменённых файлов, все под уста
 | PR | Проект / задача | Статус |
 |---|---|---|
 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0 reconciliation sync | Merged; merge SHA a15e6ab6f7594f88d4e05db06127d4afe410b11f |
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 | Open |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1, legacy path; supersession pending migration validation | Open |
+| [#32](https://github.com/SarvasGD/Projects/pull/32) | Organizer v0.6.1, selective migration onto current project path | Open / draft |
 | [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep document consolidation | Closed without merge; superseded by main consolidation; branch retained for traceability |
 | [#15](https://github.com/SarvasGD/Projects/pull/15) | Organizer v0.4.0 | Closed without merge; superseded by PR #16 |
 | [#16](https://github.com/SarvasGD/Projects/pull/16) | Organizer v0.4.1 | Merged |
