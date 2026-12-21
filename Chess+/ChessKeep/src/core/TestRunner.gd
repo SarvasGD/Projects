@@ -43,6 +43,9 @@ func _script_can_instantiate(script_resource: Script) -> bool:
 
 func _initialize() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	if user_args.has("--stage20-6-only"):
+		call_deferred("_run_stage20_6_tests")
+		return
 	if user_args.has("--stage20-4-only"):
 		call_deferred("_run_stage20_4_tests")
 		return
@@ -195,6 +198,214 @@ func _run_stage20_4_tests() -> void:
 	print("")
 	print("Chess Keep Stage 20.4: %d passed, %d failed." % [_passed, _failed])
 	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _run_stage20_6_tests() -> void:
+	await _run_ai_match_gameplay_runtime_smoke_test()
+	await _run_stage11_ui_smoke_test(false)
+	_test_profile_progression_and_persistence()
+	_test_stage15_feature_contracts()
+	_test_training_settings_and_asymmetric_bot_setups()
+	_test_siege_storage_and_target_provider_contract()
+	await _run_stage13_ui_smoke_test(false)
+	await _run_stage14_ui_smoke_test(false)
+	await _test_stage19_board_container_contracts()
+	await process_frame
+	await process_frame
+	print("")
+	print("Chess Keep Stage 20.6: %d passed, %d failed." % [_passed, _failed])
+	call_deferred("quit", 0 if _failed == 0 else 1)
+
+
+func _run_ai_match_gameplay_runtime_smoke_test() -> void:
+	var root: Window = get_root()
+	if root.has_meta(MatchLaunchRequestScript.ROOT_META_KEY):
+		root.remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
+	_set_hotseat_launch_request()
+
+	var match_scene: PackedScene = load("res://src/ui/MatchScreen.tscn") as PackedScene
+	_expect(match_scene != null, "Stage 20.6 loads the Hotseat MatchScreen for an end-to-end AI match.")
+	if match_scene == null:
+		if root.has_meta(MatchLaunchRequestScript.ROOT_META_KEY):
+			root.remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
+		return
+
+	var screen = match_scene.instantiate()
+	root.add_child(screen)
+	await process_frame
+	var hotseat_ready: bool = (
+		screen.hotseat_mode
+		and screen.setup_engine != null
+		and screen.game_state_machine.current_state == GameStateMachineScript.State.STATE_SETUP_PHASE
+		and screen.board_container.get_2d_view() != null
+	)
+	_expect(hotseat_ready, "Hotseat opens in editable White Phase 1 with a live 2D board input surface.")
+	if not hotseat_ready:
+		screen.queue_free()
+		await process_frame
+		return
+
+	# Exercise an actual Phase 1 board-input path before starting the AI match.
+	screen._on_ai_enabled_toggled(true)
+	screen._on_ai_rating_changed(600.0)
+	var setup_piece = screen.board_model.get_piece("w_knight_b1")
+	var setup_destinations: Array[Vector2i] = screen.setup_engine.get_legal_moves("w_knight_b1")
+	var setup_move_available: bool = setup_piece != null and not setup_destinations.is_empty()
+	_expect(setup_move_available, "The White Phase 1 knight exposes a legal setup move.")
+	if setup_move_available:
+		var setup_target: Vector2i = setup_destinations[0]
+		screen.board_container.get_2d_view().square_clicked.emit(setup_piece.origin_pos)
+		var setup_selection_ok: bool = (
+			screen.selected_piece_id == "w_knight_b1"
+			and screen.selected_moves.has(setup_target)
+		)
+		_expect(setup_selection_ok, "A 2D board signal selects a Phase 1 piece and exposes its legal destinations.")
+		if setup_selection_ok:
+			screen.board_container.get_2d_view().square_clicked.emit(setup_target)
+		_expect(
+			screen.setup_engine.export_moves_uci().size() == 1
+			and screen.setup_engine.remaining_moves == screen.setup_engine.moves_limit - 1
+			and screen.board_container.get_board_model() == screen.setup_engine.board_model,
+			"A 2D board destination commits a setup move and refreshes the shared board state."
+		)
+
+	# Use the actual Ready button signal: this builds the opposing setup and runs collision resolution.
+	screen.ready_button.pressed.emit()
+	await process_frame
+	var battle_ready: bool = (
+		screen.battle_engine != null
+		and screen.game_state_machine.current_state == GameStateMachineScript.State.STATE_BATTLE_PHASE
+		and screen.ai_controller != null
+		and screen.battle_engine.side_to_move == "w"
+	)
+	_expect(
+		battle_ready,
+		"Completing Phase 1 creates the merged Phase 2 battle and connects the AI controller."
+	)
+	if not battle_ready:
+		screen.queue_free()
+		await process_frame
+		return
+
+	# Select a legal first White move through the 2D renderer and let the real AI worker answer.
+	var initial_white_moves: Array[Dictionary] = screen.battle_engine.get_legal_moves_for_color("w")
+	var white_move: Dictionary = {}
+	for candidate in initial_white_moves:
+		if not bool(candidate.get("is_promotion", false)):
+			white_move = candidate
+			break
+	var white_piece_id: String = str(white_move.get("piece_id", ""))
+	var white_piece = screen.board_model.get_piece(white_piece_id) if not white_piece_id.is_empty() else null
+	var white_target: Vector2i = white_move.get("to", Vector2i(-1, -1))
+	var white_move_available: bool = white_piece != null and white_target != Vector2i(-1, -1)
+	_expect(white_move_available, "The merged Phase 2 position exposes a legal non-promotion White move.")
+	if white_move_available:
+		screen.board_container.get_2d_view().square_clicked.emit(white_piece.origin_pos)
+		var battle_selection_ok: bool = (
+			screen.selected_piece_id == white_piece_id
+			and screen.selected_moves.has(white_target)
+		)
+		_expect(battle_selection_ok, "The 2D board routes Phase 2 piece selection to MatchScreen.")
+		if battle_selection_ok:
+			screen.board_container.get_2d_view().square_clicked.emit(white_target)
+		var human_move_committed: bool = (
+			screen.battle_engine.move_history.size() == 1
+			and screen.battle_engine.side_to_move == "b"
+			and screen._is_ai_turn()
+		)
+		_expect(human_move_committed, "A 2D destination commits the legal White battle move and hands control to AI.")
+		if human_move_committed:
+			var ai_started_msec: int = Time.get_ticks_msec()
+			while (
+				screen.battle_engine.move_history.size() < 2
+				and not screen.battle_engine.is_game_over
+				and Time.get_ticks_msec() - ai_started_msec < 10000
+			):
+				await process_frame
+		var ai_replied: bool = screen.battle_engine.move_history.size() >= 2
+		_expect(
+			ai_replied,
+			"The live AI worker returns a legal reply through MatchScreen and commits the Black ply."
+		)
+		if ai_replied:
+			var shared_board_ok: bool = (
+				screen.active_color == screen.battle_engine.side_to_move
+				and screen.board_container.get_board_model() == screen.battle_engine.board_model
+				and screen.board_container.get_2d_view().board_model == screen.battle_engine.board_model
+				and screen.board_container.get_3d_view().board_model == screen.battle_engine.board_model
+			)
+			_expect(
+				shared_board_ok,
+				"After the AI reply, MatchScreen and both 2D/3D renderers reference the authoritative battle board."
+			)
+
+			# Switch the live match to 3D, then send another legal move through the 3D renderer signal.
+			if not screen.battle_engine.is_game_over:
+				screen.board_container.set_view_mode("3d", false)
+				await process_frame
+				_expect(
+					screen.board_container.is_3d_view_active()
+					and screen.board_container.get_board_model() == screen.battle_engine.board_model,
+					"The live Phase 2 match switches to 3D without replacing its board model."
+				)
+				var next_white_moves: Array[Dictionary] = screen.battle_engine.get_legal_moves_for_color("w")
+				var next_white_move: Dictionary = {}
+				for candidate in next_white_moves:
+					if not bool(candidate.get("is_promotion", false)):
+						next_white_move = candidate
+						break
+				var next_piece_id: String = str(next_white_move.get("piece_id", ""))
+				var next_piece = screen.board_model.get_piece(next_piece_id) if not next_piece_id.is_empty() else null
+				var next_target: Vector2i = next_white_move.get("to", Vector2i(-1, -1))
+				var next_move_available: bool = (
+					not screen.battle_engine.is_game_over
+					and next_piece != null
+					and next_target != Vector2i(-1, -1)
+				)
+				_expect(next_move_available, "The post-AI White position exposes another move for 3D input.")
+				if next_move_available:
+					screen.board_container.get_3d_view().square_clicked.emit(next_piece.origin_pos)
+					var next_selection_ok: bool = (
+						screen.selected_piece_id == next_piece_id
+						and screen.selected_moves.has(next_target)
+					)
+					_expect(next_selection_ok, "The 3D board routes piece selection to MatchScreen.")
+					if next_selection_ok:
+						screen.board_container.get_3d_view().square_clicked.emit(next_target)
+					var three_d_move_committed: bool = (
+						screen.battle_engine.move_history.size() == 3
+						and screen.battle_engine.side_to_move == "b"
+						and screen._is_ai_turn()
+					)
+					_expect(
+						three_d_move_committed,
+						"A 3D destination commits the second human move through the same authoritative BattleEngine."
+					)
+					if three_d_move_committed:
+						var second_ai_started_msec: int = Time.get_ticks_msec()
+						while (
+							screen.battle_engine.move_history.size() < 4
+							and not screen.battle_engine.is_game_over
+							and Time.get_ticks_msec() - second_ai_started_msec < 10000
+						):
+							await process_frame
+						_expect(
+							screen.battle_engine.move_history.size() >= 4,
+							"The AI worker completes the second Black reply after a 3D-originated move."
+						)
+					screen.board_container.set_view_mode("2d", false)
+						await process_frame
+						_expect(
+							screen.board_container.get_active_view_mode() == "2d"
+							and screen.board_container.get_board_model() == screen.battle_engine.board_model,
+						"Returning to 2D preserves the same live battle position."
+						)
+
+	screen.queue_free()
+	await process_frame
+	await process_frame
+	if root.has_meta(MatchLaunchRequestScript.ROOT_META_KEY):
+		root.remove_meta(MatchLaunchRequestScript.ROOT_META_KEY)
 
 
 func _run_stage20_3_tests() -> void:
