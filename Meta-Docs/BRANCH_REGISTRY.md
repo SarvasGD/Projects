@@ -1,17 +1,16 @@
 # Реестр веток и Pull Request
 
-**Срез:** 21.12.2026. **Репозиторий:** SarvasGD/Projects. Main HEAD на момент среза: `9a0493c82936aa719d6a3f5799d1a0f6722b7b0e`; перед Git-действиями всё равно сверяй live refs.  
+**Срез:** 21.12.2026. **Репозиторий:** SarvasGD/Projects. Main HEAD на момент среза: `79f505dd629fe09fa262126d2804e63ba05ae562`; перед Git-действиями всё равно сверяй live refs.  
 Это оперативная сводка; перед merge/cleanup всегда проверяй live GitHub refs, compare, PR и CI.
 
 ## Текущее состояние refs
 
-Последняя фактическая проверка вернула четыре ветки. Main SHA намеренно перепроверяется live, а не считается постоянным значением в этом файле.
+После merge PR #32 GitHub вернул три ветки: `main`, историческую `organizer-sync-convergence-0.6.1` и сохранённую ветку закрытого PR #31. Ветка `organizer-v061-main-migration` автоматически удалена GitHub после merge. Main SHA намеренно перепроверяется live, а не считается постоянным значением в этом файле.
 
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
-| main | live; HEAD сверять через GitHub перед любым Git-действием | Основная интеграционная ветка рабочего пространства | active / canonical |
-| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged; 50 ahead / 199 behind на main HEAD `9a0493c` (срез 21.12; compare динамический) |
-| organizer-v061-main-migration | `c6e58bcf3236c55256d4a9ae95e03dd593fe1ebf` | Перенос уникальных изменений PR #30 в текущий путь Organizer, PR #32 | active / PR open / draft; 7 ahead / 0 behind на main HEAD `9a0493c`; повторный CI по исправленным тестам ожидается |
+| main | `79f505dd629fe09fa262126d2804e63ba05ae562` | Основная интеграционная ветка рабочего пространства | active / canonical; v0.6.1 Organizer integrated |
+| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Исходный legacy-кандидат Organizer v0.6.1, PR #30 | superseded / PR closed without merge; ref retained for traceability |
 | docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Устаревшая консолидация документов ChessKeep, PR #31 | superseded / PR closed without merge / ref retained for traceability |
 
 ## Активные Pull Request
@@ -19,8 +18,7 @@
 | PR | Проект / задача | Live-состояние | Что требуется дальше |
 |---|---|---|---|
 
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — legacy-кандидат крупной MVP-вехи | Open; head `02fc529`; live compare с main HEAD `9a0493c`: diverged, 50 ahead / 199 behind; `mergeable: false`; последний известный CI на старом HEAD — [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Не интегрировать старую ветку целиком. Уникальный код/тесты точечно переносятся в актуальную структуру через PR #32 |
-| [#32](https://github.com/SarvasGD/Projects/pull/32) | Organizer v0.6.1 — перенос в актуальный путь проекта | Open / draft; head `c6e58bc`; compare с main HEAD `9a0493c`: ahead 7 / behind 0; compare `ahead`; предыдущий CI на head `fb83c62` ещё выполняется после исправления version fixture; актуальный head `c6e58bc` требует своего прогона | Проверить финальный PR CI на точном актуальном HEAD, затем обновить канонические проектные документы и решить судьбу #30 как superseded после полного переноса уникальных изменений |
+| — | Нет открытых PR на последней live-проверке (21.12.2026) | Все доступные PR закрыты или merged; перед новыми Git-действиями перепроверять live API | — |
 
 
 ## GitHub Actions: откуда брались лишние запуски и ошибки
@@ -45,7 +43,7 @@
 - ChessKeep final workflow не запускает Godot regression только из-за изменений README.md и docs/**; ручной запуск через workflow_dispatch сохранён.
 - Старые Stage 9–11 workflow оставлены без реструктуризации: они привязаны к историческим именам веток и не входили в текущий active-run noise.
 
-Важно: PR #30 не синхронизирован с актуальным main и продолжает использовать старые workflow-файлы до переноса функциональных изменений в текущую структуру. PR #31 закрыт без merge как superseded; его ветка сохранена для трассируемости и не является активной.
+PR #30 закрыт без merge как superseded: уникальные изменения сохранены в v0.6.1 merge; legacy branch оставлена для трассируемости. PR #32 merged в main, его migration branch автоматически удалена. PR #31 закрыт без merge; его branch сохранена для трассируемости.
 
 ### File-level reconciliation — PR #30 vs current main, 21.12.2026
 
@@ -68,7 +66,7 @@ PR содержит 11 изменённых файлов, все под уста
 - четыре документа в `Документация/`: добавлены сведения о v0.6.1 candidate, тестовом покрытии и исторических CI. Это полезные факты, но в тексте есть устаревшие SHA/CI и конфликтующие упоминания independent review; синхронизировать выборочно после проверки кода, не заменять ими текущие документы.
 - PR не изменяет текущие workflow-файлы. Наследуемый workflow ветки и старые фильтры остаются устаревшими; не возвращать их.
 
-**План интеграции / фактический прогресс:** временная ветка `organizer-v061-main-migration` создана от current main `9a0493c`. В неё точечно перенесены `content.js`, 15 новых DOM regressions, расширенные Chromium flows, `manifest.json` и `package.json` v0.6.1. Draft PR #32 открыт; diff — пять текущих файлов под `GS-AI-Chat-Organizer/`. После одной ошибки старой version fixture добавлена отдельная регрессия на поведение диагностики при version upgrade; текущий branch HEAD `c6e58bc` содержит 7 commits ahead / 0 behind от исходной базы. CI #50809068967 на предыдущем HEAD `134200b` завершился failure из-за несогласованной тестовой фикстуры; повторный run #50809649444 проверяет промежуточный HEAD `fb83c62`. Для актуального HEAD `c6e58bc` нужен отдельный PR CI. PR #30 остаётся открытым и неизменённым; без force-push и merge старой ветки.
+**Итог интеграции:** PR #32 merged через Squash and merge в `main`, merge commit `79f505dd629fe09fa262126d2804e63ba05ae562`. В main интегрированы `content.js`, 83 DOM smoke tests, расширенные Chromium flows, manifest/package v0.6.1, обновлённые README/архитектура/инструментарий/план/Roadmap/QA-регламент и path-scoped instructions. Финальный code/test HEAD до docs-only коммитов `c6e58bcf3236c55256d4a9ae95e03dd593fe1ebf`; CI [#50809727866](https://github.com/SarvasGD/Projects/actions/runs/50809727866) passed: Manifest V3, JS syntax, 83/83 DOM tests, Playwright Chromium. PR #30 закрыт без merge, его ветка оставлена для трассируемости. Ветка PR #32 удалена GitHub после squash merge.
 
 ### Повторная сверка live workflow — 20.12.2026
 
@@ -76,7 +74,7 @@ PR содержит 11 изменённых файлов, все под уста
 - Ветка PR #30 всё ещё содержит прежнюю конфигурацию: `Google-Search-AI-Chat-Organizer/**`, `push` без ограничения ветки и старый `working-directory`. Поэтому её успешный PR run #49812541575 подтверждает тесты старого дерева, но не корректность переноса в текущую структуру main. На срезе 21.12.2026 live compare показывает 50 commits ahead / 195 behind относительно main HEAD `7a1d5f7`; перед дальнейшей интеграцией сравнение нужно повторить.
 - Финальный ChessKeep workflow в `main` исключает `README.md` и `docs/**`; отсутствие запуска на docs-only HEAD закрытой ветки PR #31 ожидаемо и не является CI failure.
 - HDMS workflow ограничен `HDMS/hdms-mvp/**` и собственным workflow-файлом, на push в main и PR в main.
-- На срезе открыты PR #30 и draft PR #32; #30 имеет `mergeable: false`, #32 основан на current main и переносит функции в актуальный путь.  PR #31 закрыт без merge; обе рабочие ветки пока сохранены, #30 остаётся активной, #31 — только для трассируемости.
+- После merge PR #32 и close PR #30 на main нет открытых PR; legacy branch #30 и ChessKeep docs branch #31 оставлены только для трассируемости.
 
 ## Завершённые ветки Organizer
 
@@ -93,8 +91,8 @@ PR содержит 11 изменённых файлов, все под уста
 | PR | Проект / задача | Статус |
 |---|---|---|
 | [#19](https://github.com/SarvasGD/Projects/pull/19) | Organizer v0.6.0 reconciliation sync | Merged; merge SHA a15e6ab6f7594f88d4e05db06127d4afe410b11f |
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1, legacy path; supersession pending migration validation | Open |
-| [#32](https://github.com/SarvasGD/Projects/pull/32) | Organizer v0.6.1, selective migration onto current project path | Open / draft |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1, legacy path | Closed without merge; superseded by PR #32 |
+| [#32](https://github.com/SarvasGD/Projects/pull/32) | Organizer v0.6.1, selective migration onto current project path | Merged; squash merge SHA `79f505dd629fe09fa262126d2804e63ba05ae562`; final CI #50809727866 success (83/83 DOM + Chromium) |
 | [#31](https://github.com/SarvasGD/Projects/pull/31) | ChessKeep document consolidation | Closed without merge; superseded by main consolidation; branch retained for traceability |
 | [#15](https://github.com/SarvasGD/Projects/pull/15) | Organizer v0.4.0 | Closed without merge; superseded by PR #16 |
 | [#16](https://github.com/SarvasGD/Projects/pull/16) | Organizer v0.4.1 | Merged |
@@ -129,4 +127,4 @@ PR содержит 11 изменённых файлов, все под уста
 
 ## Решение по постоянным веткам проектов — 18.12.2026
 
-Постоянные ветки `project/<slug>` не вводятся. В едином монорепозитории каждая такая ветка неизбежно отстаёт от общей интеграционной `main`, поэтому её регулярная синхронизация создаёт постоянную работу и конфликты. Для небольших безопасных изменений остаётся прямой `main`; для крупной самостоятельной порции, параллельной работы или необходимости изолировать историю создаётся одна временная ветка и PR. После merge временная ветка удаляется; короткие веточные серии коммитов по умолчанию объединяются через Squash and merge. Это согласуется с REPOSITORY_GOVERNANCE.md §§3.1–3.5. Открытые PR #30 и #31 остаются отдельными временными ветками и не переименовываются в постоянные project/* refs.
+Постоянные ветки `project/<slug>` не вводятся. В едином монорепозитории каждая такая ветка неизбежно отстаёт от общей интеграционной `main`, поэтому её регулярная синхронизация создаёт постоянную работу и конфликты. Для небольших безопасных изменений остаётся прямой `main`; для крупной самостоятельной порции, параллельной работы или необходимости изолировать историю создаётся одна временная ветка и PR. После merge временная ветка удаляется; короткие веточные серии коммитов по умолчанию объединяются через Squash and merge. Это согласуется с REPOSITORY_GOVERNANCE.md §§3.1–3.5. Исторические refs #30 и #31 сохранены после закрытия без merge для трассируемости; постоянные project/* ветки не создаются.
