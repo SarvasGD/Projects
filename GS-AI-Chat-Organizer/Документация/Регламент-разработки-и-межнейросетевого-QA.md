@@ -270,7 +270,7 @@ Acceptance criteria:
 
 ### Вариант работы с Copilot
 
-Открыть PR на GitHub → справа в **Reviewers** рядом с Copilot нажать **Request**. Репозиторий уже содержит path-scoped custom instructions для `Google-Search-AI-Chat-Organizer/**`. По умолчанию Copilot публикует Comment review, а не approval; после новых commits review может потребоваться запросить повторно. Проверить наличие реального review submission/комментариев, не считать сам запрос доказательством. Официально: https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/copilot-code-review.
+Открыть PR на GitHub → справа в **Reviewers** рядом с Copilot нажать **Request**. Репозиторий уже содержит path-scoped custom instructions для `GS-AI-Chat-Organizer/**`. По умолчанию Copilot публикует Comment review, а не approval; после новых commits review может потребоваться запросить повторно. Проверить наличие реального review submission/комментариев, не считать сам запрос доказательством. Официально: https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/copilot-code-review.
 
 ### Вариант работы с Claude
 
@@ -279,7 +279,7 @@ Acceptance criteria:
 1. В чате нажать `+` → **Add from GitHub**.
 2. Найти или вставить `https://github.com/SarvasGD/Projects`, добавить репозиторий.
 3. Для Claude Project: в Project knowledge нажать `+` → GitHub, добавить репозиторий, выбрать файлы/папки и нажать Sync перед новой проверкой.
-4. Ограничить область `Google-Search-AI-Chat-Organizer/**`, а не весь монорепозиторий.
+4. Ограничить область `GS-AI-Chat-Organizer/**`, а не весь монорепозиторий.
 5. В задании явно назвать ветку `organizer-ui-workflow-0.4.4`, её последний head SHA и PR #19; попросить подтвердить, что загружены именно эти файлы.
 
 **Критичное ограничение:** GitHub connector Claude синхронизирует имена и содержимое файлов конкретной ветки; он не получает историю commit, PR и их метаданные. Поэтому простая ссылка на repo полезна для изучения кода, но сама по себе не является надёжным PR-review. Перед ревью нужно обновить Sync и проверить версию/файлы. Официальная справка: https://support.claude.com/en/articles/10167454-use-the-github-integration (разделы Chats, Projects и FAQ “What information is retrieved from GitHub?”).
