@@ -1,6 +1,6 @@
 # Google Search AI Chat Organizer
 
-**Версия в main:** v0.6.0 (PR #19 merged 14.12.2026).  
+**Версия в main:** v0.6.0 (PR #19 merged 14.12.2026). **Кандидат:** v0.6.1 в draft PR #32 (`organizer-v061-main-migration`); CI run [#50809727866](https://github.com/SarvasGD/Projects/actions/runs/50809727866) passed: 83/83 DOM tests + Playwright Chromium.  
 **Merge commit:** `a15e6ab6f7594f88d4e05db06127d4afe410b11f`.  
 **Post-merge CI:** [run #49166734002](https://github.com/SarvasGD/Projects/actions/runs/49166734002) — success; Manifest V3, JavaScript syntax, 67/67 DOM smoke tests и Playwright Chromium прошли. Независимое AI-review для этой интеграции не проводилось: владелец явно распорядился выполнить merge без ожидания отдельного review. Это решение не обозначается как review passed.
 
@@ -135,7 +135,7 @@ E:\\AI\\Projects\\Google-Search-AI-Chat-Organizer
 
 ## Регламент разработки
 
-Каждая крупная веха проходит автоматическую проверку, независимое adversarial review другим ИИ, контролируемые исправления и повторный полный CI до обращения к пользователю. Ручная проверка пользователя — один сводный gate только для реального аккаунта/браузера или продуктового решения, если это блокирует следующую зависимую веху.
+Каждая крупная веха проходит реализацию, внутреннюю проверку и автоматизированную регрессию в заключительных этапах. Независимое adversarial review проводится только после крупной вехи и по отдельному прямому поручению владельца. Ручная проверка пользователя — один сводный gate для реального аккаунта/браузера или продуктового решения, если без него нельзя закрыть MVP.
 
 Подробно: Документация/Регламент-разработки-и-межнейросетевого-QA.md.
 
@@ -208,3 +208,10 @@ PR #19 [merged](https://github.com/SarvasGD/Projects/pull/19). Merge commit: `a1
 В PR вошли последовательный importer с восстановлением очереди и retry, stable-ID reconciliation, синхронизация вкладок одного профиля, data epoch после Restore, обратимый soft-hide Google-side удаления, защита от монтирования на обычный Google Search и сериализация одновременных изменений папок через Web Locks.
 
 Владелец отдельно разрешил интеграцию без ожидания независимого AI-review. Фактический review не выполнялся и не помечается как пройденный. Продуктовое решение о постоянном хранении локального текста после Google Delete остаётся открытым.
+
+
+## v0.6.1 candidate — migration to current project path
+
+Кандидат v0.6.1 перенесён из legacy PR #30 в draft PR #32 на актуальный путь `GS-AI-Chat-Organizer/`; main пока остаётся v0.6.0. Включено техническое hardening-содержимое: детерминированное слияние конфликтов вкладок с равным `updatedAt`, защита очереди importer от собственного `chrome.storage.onChanged` echo, лимит состояния importer 100 000 stable-ID, adaptive history priming до 10 000 шагов и ожидание virtualized remount до публикации полного snapshot. Также расширены проверки папок, drag-and-drop, полнотекстового поиска, re-key, importer flow и Markdown export.
+
+**CI точного code/test HEAD `c6e58bcf3236c55256d4a9ae95e03dd593fe1ebf`:** [run #50809727866](https://github.com/SarvasGD/Projects/actions/runs/50809727866) — success; Manifest V3, JavaScript syntax, **83/83 DOM smoke tests** и Playwright Chromium прошли. Это подтверждает candidate на автоматических fixtures; live Google-account/browser gate и оставшиеся продуктовые решения не закрыты. **MVP Gate не пройден, кандидат ещё не интегрирован в main.**
