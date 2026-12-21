@@ -45,6 +45,29 @@
 
 Важно: PR #30 не синхронизирован с актуальным main и продолжает использовать старые workflow-файлы до переноса функциональных изменений в текущую структуру. PR #31 закрыт без merge как superseded; его ветка сохранена для трассируемости и не является активной.
 
+### File-level reconciliation — PR #30 vs current main, 21.12.2026
+
+**Сверка refs:** main HEAD на момент сравнения `21d5a19b9930c09df1010221ddd11cbe0738cf41`; PR head `02fc52976f71023d1d99019b6e130431b04dcb24`; compare `diverged`, 50 ahead / 196 behind, `mergeable: false`. После записей аудита main продвинулся; перед любым следующим действием compare и mergeability перепроверить live.
+
+PR содержит 11 изменённых файлов, все под устаревшим путём `Google-Search-AI-Chat-Organizer/`; актуальный проект в main находится в `GS-AI-Chat-Organizer/`. Не интегрировать PR целиком и не восстанавливать legacy-каталог или его workflow.
+
+**Уникальные технические изменения в branch code/test:**
+- `content.js`: детерминированный tie-break конфликтующих cross-tab записей с одинаковым `updatedAt`; приоритет активной записи над скрытым/pending recovery snapshot.
+- `content.js`: нормализация собственного `importJob` перед сравнением с событием `chrome.storage.onChanged`, чтобы собственное storage echo не отменяло generation/первый importer timer.
+- `content.js`: единый предел `MAX_IMPORT_ITEMS = 100000` для queue/processed/failed/positions и согласованный предел `aria-setsize`.
+- `content.js`: расчёт лимита history priming по scroll geometry и `aria-setsize` (нижняя планка 120, верхняя 10 000); задержанная публикация полного snapshot после возврата scroll и обработки virtualized DOM remount.
+- `content.js` test hooks: управляемые задержки priming/importer step; runtime version становится 0.6.1.
+- `tests/smoke.test.js`: 15 отсутствующих в текущем main проверок (82 vs 67): long-history priming; 4-level folder structure/UI; drag-drop; parent-folder deletion; full-text search; Markdown export; verified-ID re-key; cross-tab continuation/tie-break; importer single/multi-session; сохранение состояния сверх старого 20k cap; version consistency.
+- `tests/browser-smoke.cjs`: дополнительные Chromium UI flows — создание папки, drag/drop, full-text search и фактическая Markdown download.
+
+**Классификация остальных файлов:**
+- `manifest.json`, `package.json`: только version bump 0.6.0 → 0.6.1; переносить вместе с code candidate при интеграции.
+- `README.md`: candidate summary и история v0.6.1; не переносить старые HEAD/CI references без повторной проверки.
+- четыре документа в `Документация/`: добавлены сведения о v0.6.1 candidate, тестовом покрытии и исторических CI. Это полезные факты, но в тексте есть устаревшие SHA/CI и конфликтующие упоминания independent review; синхронизировать выборочно после проверки кода, не заменять ими текущие документы.
+- PR не изменяет текущие workflow-файлы. Наследуемый workflow ветки и старые фильтры остаются устаревшими; не возвращать их.
+
+**План интеграции:** создать временную интеграционную ветку от актуального main; переносить изменения по функциям и тестовым hunks, а не заменять файлы PR-версией. Сначала code + test harness/tests + version files, затем перенести краткие доказанные candidate sections в текущие канонические документы. Проверить полный diff и выполнить полный PR CI на конечном HEAD. PR #30 остаётся открытым и неизменённым до подтверждения чистой миграции; без force-push и merge старой ветки.
+
 ### Повторная сверка live workflow — 20.12.2026
 
 - В `main` Organizer workflow запускается для PR в `main`, push только в `main` и `workflow_dispatch`; фильтры ограничены текущим каталогом `GS-AI-Chat-Organizer/`, а concurrency отменяет устаревшие прогоны.
