@@ -1,6 +1,6 @@
 # Реестр веток и Pull Request
 
-**Срез:** 20.12.2026. **Репозиторий:** SarvasGD/Projects.  
+**Срез:** 21.12.2026. **Репозиторий:** SarvasGD/Projects. Main HEAD на момент среза: `7a1d5f729d64ed63e4233eba4abcdacfb0bc9d9c`; перед Git-действиями всё равно сверяй live refs.  
 Это оперативная сводка; перед merge/cleanup всегда проверяй live GitHub refs, compare, PR и CI.
 
 ## Текущее состояние refs
@@ -10,7 +10,7 @@
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
 | main | live; HEAD сверять через GitHub перед любым Git-действием | Основная интеграционная ветка рабочего пространства | active / canonical |
-| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged; 50 commits ahead of main (live compare required before Git action) |
+| organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Organizer v0.6.1, PR #30 | active / PR open / diverged; 50 ahead / 195 behind на main HEAD `7a1d5f7` (срез 21.12; compare динамический) |
 | docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Устаревшая консолидация документов ChessKeep, PR #31 | superseded / PR closed without merge / ref retained for traceability |
 
 ## Активные Pull Request
@@ -18,7 +18,7 @@
 | PR | Проект / задача | Live-состояние | Что требуется дальше |
 |---|---|---|---|
 
-| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; compare с main: diverged, 50 commits ahead; behind-count changes as main advances; GitHub reported `mergeable: false` at last PR read; последний запуск на точном HEAD — PR CI [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Ветка и diff всё ещё используют legacy-путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`; в workflow ветки также остались старые path filters и push без ограничения main. Не интегрировать как есть: перенести только нужные изменения в актуальную структуру, принять текущие workflow-настройки main и повторить полный PR CI на конечном HEAD |
+| [#30](https://github.com/SarvasGD/Projects/pull/30) | Organizer v0.6.1 — крупная функциональная/MVP-веха | Open; head `02fc529`; live compare с main HEAD `7a1d5f7`: diverged, 50 ahead / 195 behind; GitHub reported `mergeable: false`; последний известный PR CI на старом HEAD — [#49812541575](https://github.com/SarvasGD/Projects/actions/runs/49812541575), success (16.12.2026) | Ветка и diff всё ещё используют legacy-путь `Google-Search-AI-Chat-Organizer/`, тогда как main использует `GS-AI-Chat-Organizer/`; в workflow ветки также остались старые path filters и push без ограничения main. Не интегрировать как есть: перенести только нужные изменения в актуальную структуру, принять текущие workflow-настройки main и повторить полный PR CI на конечном HEAD |
 
 
 ## GitHub Actions: откуда брались лишние запуски и ошибки
@@ -48,7 +48,7 @@
 ### Повторная сверка live workflow — 20.12.2026
 
 - В `main` Organizer workflow запускается для PR в `main`, push только в `main` и `workflow_dispatch`; фильтры ограничены текущим каталогом `GS-AI-Chat-Organizer/`, а concurrency отменяет устаревшие прогоны.
-- Ветка PR #30 всё ещё содержит прежнюю конфигурацию: `Google-Search-AI-Chat-Organizer/**`, `push` без ограничения ветки и старый `working-directory`. Поэтому её успешный PR run #49812541575 подтверждает тесты старого дерева, но не корректность переноса в текущую структуру main.
+- Ветка PR #30 всё ещё содержит прежнюю конфигурацию: `Google-Search-AI-Chat-Organizer/**`, `push` без ограничения ветки и старый `working-directory`. Поэтому её успешный PR run #49812541575 подтверждает тесты старого дерева, но не корректность переноса в текущую структуру main. На срезе 21.12.2026 live compare показывает 50 commits ahead / 195 behind относительно main HEAD `7a1d5f7`; перед дальнейшей интеграцией сравнение нужно повторить.
 - Финальный ChessKeep workflow в `main` исключает `README.md` и `docs/**`; отсутствие запуска на docs-only HEAD закрытой ветки PR #31 ожидаемо и не является CI failure.
 - HDMS workflow ограничен `HDMS/hdms-mvp/**` и собственным workflow-файлом, на push в main и PR в main.
 - Единственный открытый PR #30 на последнем чтении GitHub имел `mergeable: false` и не имел reviews/review comments. PR #31 закрыт без merge; обе рабочие ветки пока сохранены, #30 остаётся активной, #31 — только для трассируемости.
