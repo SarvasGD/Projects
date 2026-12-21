@@ -20,9 +20,9 @@ Use the measured mass only as a reference property. It does not determine wall t
 |---|---|---|---|
 | V1 | Three-quarter front | [image 1522016](https://collectionapi.metmuseum.org/api/collection/v1/iiif/24810/1522016/main-image) | Overall volume, bowl, brow reinforce, visor, cheekpiece relation |
 | V2 | Front | [image 1522012](https://collectionapi.metmuseum.org/api/collection/v1/iiif/24810/1522012/main-image) | Face opening, comb, visor front, visible asymmetry |
-| V3 | Side A | [image 1522013](https://collectionapi.metmuseum.org/api/collection/v1/iiif/24810/1522013/main-image) | Bowl profile, visor projection, pivot area, cheekpiece |
+| V3 | Left profile — visor points image-left; no right-side ventilation visible | [image 1522013](https://collectionapi.metmuseum.org/api/collection/v1/iiif/24810/1522013/main-image) | Left-side profile, bowl, visor projection, pivot area, cheekpiece |
 | V4 | Rear | [image 1522014](https://collectionapi.metmuseum.org/api/collection/v1/iiif/24810/1522014/main-image) | Rear bowl, comb, rondel/stem |
-| V5 | Side B | [image 1522015](https://collectionapi.metmuseum.org/api/collection/v1/iiif/24810/1522015/main-image) | Opposite profile, visor, cheekpiece and hardware |
+| V5 | Right profile — visor points image-right; right-side ventilation visible | [image 1522015](https://collectionapi.metmuseum.org/api/collection/v1/iiif/24810/1522015/main-image) | Anatomical right-side profile, ventilated visor, pivot, cheekpiece and rear fittings |
 
 These are photographic views, not confirmed orthographic drawings. Do not convert pixels directly to millimetres. Use one shared 3D parameter model and a separately recorded camera for each photograph.
 
@@ -58,7 +58,7 @@ The Met catalogue classifies the object as Italian, ca. 1490. The museum notes t
 | A09 | Lifting peg and real hinge hardware | V2, V3, V5 | V1 | FACT; exact sizes UNKNOWN |
 | A10 | Rear rondel and stem are restored details | V4 | V3, V5 | FACT; geometry size UNKNOWN |
 
-The V3/V5 labels are neutral image identifiers. Do not equate A/B with anatomical left/right until the view orientation has been recorded. Use the museum's explicit “right side” designation to resolve ventilation orientation.
+Orientation is now resolved visually: V3 is the helmet's left profile (visor points left in the photograph); V5 is the helmet's right profile (visor points right and the ventilation holes are visible). In V2, the right-side ventilation appears on image-left from the viewer's frontal viewpoint. Do not mirror this side assignment. The museum stand/support visible below or behind the helmet in several images is background and must not enter the model.
 
 ## Coordinate frame and parameter provenance
 
@@ -79,6 +79,17 @@ Project decision (not a museum fact): Y up, Z forward, X right; origin at the ce
 | rear rondel / stem sizes | not published | UNKNOWN | V4 and side-view measurement | Restored detail |
 
 For every future numeric parameter, record MEASURED / DERIVED / ASSUMED / UNKNOWN, unit, source, derivation, uncertainty/tolerance and linked acceptance criterion. Global dimensions alone do not identify component-level geometry.
+
+## Verified visual orientation notes (live image review, 2026-12-21)
+
+- V1 is a three-quarter frontal photograph.
+- V2 is the frontal view. The ventilation group appears on image-left, which corresponds to the helmet's anatomical right.
+- V3 is the helmet's anatomical left profile: the visor points toward image-left and the right-side vent group is not visible.
+- V4 is the rear view; the restored rear rondel and stem are visible.
+- V5 is the helmet's anatomical right profile: the visor points toward image-right and its right-side ventilation is visible.
+- The display stand/support visible under or behind the object is photographic background, not part of the asset. It must be excluded from masks and geometry.
+
+This resolves the former V3/V5 side ambiguity, but does not yet produce measured pixel landmarks or camera calibration.
 
 ## Camera and landmark calibration procedure
 
@@ -111,11 +122,15 @@ Visual hull is not a direct shortcut for these product photos: it requires coher
 - **YINTAI / ForgeAX case study** (published 2026-11-23): reference for one-source high/low-poly generation, NURBS/loft patch surfaces and chord-error heat maps. Method reference only; not a ready armet asset or verified reusable code.
 - **Paprika3D MCP** (Apache-2.0 tool; individual library models CC BY/CC0): optional asset/reference search and model inspection. Its published helmet examples are GLB outputs; any picked mesh remains reference-only for ViK. The model_run output is also documented as GLB, so preserve and audit the generator source separately before considering a code-native integration.
 
+## Acquiring original source files
+
+A small standard-library downloader has been added: [fetch_met_references.py](Italian-Armet-1490-Met-49.163.4/fetch_met_references.py). It downloads the five official IIIF JPEG endpoints, validates JPEG headers, records pixel dimensions, bytes, HTTP status, source URL and SHA-256 in `refs/manifest.json`. It never places source images in runtime. The script's Python syntax/CLI shape was checked, but live download could not be completed in the current execution environment because its outbound DNS/network access to the museum host is unavailable. Therefore no original image binaries or hashes are claimed as committed.
+
 ## Acceptance and unresolved state
 
 For each identity anchor, keep a fixed camera, comparison image, PASS/FAIL/NOT_VERIFIED, defect cause and next correction. A global resemblance score cannot compensate for a missing identity anchor or a geometry defect.
 
-**Current status:** RESEARCHED, not DESIGN_LOCKED / READY_FOR_CODE / TARGET_MET. The source-image binaries are not yet in the repository; camera calibration, landmark measurements, component parameters and the code-native model remain to be produced and verified.
+**Current status:** RESEARCHED, not DESIGN_LOCKED / READY_FOR_CODE / TARGET_MET. The five original image binaries are not yet in the repository; a reproducible download tool is committed. Visual orientation is reviewed, but camera calibration, pixel landmark measurements, component parameters and the code-native model remain to be produced and verified.
 
 ## Source ledger
 
