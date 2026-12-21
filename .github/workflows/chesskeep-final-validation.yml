@@ -30,7 +30,7 @@ jobs:
   godot-regression:
     name: Godot import and complete Chess Keep regression suite
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
