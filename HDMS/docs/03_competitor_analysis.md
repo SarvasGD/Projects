@@ -61,7 +61,7 @@
 
 **Не нужно.** Другие сервисы (HSReplay, Firestone, FindStone) уже скопировали UI-паттерны Hearthstone. Достаточно взять их интерфейсы — это быстрее и юридически безопаснее.
 
-**Изображения карт:** HearthstoneJSON технически предоставляет URL готовых renders, но собственная лицензия сайта CC0 не очищает права на card art; его нельзя считать автоматически разрешённым к распространению или коммерческому использованию. Не включать изображения в публичный HDMS до отдельного rights review. Звуки и анимации не копировать.
+**Изображения карт:** HearthstoneJSON документирует отдельный Image API и пишет, что API можно использовать без ограничений, отдельно прося избегать прямого embedding на high-traffic sites и обращаться к проекту при commercial use. При этом страница API также содержит disclaimer, что card data принадлежат Blizzard. Это полезный технический источник, но для монетизируемого HDMS следует получить письменное разъяснение HearthSim по коммерческому использованию и отдельно проверить права на underlying Blizzard artwork. Не трактовать CC0 сайта как универсальную лицензию на card art. Звуки и анимации не копировать.
 
 ---
 
@@ -340,7 +340,7 @@ MetaStone не просто движок в коде. Его README опреде
 | [cards.json](https://api.hearthstonejson.com/v1/latest/enUS/cards.json) | Все сущности, представленные как card objects: в том числе неколлекционные карты, герои, hero powers и enchantments | Дополнительный набор для summon tokens, effects и внутренних сущностей симуляции |
 | [HearthSim/hsdata](https://github.com/HearthSim/hsdata) | Извлечённые из клиента CardXML/DBF данные; сам репозиторий указывает, что JSON-формат следует брать из HearthstoneJSON | Более низкоуровневый reference / upstream для исследования полей и изменений |
 
-HearthstoneJSON описывает JSON-объекты с идентификаторами (card ID, dbfId), именами, текстом, классом, коллекционностью, cost, attack, health, set, rarity, type и другими атрибутами. Endpoint /v1/latest/ обновляется на новый build, а файлы разделены по локалям. На проверке 22.12.2026 `latest` для enUS разрешался в [конкретный endpoint build 216149](https://api.hearthstonejson.com/v1/216149/enUS/), где доступны `cards.collectible.json` и `cards.json`. Отдельно README репозитория HearthSim/hsdata указывал версию извлечённых game files 37.2.2.260747; это разные идентификаторы источника/сборки, не сопоставлять их без проверки. При реальном импорте фиксировать точный API build, locale, дату и checksum, не использовать незаписанный moving `latest`.
+HearthstoneJSON описывает JSON-объекты с идентификаторами (card ID, dbfId), именами, текстом, классом, коллекционностью, cost, attack, health, set, rarity, type и другими атрибутами. Endpoint /v1/latest/ обновляется на новый build, а файлы разделены по локалям. Endpoint `/v1/latest/` перенаправляет на конкретный номер build, а директория каждой локали содержит `cards.collectible.json` и `cards.json`. Номер build нельзя зашивать как постоянный: перед импортом зафиксировать фактически разрешившийся endpoint, locale, дату и checksum. README `HearthSim/hsdata` подтверждает, что исходный репозиторий содержит извлечённые DBF/CardXML-файлы, а для JSON-формата направляет в HearthstoneJSON; его внутренний version marker не следует считать тем же идентификатором, что API build.
 
 ### Что это решает, а что — нет
 
