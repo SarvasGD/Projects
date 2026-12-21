@@ -1,6 +1,6 @@
 # Реестр веток и Pull Request
 
-**Срез:** 21.12.2026. **Репозиторий:** SarvasGD/Projects. Main HEAD на момент среза: `79f505dd629fe09fa262126d2804e63ba05ae562`; перед Git-действиями всё равно сверяй live refs.  
+**Срез:** 21.12.2026. **Репозиторий:** SarvasGD/Projects. Main HEAD на момент финальной сверки до обновления реестра: `f600918a98a24bf3e9d49ed7eff1f300996edee6`; после коммитов Meta-Docs новый HEAD всегда сверять live.  
 Это оперативная сводка; перед merge/cleanup всегда проверяй live GitHub refs, compare, PR и CI.
 
 ## Текущее состояние refs
@@ -9,7 +9,7 @@
 
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
-| main | `79f505dd629fe09fa262126d2804e63ba05ae562` | Основная интеграционная ветка рабочего пространства | active / canonical; v0.6.1 Organizer integrated |
+| main | live; HEAD сверять через GitHub перед любым Git-действием | Основная интеграционная ветка рабочего пространства | active / canonical; Organizer v0.6.1 integrated |
 | organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Исходный legacy-кандидат Organizer v0.6.1, PR #30 | superseded / PR closed without merge; ref retained for traceability |
 | docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Устаревшая консолидация документов ChessKeep, PR #31 | superseded / PR closed without merge / ref retained for traceability |
 
@@ -34,7 +34,7 @@
 ### Сокращение лишних Actions
 
 - Новый конфигурационный прогон на commit 1202381e0084548365b87d6d886da83d61a25e5c завершился success на всех четырёх затронутых workflow: Organizer [#50193282735](https://github.com/SarvasGD/Projects/actions/runs/50193282735), ChessKeep final [#50193282899](https://github.com/SarvasGD/Projects/actions/runs/50193282899), ChessKeep Stage 12 [#50193282964](https://github.com/SarvasGD/Projects/actions/runs/50193282964), HDMS [#50193282786](https://github.com/SarvasGD/Projects/actions/runs/50193282786). Это ожидаемые однократные проверки изменённых workflow, не дубли одного события.
-- Открытая ветка PR #30 ещё не включает новые workflow-настройки из main и до синхронизации может продолжать запускать и push, и pull_request проверки. После обновления head branch должен остаться один PR-прогон. PR #31 уже закрыт без merge как superseded.
+- Историческая ветка PR #30 не включает новые workflow-настройки из main и использовала старые фильтры/push triggers. PR #30 закрыт без merge; повторно активировать её или интегрировать целиком не нужно. PR #31 также закрыт без merge как superseded.
 В текущем workflow-пакете:
 - Organizer CI запускается на pull_request к main, на push только main и вручную через workflow_dispatch; push в PR-ветку больше не запускает вторую копию тестов.
 - Organizer path filters ограничены manifest.json, content.js, package.json, tests/** и самим workflow. Изменения README, Meta и документации не запускают полный code/browser suite.
@@ -71,7 +71,7 @@ PR содержит 11 изменённых файлов, все под уста
 ### Повторная сверка live workflow — 20.12.2026
 
 - В `main` Organizer workflow запускается для PR в `main`, push только в `main` и `workflow_dispatch`; фильтры ограничены текущим каталогом `GS-AI-Chat-Organizer/`, а concurrency отменяет устаревшие прогоны.
-- Ветка PR #30 всё ещё содержит прежнюю конфигурацию: `Google-Search-AI-Chat-Organizer/**`, `push` без ограничения ветки и старый `working-directory`. Поэтому её успешный PR run #49812541575 подтверждает тесты старого дерева, но не корректность переноса в текущую структуру main. На срезе 21.12.2026 live compare показывает 50 commits ahead / 195 behind относительно main HEAD `7a1d5f7`; перед дальнейшей интеграцией сравнение нужно повторить.
+- Историческая ветка PR #30 содержала прежнюю конфигурацию `Google-Search-AI-Chat-Organizer/**`, push без ограничения ветки и старый `working-directory`. Её успешный PR run #49812541575 относится к старому дереву и не является доказательством для v0.6.1 в main. Ветка оставлена для трассируемости; PR закрыт без merge.
 - Финальный ChessKeep workflow в `main` исключает `README.md` и `docs/**`; отсутствие запуска на docs-only HEAD закрытой ветки PR #31 ожидаемо и не является CI failure.
 - HDMS workflow ограничен `HDMS/hdms-mvp/**` и собственным workflow-файлом, на push в main и PR в main.
 - После merge PR #32 и close PR #30 на main нет открытых PR; legacy branch #30 и ChessKeep docs branch #31 оставлены только для трассируемости.
