@@ -324,3 +324,66 @@ MetaStone не просто движок в коде. Его README опреде
 - [Official HearthSim simulator index](https://hearthsim.info/simulators/) lists Fireplace, SabberStone, Hearthbreaker, HearthShroud, Soot, Brazier and HearthSim, and explicitly marks several legacy projects unmaintained; [SabberStone README](https://github.com/HearthSim/Sabberstone) records its 2019 98% Year-of-the-Dragon scope.
 - [Hearthstone Mulligan Simulator](https://github.com/starfi5h/Hearthstone-Mulligan-Sim).
 - [HearthstoneCurveSimulator](https://github.com/PJensen/HearthstoneCurveSimulator); [HSMatchSolver](https://github.com/jmikk/hearthstone-matchsolver).
+
+## Готовая база карт Hearthstone: HearthstoneJSON / hsdata (22.12.2026)
+
+### Краткий вывод
+
+**Технически — да, HDMS может использовать готовый карточный каталог как источник метаданных. Но источник нельзя автоматически считать открытым по лицензии или разрешённым для коммерческого распространения.** В этом разделе раздельно рассматриваются техническая пригодность, игровая полнота и права.
+
+### Что есть в источниках
+
+| Источник | Что предоставляет | Практическое применение |
+|---|---|---|
+| [HearthstoneJSON API](https://hearthstonejson.com/) | JSON по build и locale; latest endpoint перенаправляет на актуальный build; преобразует файлы из HearthSim/hsdata | Основной кандидат для импорта метаданных карточного каталога |
+| [cards.collectible.json](https://api.hearthstonejson.com/v1/latest/enUS/cards.collectible.json) | Только коллекционные карты и базовые герои | Правильная база для deck builder и проверок легальных deck codes |
+| [cards.json](https://api.hearthstonejson.com/v1/latest/enUS/cards.json) | Все сущности, представленные как card objects: в том числе неколлекционные карты, герои, hero powers и enchantments | Дополнительный набор для summon tokens, effects и внутренних сущностей симуляции |
+| [HearthSim/hsdata](https://github.com/HearthSim/hsdata) | Извлечённые из клиента CardXML/DBF данные; сам репозиторий указывает, что JSON-формат следует брать из HearthstoneJSON | Более низкоуровневый reference / upstream для исследования полей и изменений |
+
+HearthstoneJSON описывает JSON-объекты с идентификаторами (card ID, dbfId), именами, текстом, классом, коллекционностью, cost, attack, health, set, rarity, type и другими атрибутами. Endpoint /v1/latest/ обновляется на новый build, а файлы разделены по локалям. На момент проверки публичная карточная база HearthSim/hsdata указывала версию 37.2.2.260747; при реальном импорте build нужно записывать как часть evidence, не фиксировать это число в коде навсегда.
+
+### Что это решает, а что — нет
+
+**Решает / сильно сокращает работу:**
+- начальное наполнение каталога карт и стабильных идентификаторов;
+- названия, cost, stats, class, set, rarity, type, collectible flags и доступные mechanics/tags;
+- локализацию в пределах доступных файлов;
+- синхронизацию новых/изменённых карточных записей по версии build;
+- базовую проверку deck code / состава коллекционной колоды.
+
+**Не решает:**
+- исполняемую семантику Battlecry, Deathrattle, triggers, auras, discover, choose-one, targeting, random outcomes, sequencing и interactions;
+- полноту и корректность правил карт в симуляторе;
+- корректное состояние Standard/Wild, временные bans/rotations и форматы deck validation без отдельной логики;
+- AI, матчапы, воспроизводимость и статистическую надёжность симуляций;
+- legal right на дальнейшее хранение, упаковку или распространение всех полей данных.
+
+Текст карточки и tags — это полезные inputs для анализа и разметки, но не исполняемый rules engine. Нельзя считать, что импорт 7,800+ records автоматически означает поддержку 7,800+ эффектов. Для каждой карты нужен отдельный статус: реализовано и протестировано / известная частичная реализация / unsupported / не проверено; статус должен опираться на тесты механик и interactions.
+
+### Права и ограничения
+
+HearthstoneJSON указывает, что **сам сайт HearthstoneJSON.com лицензирован CC0, но JSON-файлы содержат данные, защищённые авторским правом Blizzard Entertainment**. Поэтому CC0 сайта не следует трактовать как CC0 на названия, тексты, атрибуты, изображения или полный массив карточных данных. Сам проект также заявляет, что не аффилирован с Blizzard.
+
+Отдельно, Blizzard Developer API Terms of Use (официальная версия, last updated 01.10.2019) требует зарегистрировать приложение и API key. Условия содержат существенные ограничения: Developer API/Data нельзя использовать для маркетинга или монетизации, Data нельзя продавать/лицензировать третьим лицам, права Blizzard остаются за Blizzard, а данные, полученные через API, имеют требования по обновлению и retention (в частности, указано max 30-day TTL). Эти положения относятся к официальному Blizzard Developer API и не являются лицензией HearthstoneJSON; однако они показывают, что официальный API нельзя автоматически принимать за источник для коммерческой модели HDMS.
+
+**Вывод по правам:** прежде чем включать данные в публичный или монетизируемый HDMS, получить актуальную юридическую оценку конкретного способа получения, полей, кэширования, распространения и отображения. Не использовать card art, полные flavor texts или полный raw dataset в публичном продукте на основании одной ссылки на CC0. Для закрытого локального прототипа импорт как технический эксперимент возможен только с сохранением provenance и без заявления, что у проекта уже есть право на коммерческую дистрибуцию этих данных.
+
+### Рекомендованный технический путь для HDMS
+
+1. **Не писать карточный каталог вручную.** Сделать отдельный ingestion spike, который читает HearthstoneJSON в нормализованную внутреннюю схему HDMS.
+2. Начинать с cards.collectible.json для колод и deck builder. Подключать полный cards.json только для тех неколлекционных сущностей, которые нужны движку.
+3. Сохранять источник, locale, build/version, дату импорта и checksum входного файла. Для воспроизводимых симуляций каждая сессия должна ссылаться на конкретную версию card catalog; не использовать незаписанный moving latest.
+4. Разделить Card Catalog и Card Rules: карточная запись хранит данные, а исполняемое поведение подключается отдельно через engine handler / script / DSL. Каждая карта без подтверждённого обработчика получает явный unsupported status, а не эвристическую фиктивную реализацию.
+5. Построить diff между build snapshots: новые, изменённые и удалённые карты формируют очередь coverage review и regression tests.
+6. До public/commercial release закрыть legal gate: определить, что именно разрешено использовать/хранить/отображать, и при необходимости заменить источник на лицензированный или собственный разрешённый dataset.
+
+### Решение для продуктовой стратегии
+
+HearthstoneJSON может убрать значительную часть ручной работы по **каталогу**, поэтому гипотеза «нужно сначала вручную создать всю базу карт» неверна. Но основная трудоёмкость HDMS остаётся в достоверной реализации и проверке механик, взаимодействий, AI и matchup simulation. Следующий рациональный шаг — небольшой ingestion + coverage proof, а не немедленная разработка полного engine и не копирование кода/данных конкурента.
+
+Источники для актуализации:
+- [HearthstoneJSON API and data notes](https://hearthstonejson.com/) — API structure, latest redirect, upstream and copyright note.
+- [HearthstoneJSON card schema](https://hearthstonejson.com/docs/cards.html) — cards.json / cards.collectible.json and field documentation.
+- [HearthSim/hsdata](https://github.com/HearthSim/hsdata) — current extracted client data and version marker.
+- [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use) — registration, usage limits, data licence, monetization and retention restrictions.
+- [Spellsource README](https://github.com/hiddenswitch/Spellsource) — independent example of using HearthstoneJSON's collectible-card feed.
