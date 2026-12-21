@@ -393,13 +393,13 @@ func _run_ai_match_gameplay_runtime_smoke_test() -> void:
 							screen.battle_engine.move_history.size() >= 4,
 							"The AI worker completes the second Black reply after a 3D-originated move."
 						)
-					screen.board_container.set_view_mode("2d", false)
-						await process_frame
-						_expect(
-							screen.board_container.get_active_view_mode() == "2d"
-							and screen.board_container.get_board_model() == screen.battle_engine.board_model,
-						"Returning to 2D preserves the same live battle position."
-						)
+						screen.board_container.set_view_mode("2d", false)
+							await process_frame
+							_expect(
+								screen.board_container.get_active_view_mode() == "2d"
+								and screen.board_container.get_board_model() == screen.battle_engine.board_model,
+							"Returning to 2D preserves the same live battle position."
+							)
 
 	screen.queue_free()
 	await process_frame
