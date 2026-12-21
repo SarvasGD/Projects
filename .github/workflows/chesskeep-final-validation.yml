@@ -67,5 +67,8 @@ jobs:
       - name: Validate MatchScreen history and move application boundaries (Stage 20.4)
         run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage20-4-only
 
+      - name: Validate end-to-end gameplay, live AI replies, 2D/3D input and persistence (Stage 20.6)
+        run: godot --verbose --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd -- --stage20-6-only
+
       - name: Run full regression suite
         run: godot --headless --path "Chess+/ChessKeep" --script res://src/core/TestRunner.gd
