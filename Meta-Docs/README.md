@@ -37,6 +37,7 @@
 |---|---|
 | Исполнитель кода, механик, расширения или контента | Точка входа и только релевантные документы назначенного проекта; для пользовательского контента — AI_CONTENT_EDITING_PROTOCOL |
 | Продюсер / постановщик проекта | AI_WORKFLOW + канонический roadmap и план назначенного проекта |
+| AI-видеопродюсер / режиссёр | [roles/ai_video_producer.md](roles/ai_video_producer.md) + AI_WORKFLOW + token_economy_cycle + канонические документы назначенного видеопроекта |
 | Ведущий продюсер портфеля | [roles/lead_producer.md](roles/lead_producer.md) + [portfolio_directives.md](portfolio_directives.md) + [token_economy_cycle.md](token_economy_cycle.md); [PROJECT_REGISTRY.md](PROJECT_REGISTRY.md) — для межпроектного обзора. BRANCH_REGISTRY открывать только при задаче о Git-состоянии. |
 | Интегратор Git | REPOSITORY_GOVERNANCE + BRANCH_REGISTRY |
 | CRPEA / аудитор экосистемы | [roles/repository_ecosystem_architect.md](roles/repository_ecosystem_architect.md) + PROJECT_REGISTRY + BRANCH_REGISTRY + REPOSITORY_GOVERNANCE + входящие записки в папке Заметки аудитору; документы проектов — только затрагиваемых областей |
