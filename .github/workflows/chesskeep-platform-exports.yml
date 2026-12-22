@@ -83,6 +83,9 @@ jobs:
           keystore/debug_password="android"
           EOF
 
+      - name: Verify design-only concept references stay outside Godot imports
+        run: test -f "Chess+/ChessKeep/assets/concepts/.gdignore"
+
       - name: Import and parse project
         run: godot --headless --path "Chess+/ChessKeep" --editor --quit
 
