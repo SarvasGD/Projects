@@ -7,7 +7,7 @@
 - [TDD.md](TDD.md) — техническая архитектура и данные.
 - [ROADMAP.md](ROADMAP.md) — исходный план вертикального среза.
 - [GTM_STRATEGY.md](GTM_STRATEGY.md) — позиционирование, тест спроса, маркетинг, нейминг.
-- [roles/lead_producer.md](roles/lead_producer.md) — роль продюсера.
+- [roles/producer.md](roles/producer.md) — проектная роль продюсера Pirate Survival. Не путать с глобальной ролью ведущего продюсера портфеля в Meta-Docs.
 
 ## Вводные
 - Жанр: survival RPG / текстовое выживание / тактический бой.
