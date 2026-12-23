@@ -42,6 +42,7 @@
 | Интегратор Git | REPOSITORY_GOVERNANCE + BRANCH_REGISTRY |
 | CRPEA / аудитор экосистемы | [roles/repository_ecosystem_architect.md](roles/repository_ecosystem_architect.md) + PROJECT_REGISTRY + BRANCH_REGISTRY + REPOSITORY_GOVERNANCE + входящие записки в папке Заметки аудитору; документы проектов — только затрагиваемых областей |
 | Независимый reviewer | Фактический diff, требования и проверки нужного проекта; процедура — AI_WORKFLOW |
+| Нарезчик / редукционер текстовых артефактов | [roles/text_artifact_curator.md](roles/text_artifact_curator.md) + AI_WORKFLOW + только назначенные источники и целевой каталог |
 | Пользователь, составляющий контентное ТЗ | CONTENT_TASK_GUIDE_FOR_USERS |
 
 ## 4. Передача замечания аудитору из проектного чата
