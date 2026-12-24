@@ -9,7 +9,7 @@ Live-проверка 24.12.2026 вернула ровно три ветки: `m
 
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
-| main | `d26effe6369b3c7d10a9a28c15a9e9cca5560af1` (24.12.2026 snapshot; перед действием перепроверить) | Основная интеграционная ветка рабочего пространства | active / canonical; Organizer v0.6.1 integrated |
+| main | `029dd1198e1298f6ff89a44f490e9fae40e78c6b` (24.12.2026 snapshot; перед действием перепроверить) | Основная интеграционная ветка рабочего пространства | active / canonical; Organizer v0.6.1 integrated |
 | organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Исходный legacy-кандидат Organizer v0.6.1, PR #30 | superseded / PR closed without merge; ref retained for traceability |
 | docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Устаревшая консолидация документов ChessKeep, PR #31 | superseded / PR closed without merge / ref retained for traceability |
 
@@ -27,7 +27,7 @@ Live-проверка 24.12.2026 вернула ровно три ветки: `m
 
 | Ref / PR | Live-состояние | Сравнение с текущим main | Решение |
 |---|---|---|---|
-| `main` | `d26effe6369b3c7d10a9a28c15a9e9cca5560af1` | canonical | Продолжать только от актуального HEAD |
+| `main` | `029dd1198e1298f6ff89a44f490e9fae40e78c6b` | canonical | Продолжать только от актуального HEAD |
 | `organizer-sync-convergence-0.6.1` / PR #30 | Ref существует: `02fc52976f71023d1d99019b6e130431b04dcb24`; PR closed, not merged | diverged; 50 ahead / 425 behind; mergeable=false | Superseded после выборочного переноса уникальных изменений в PR #32; не возобновлять и не мержить |
 | `docs/chesskeep-docs-consolidation-2026-12-16` / PR #31 | Ref существует: `702d9b11ea38645c9dd9cad4548bd050e42f4d51`; PR closed, not merged | diverged; 1 ahead / 424 behind; mergeable=false | Superseded текущей консолидацией ChessKeep в main; не возобновлять и не мержить |
 | PR #32 | Closed, merged; merge SHA `79f505dd629fe09fa262126d2804e63ba05ae562` | Head branch `organizer-v061-main-migration` отсутствует | Интеграция завершена; code/test CI остаётся историческим evidence по своему HEAD |
@@ -126,10 +126,10 @@ PR содержит 11 изменённых файлов, все под уста
 
 | Репозиторий | Default branch / HEAD | Другие ветки | Открытые PR | Теги | Следующее действие |
 |---|---|---|---|---|---|
-| [SarvasGD/Hero_Defence](https://github.com/SarvasGD/Hero_Defence) | `main` · `1606a4d5e50ad38e8a1552af26df952ea5c9c879` | Нет | Нет | Не сверены 24.12 (последний известный срез 20.12 — нет) | Позже включить проект в аудит точки входа и классификации; не менять продуктовые материалы без отдельной необходимости |
+| [SarvasGD/Hero_Defence](https://github.com/SarvasGD/Hero_Defence) | `main` · `1606a4d5e50ad38e8a1552af26df952ea5c9c879` | Нет | Нет | Не сверены 24.12 (последний известный срез 20.12 — нет) | README-навигатор добавлен; PDF-содержание не проверено. Дальше — только постановочная сверка документов, без продуктовой реструктуризации |
 | [SarvasGD/CV](https://github.com/SarvasGD/CV) | `main` · `1fbf7e2f455f235a2b08fcde9c3b91595bb2f316` (24.12.2026) | Нет | Нет | Не сверены 24.12 (последний известный срез 20.12 — нет) | Git-метаданные актуализированы; содержимое и реализацию не изменять вне отдельной задачи CV |
-| [SarvasGD/Pixel-Wars](https://github.com/SarvasGD/Pixel-Wars) | `main` · `8cabfb5e9ad74ffae12635c0b47600eb609c6e38` | Нет | Нет | Не сверены 24.12 (последний известный срез 20.12 — нет) | Позже проверить точку входа и классификацию артефактов без продуктового рефакторинга |
-| [SarvasGD/Communication_module](https://github.com/SarvasGD/Communication_module) | `main` · `18fc3559e364768f169cc713880d003757c53b98` | Нет | Нет | Не сверены 24.12 (последний известный срез 20.12 — нет) | Позже проверить README, актуальную задачу и evidence; код менять только при отдельном техническом основании |
+| [SarvasGD/Pixel-Wars](https://github.com/SarvasGD/Pixel-Wars) | `main` · `8cabfb5e9ad74ffae12635c0b47600eb609c6e38` | Нет | Нет | Не сверены 24.12 (последний известный срез 20.12 — нет) | README-навигатор добавлен; HTML/MHTML классифицированы как UX-экспорт, автономность и image.png не проверены |
+| [SarvasGD/Communication_module](https://github.com/SarvasGD/Communication_module) | `main` · `18fc3559e364768f169cc713880d003757c53b98` | Нет | Нет | Не сверены 24.12 (последний известный срез 20.12 — нет) | Существующий README проверен, точка входа достаточна; изменений не требовалось |
 
 В текущем доступном GitHub-списке владельца обнаружено 5 репозиториев: `SarvasGD/Projects` и четыре репозитория выше. Это снимок доступности подключения на указанную дату, а не утверждение, что у владельца нет иных репозиториев вне текущего подключения.
 
