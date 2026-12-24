@@ -9,7 +9,7 @@ Live-проверка 24.12.2026 вернула ровно три ветки: `m
 
 | Ветка | HEAD на последнюю проверку | Назначение | Статус |
 |---|---|---|---|
-| main | `029dd1198e1298f6ff89a44f490e9fae40e78c6b` (24.12.2026 snapshot; перед действием перепроверить) | Основная интеграционная ветка рабочего пространства | active / canonical; Organizer v0.6.1 integrated |
+| main | live — SHA получать непосредственно перед любым действием; не хранить фиксированное значение здесь | Основная интеграционная ветка рабочего пространства | active / canonical; Organizer v0.6.1 integrated |
 | organizer-sync-convergence-0.6.1 | `02fc52976f71023d1d99019b6e130431b04dcb24` | Исходный legacy-кандидат Organizer v0.6.1, PR #30 | superseded / PR closed without merge; ref retained for traceability |
 | docs/chesskeep-docs-consolidation-2026-12-16 | `702d9b11ea38645c9dd9cad4548bd050e42f4d51` | Устаревшая консолидация документов ChessKeep, PR #31 | superseded / PR closed without merge / ref retained for traceability |
 
@@ -27,9 +27,9 @@ Live-проверка 24.12.2026 вернула ровно три ветки: `m
 
 | Ref / PR | Live-состояние | Сравнение с текущим main | Решение |
 |---|---|---|---|
-| `main` | `029dd1198e1298f6ff89a44f490e9fae40e78c6b` | canonical | Продолжать только от актуального HEAD |
-| `organizer-sync-convergence-0.6.1` / PR #30 | Ref существует: `02fc52976f71023d1d99019b6e130431b04dcb24`; PR closed, not merged | diverged; 50 ahead / 425 behind; mergeable=false | Superseded после выборочного переноса уникальных изменений в PR #32; не возобновлять и не мержить |
-| `docs/chesskeep-docs-consolidation-2026-12-16` / PR #31 | Ref существует: `702d9b11ea38645c9dd9cad4548bd050e42f4d51`; PR closed, not merged | diverged; 1 ahead / 424 behind; mergeable=false | Superseded текущей консолидацией ChessKeep в main; не возобновлять и не мержить |
+| `main` | canonical; compare выполнен от HEAD `0e96a24bec48f364b6e56aa087b78c52fbdf160f` (этот SHA — только база снимка) | canonical | Перед действием получить новый live HEAD |
+| `organizer-sync-convergence-0.6.1` / PR #30 | Ref существует: `02fc52976f71023d1d99019b6e130431b04dcb24`; PR closed, not merged | diverged; 50 ahead / 446 behind; mergeable=false | Superseded после выборочного переноса уникальных изменений в PR #32; не возобновлять и не мержить |
+| `docs/chesskeep-docs-consolidation-2026-12-16` / PR #31 | Ref существует: `702d9b11ea38645c9dd9cad4548bd050e42f4d51`; PR closed, not merged | diverged; 1 ahead / 445 behind; mergeable=false | Superseded текущей консолидацией ChessKeep в main; не возобновлять и не мержить |
 | PR #32 | Closed, merged; merge SHA `79f505dd629fe09fa262126d2804e63ba05ae562` | Head branch `organizer-v061-main-migration` отсутствует | Интеграция завершена; code/test CI остаётся историческим evidence по своему HEAD |
 | Open PRs | Нет | — | Нового интеграционного действия не требуется |
 
