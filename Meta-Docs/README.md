@@ -43,7 +43,7 @@
 | Интегратор Git | REPOSITORY_GOVERNANCE + BRANCH_REGISTRY |
 | CRPEA / аудитор экосистемы | [roles/repository_ecosystem_architect.md](roles/repository_ecosystem_architect.md) + PROJECT_REGISTRY + BRANCH_REGISTRY + REPOSITORY_GOVERNANCE + входящие записки в папке Заметки аудитору; документы проектов — только затрагиваемых областей |
 | Независимый reviewer | Фактический diff, требования и проверки нужного проекта; процедура — AI_WORKFLOW |
-| Нарезчик / редукционер текстовых артефактов | [roles/text_artifact_curator.md](roles/text_artifact_curator.md) + AI_WORKFLOW + только назначенные источники и целевой каталог |
+| Архивариус и редуктор текстовых артефактов (Archivist & Reducer) | [roles/archivist_reducer.md](roles/archivist_reducer.md) + AI_WORKFLOW + [README и пайплайн Архивариума](../Others/Архивариум/README.md) + README/START_HERE целевого проекта и назначенные источники |
 | Сравниватель ИИ-сервисов и моделей | [roles/ai_service_comparator.md](roles/ai_service_comparator.md) + AI_WORKFLOW + точка входа назначенного проекта сравнения |
 | Пользователь, составляющий контентное ТЗ | CONTENT_TASK_GUIDE_FOR_USERS |
 
