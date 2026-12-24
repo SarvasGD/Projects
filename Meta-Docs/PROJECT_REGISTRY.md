@@ -1,6 +1,6 @@
 # Реестр проектов и артефактов
 
-**Срез:** 21.12.2026. Это межпроектная навигация, а не замена каноническим документам проектов. Live refs/CI перепроверяй перед Git-действиями.
+**Срез проектных статусов:** 21.12.2026. **Процессная актуализация МКИ:** 24.12.2026. Это межпроектная навигация, а не замена каноническим документам проектов. Live refs/CI перепроверяй перед Git-действиями.
 
 **Общий принцип:** Projects включает проекты разных типов — цифровые продукты, игры, инструменты, исследования, стандарты, методики и производственные системы. Не выводи тип проекта из названия или соседства с игровыми каталогами.
 
@@ -196,10 +196,12 @@ The same search surfaced multiple generic Markdown/TXT exports modified 31.08–
 |---|---|---|
 | ChessKeep | `PROJECT_GOVERNANCE.md` и `IMPLEMENTATION ROADMAP & PROMPTS.md`; Roadmap содержит этапы 1–21, Stage 20/21 остаются завершающей QA/runtime-приёмкой | Продолжить со Stage 20.6; не смешивать завершение Stage 20/21 с ещё не утверждённым владельцем общим внешним validation-MVP |
 | HDMS | `PROJECT_GOVERNANCE.md`, `START_HERE.md`, `09_roadmap.md`; специализированный Qwen reverse-engineering → independent controller сохранён как исследовательский контур | Формализовать измеримые MVP acceptance criteria и разбить P0 workstreams на одно-сообщенческие prompt stages; P0.4 full card mechanics нельзя ставить одной задачей |
+| Google Search AI Chat Organizer | README; `Документация/Функциональная дорожная карта продукта.md`; `Документация/План-реализации-и-контрольные-вехи.md`; QA-регламент | v0.6.1 интегрирована; текущая контрольная точка — один сводный live smoke и решения владельца из Acceptance Criteria. Имеющаяся продуктовая дорожная карта/история вех не равна таблице prompt-этапов МКИ; если после gate начнётся новая серия технических задач, декомпозировать её по МКИ без переписывания истории |
+| Pirate Survival | README; GDD; TDD; `ROADMAP.md`; GTM Strategy; роль в `Meta-Docs/roles/pirate_survival_producer.md` | Текущий Roadmap прямо обозначен как исходная неутверждённая оценка. До делегирования постановщик должен определить MVP или явно названный target milestone, scope/acceptance criteria и таблицу prompt-этапов МКИ; прежние идеи не считать утверждёнными |
 | Rival Knight | `Docs/план-проекта.md`; core-prototype scope и AI-video pipeline разделены | Для следующих ТЗ-пакетов дробить работу на prompt stages; текущие критерии кор-прототипа брать из `ТЗ-прототип.md` §4, не называть его автоматически полным MVP |
 | Roach Rush | `Мета/Правила-работы-с-проектом.md`, `roach-arcade/docs/Матрица-разработки.md`, README; Матрица остаётся одним планом | Перед следующей серией делегирования определить проверяемые Web MVP criteria и добавить prompt-таблицу прямо в Матрицу; накопленные browser checks свести в один acceptance gate |
 | Gravity Breach | README; one-file HTML5 Canvas prototype; no separate Roadmap added | По GDD определить проверяемый target milestone/acceptance и заполнить короткую prompt-таблицу в README; затем один consolidated gameplay smoke |
-| 3D-Tech / ViK | README, Standard и composite visual plan; MFS управляет внешним ритмом, ViK render/measure/fix loop выполняется внутри одного work package | Не дробить один внутренний рендер/замер на ходы владельца; завершать пакет TARGET_MET либо честным PARTIAL/BLOCKED/STALLED/NOT_VERIFIED |
+| 3D-Tech / ViK | README, Standard и composite visual plan; МКИ управляет внешним ритмом, ViK render/measure/fix loop выполняется внутри одного work package | Не дробить один внутренний рендер/замер на ходы владельца; завершать пакет TARGET_MET либо честным PARTIAL/BLOCKED/STALLED/NOT_VERIFIED |
 
 Процессные изменения не означают, что продуктовые критерии уже выполнены: таблица отделяет внедрение МКИ от продуктового состояния. Исторические результаты и тесты не переписываются задним числом; будущие проверки собираются в заключительные этапы, кроме доказательных циклов, являющихся содержанием специализированной задачи.
 
