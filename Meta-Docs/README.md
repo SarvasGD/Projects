@@ -11,7 +11,7 @@
 | Документ | Кому и зачем |
 |---|---|
 | Этот файл | Всем ИИ в Projects: выбрать правильный маршрут и не читать лишнее |
-| [AI_WORKFLOW.md](AI_WORKFLOW.md) | Всем ИИ-исполнителям, продюсерам/постановщикам, интеграторам, QA и reviewer: общий процесс, делегирование, планирование и контроль качества |
+| [AI_WORKFLOW.md](AI_WORKFLOW.md) | Всем ИИ-исполнителям, продюсерам/постановщикам, интеграторам, QA и reviewer: общий процесс, МКИ, калибровка маршрута, повторный запуск и контроль качества |
 | [Регламент работы с внешней памятью — AI_WORKFLOW.md §7](AI_WORKFLOW.md#7-регламент-работы-с-внешней-памятью) | Всем ИИ, которые меняют состояние проекта, документы, задачи или передают работу следующему чату |
 
 Затем открой только точку входа назначенного проекта — его README/START_HERE — и документы, нужные конкретной задаче: governance, roadmap и относящиеся разделы GDD/TDD/ТЗ. Не читай целиком объёмные документы, если достаточно конкретного раздела.
@@ -24,7 +24,6 @@
 | [BRANCH_REGISTRY.md](BRANCH_REGISTRY.md) | Проверка refs, веток, PR, merge, cleanup и Git-состояния | Исполнителю, не меняющему Git-состояние |
 | [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) | Git-операции, структура репозитория, границы проектов, общие удаления/перемещения и изменение общей инфраструктуры | Обычной реализации внутри папки проекта |
 | [portfolio_directives.md](portfolio_directives.md) | Ведущему продюсеру портфеля: цели, денежные ориентиры, ресурсы и приоритеты | Исполнителю одного назначенного проекта |
-| [token_economy_cycle.md](token_economy_cycle.md) | Ведущему продюсеру и при настройке цикла запуска/сброса контекста | Обычной проектной задаче без калибровки роли |
 | [Заметки аудитору.md](Заметки%20аудитору.md) | Только CRPEA/аудитору: единая таблица результатов обработки входящих записок | Проектным чатам и обычным исполнителям |
 | [AI_CONTENT_EDITING_PROTOCOL.md](AI_CONTENT_EDITING_PROTOCOL.md) | Изменение CV, портфолио, карточек, таблиц, кейсов и другого пользовательского контента | Разработчику, не меняющему пользовательский контент |
 | [CONTENT_TASK_GUIDE_FOR_USERS.md](CONTENT_TASK_GUIDE_FOR_USERS.md) | Пользователю/постановщику — при подготовке задания на редактирование контента | ИИ-исполнителю |
@@ -38,8 +37,8 @@
 | Исполнитель кода, механик, расширения или контента | Точка входа и только релевантные документы назначенного проекта; для пользовательского контента — AI_CONTENT_EDITING_PROTOCOL |
 | Продюсер / постановщик проекта | AI_WORKFLOW + канонический roadmap и план назначенного проекта |
 | Продюсер Pirate Survival | [roles/pirate_survival_producer.md](roles/pirate_survival_producer.md) + AI_WORKFLOW + канонические документы Pirate Survival |
-| AI-видеопродюсер / режиссёр | [roles/ai_video_producer.md](roles/ai_video_producer.md) + AI_WORKFLOW + token_economy_cycle + канонические документы назначенного видеопроекта |
-| Ведущий продюсер портфеля | [roles/lead_producer.md](roles/lead_producer.md) + [portfolio_directives.md](portfolio_directives.md) + [token_economy_cycle.md](token_economy_cycle.md); [PROJECT_REGISTRY.md](PROJECT_REGISTRY.md) — для межпроектного обзора. BRANCH_REGISTRY открывать только при задаче о Git-состоянии. Рабочая область и точка продолжения — [Lead Producer/README.md](../Lead%20Producer/README.md). |
+| AI-видеопродюсер / режиссёр | [roles/ai_video_producer.md](roles/ai_video_producer.md) + AI_WORKFLOW + канонические документы назначенного видеопроекта |
+| Ведущий продюсер портфеля | [roles/lead_producer.md](roles/lead_producer.md) + [portfolio_directives.md](portfolio_directives.md); [PROJECT_REGISTRY.md](PROJECT_REGISTRY.md) — для межпроектного обзора. BRANCH_REGISTRY открывать только при задаче о Git-состоянии. Рабочая область и точка продолжения — [Lead Producer/README.md](../Lead%20Producer/README.md). |
 | Интегратор Git | REPOSITORY_GOVERNANCE + BRANCH_REGISTRY |
 | CRPEA / аудитор экосистемы | [roles/repository_ecosystem_architect.md](roles/repository_ecosystem_architect.md) + PROJECT_REGISTRY + BRANCH_REGISTRY + REPOSITORY_GOVERNANCE + входящие записки в папке Заметки аудитору; рабочая область — [Мета-оператор/README.md](../Мета-оператор/README.md); документы проектов — только затрагиваемых областей |
 | Независимый reviewer | Фактический diff, требования и проверки нужного проекта; процедура — AI_WORKFLOW |
