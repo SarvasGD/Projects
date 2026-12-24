@@ -1,0 +1,54 @@
+<svg class="dark " xmlns="http://www.w3.org/2000/svg" viewBox="0 0 667.5 514" width="667.5" height="514" id="m124706__root" data-diagram-type="ascii">
+  <style data-mercat-style="universal">.mercat text{font-family:'Google Sans',Roboto,Arial,sans-serif;fill:var(--m-text);dominant-baseline:central}.mercat .m-node .m-shape{fill:var(--m-node-fill);stroke:var(--m-node-stroke);stroke-width:1.5px}.mercat .m-edge .m-path{fill:none;stroke:var(--m-line);stroke-width:1.5px}.mercat .m-group .m-shape{fill:var(--m-group-fill);stroke:var(--m-group-stroke);stroke-width:1px}.mercat .m-group .m-label{fill:var(--m-group-text)}.mercat .m-note .m-shape{fill:var(--m-note-fill);stroke:var(--m-note-stroke);stroke-width:1px}.mercat .m-note .m-label{fill:var(--m-note-text)}.mercat .t-heading{font-size:14px;font-weight:600}.mercat .t-label{font-size:13px;font-weight:500}</style>
+  <style data-mercat-style="theme-light">#m124706__root{--m-bg:#ffffff;--m-text:#1f1f1f;--m-line:#545454;--m-node-fill:#f8f9fa;--m-node-stroke:#747775;--m-group-fill:#f8f9fa;--m-group-stroke:#747775;--m-group-text:#1f1f1f;--m-note-fill:#fef9e7;--m-note-stroke:#f39c12;--m-note-text:#1f1f1f}</style>
+  <style data-mercat-style="theme-dark">#m124706__root.dark{--m-bg:#1f1f1f;--m-text:#e3e3e3;--m-line:#bfbfbf;--m-node-fill:#2d2e30;--m-node-stroke:#8e918f;--m-group-fill:#2d2e30;--m-group-stroke:#8e918f;--m-group-text:#e3e3e3;--m-note-fill:#69550d;--m-note-stroke:#f39c12;--m-note-text:#e3e3e3}</style>
+  <style data-mercat-style="type">#m124706__root .outer-box{fill:var(--m-text);stroke:var(--m-node-stroke);stroke-width:1.75px;fill-opacity:0.06}#m124706__root .rect-pill{fill:var(--m-bg);stroke:var(--m-node-stroke);stroke-width:1.5px}#m124706__root .header-text{fill:var(--m-text);font-size:14px;font-weight:600;white-space:pre}#m124706__root .label-text{fill:var(--m-text);font-size:13px;font-weight:500;white-space:pre}#m124706__root .arrow-line{fill:none;stroke:var(--m-line);stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round}#m124706__root .annotation-text{fill:var(--m-text);font-size:12px;font-weight:500;white-space:pre}</style>
+  <style data-mercat-style="diagram">#m124706__root text{font-family:Google Sans Mono, Roboto Mono, monospace}</style>
+  <g class="mercat mercat-ascii">
+    <defs>
+      <marker id="m124706__mk-arrow" refX="9.45" refY="3.4" markerWidth="10.8" markerHeight="6.8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path d="M 0 0 L 10.8 3.4 L 0 6.8 Z" class="m-marker" fill="var(--m-line)" stroke="none"/>
+      </marker>
+    </defs>
+    <g class="m-group shape outer cluster" id="m124706__group__g0" data-role="group">
+      <rect x="15" y="15" width="637.5" height="264" class="m-shape outer-box"/>
+      <text x="329.5" y="48" class="m-label t-heading header-text" text-anchor="middle">ИНТЕРФЕЙС CHATGPT (Web / Desktop)</text>
+      <text x="329.5" y="125" class="m-label t-label label-text" text-anchor="middle">• Читает ваши приватные и публичные репозитории (только Read-Only)</text>
+      <text x="329.5" y="147" class="m-label t-label label-text" text-anchor="middle">• Ищет по коду, анализирует архитектуру, но менять файлы не умеет</text>
+      <text x="329.5" y="213" class="m-label t-label label-text" text-anchor="middle">• Работает в изолированной папке/ветке на вашем ПК</text>
+      <text x="329.5" y="235" class="m-label t-label label-text" text-anchor="middle">• Сам создаёт файлы, правит код, запускает тесты</text>
+      <text x="329.5" y="257" class="m-label t-label label-text" text-anchor="middle">• Делает git commit в локальный репозиторий</text>
+    </g>
+    <g class="m-group shape outer cluster" id="m124706__group__g1" data-role="group">
+      <rect x="15" y="323" width="637.5" height="176" class="m-shape outer-box"/>
+      <text x="329.5" y="345" class="m-label t-heading header-text" text-anchor="middle">GITHUB DESKTOP / GITHUB.COM</text>
+      <text x="329.5" y="389" class="m-label t-heading header-text" text-anchor="middle">• На Free-тарифе: локальные правки Codex вы пушите сами через GitHub</text>
+      <text x="329.5" y="444" class="m-label t-label label-text" text-anchor="middle">• На Plus ($20+): Codex Cloud сам клонирует репо в облаке, пушит</text>
+    </g>
+    <g class="m-node shape inner" id="m124706__node__n2" data-role="step">
+      <rect x="42.5" y="82" width="310.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="197.75" y="92" class="m-label t-label label-text" text-anchor="middle">1. Обычный чат с коннектором GitHub</text>
+    </g>
+    <g class="m-node shape inner" id="m124706__node__n3" data-role="step">
+      <rect x="42.5" y="170" width="421" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="253" y="180" class="m-label t-label label-text" text-anchor="middle">2. Агент Codex (локальный режим в Desktop / CLI)</text>
+    </g>
+    <g class="m-node shape inner" id="m124706__node__n4" data-role="step">
+      <rect x="304.25" y="412" width="59" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="333.75" y="422" class="m-label t-label label-text" text-anchor="middle">1.2.8</text>
+    </g>
+    <g class="m-node shape inner" id="m124706__node__n5" data-role="step">
+      <rect x="501.5" y="456" width="115" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="559" y="466" class="m-label t-label label-text" text-anchor="middle">1.2.4, 1.2.8</text>
+    </g>
+    <g class="m-edge" id="m124706__edge__n3__n4__0" data-role="connector">
+      <line x1="333.75" y1="279" x2="333.75" y2="321.65" class="m-path arrow-line" marker-end="url(#m124706__mk-arrow)"/>
+    </g>
+    <g class="m-node m-note" id="m124706__note__a0" data-role="annotation">
+      <text x="57.5" y="422" class="m-label t-label annotation-text" text-anchor="start">Desktop (кнопка Push origin)</text>
+    </g>
+    <g class="m-node m-note" id="m124706__note__a1" data-role="annotation">
+      <text x="57.5" y="466" class="m-label t-label annotation-text" text-anchor="start">новую ветку на GitHub и открывает Pull Request (PR)</text>
+    </g>
+  </g>
+</svg>

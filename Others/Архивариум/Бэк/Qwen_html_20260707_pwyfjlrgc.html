@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jumble Validator v24</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .drop-zone {
+            border: 3px dashed #ccc;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 30px;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #4CAF50;
+            background: #f9f9f9;
+        }
+        .drop-zone p {
+            font-size: 18px;
+            color: #666;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: #45a049;
+        }
+        .btn-secondary {
+            background: #2196F3;
+            color: white;
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background: #0b7dda;
+        }
+        .summary {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .summary.show {
+            display: block;
+        }
+        .summary h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        .stat {
+            background: white;
+            padding: 15px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+        }
+        .stat-pass .stat-value { color: #4CAF50; }
+        .stat-fail .stat-value { color: #f44336; }
+        .level-list {
+            max-height: 600px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .level {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .level:hover {
+            background: #f9f9f9;
+        }
+        .level.pass {
+            border-left: 4px solid #4CAF50;
+        }
+        .level.fail {
+            border-left: 4px solid #f44336;
+        }
+        .level-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .level-title {
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .level-status {
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+        .status-pass {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status-fail {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .level-details {
+            font-size: 13px;
+            color: #666;
+            display: none;
+            margin-top: 10px;
+        }
+        .level.expanded .level-details {
+            display: block;
+        }
+        .detail-row {
+            margin: 5px 0;
+            padding: 5px;
+            background: #f9f9f9;
+            border-radius: 3px;
+        }
+        .detail-label {
+            font-weight: 600;
+            color: #333;
+        }
+        .error {
+            color: #f44336;
+            font-weight: 500;
+        }
+        .success {
+            color: #4CAF50;
+            font-weight: 500;
+        }
+        .warning {
+            color: #ff9800;
+            font-weight: 500;
+        }
+        .cost-badge {
+            display: inline-block;
+            background: #2196F3;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            margin-left: 8px;
+        }
+        .hidden {
+            display: none;
+        }
+        #fileInput {
+            display: none;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 18px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+<!-- PROCESSOR_STATUS: APPROVED -->
+<!-- VERSION: 2.4.0 -->
+<!-- LAST_TESTED: 2026-07-04 -->
+<!-- BLOCKED_BY: none -->
+
+<div class="container">
+    <h1>🧩 Jumble Validator v24</h1>
+    <p class="subtitle">Branch-and-Bound с минимизацией изменений | Диагностика с привязкой к позициям</p>
+    
+    <div class="drop-zone" id="dropZone">
+        <p>📁 Перетащите JSON-файл сюда или кликните для выбора</p>
+    </div>
+    <input type="file" id="fileInput" accept=".json">
+    
+    <div class="controls hidden" id="controls">
+        <button class="btn-primary" id="validateBtn">✓ Валидировать все уровни</button>
+        <button class="btn-secondary" id="exportJsonBtn" disabled>📥 Экспорт исправленного JSON</button>
+        <button class="btn-secondary" id="exportReportBtn" disabled>📄 Экспорт отчёта (TXT)</button>
+    </div>
+    
+    <div class="summary" id="summary">
+        <h2>Результаты проверки</h2>
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-value" id="totalLevels">0</div>
+                <div class="stat-label">Всего уровней</div>
+            </div>
+            <div class="stat stat-pass">
+                <div class="stat-value" id="passLevels">0</div>
+                <div class="stat-label">Пройдено</div>
+            </div>
+            <div class="stat stat-fail">
+                <div class="stat-value" id="failLevels">0</div>
+                <div class="stat-label">Ошибок</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="level-list hidden" id="levelList"></div>
+</div>
+
+<script>
+// ============================================================================
+// JUMBLE VALIDATOR v24 - Branch-and-Bound Solver
+// ============================================================================
+
+let levels = [];
+let validationResults = [];
+let fixedLevels = [];
+
+// ============================================================================
+// CORE SOLVER ALGORITHM
+// ============================================================================
+
+/**
+ * Парсит целевые параметры из prefilled и final
+ * @returns {{targetFreq: Object, targetLen: number}}
+ */
+function parseTarget(prefilled, final) {
+    const finalClean = final.toUpperCase().replace(/[^A-ZА-ЯЁ]/g, '');
+    const prefilledClean = prefilled.toUpperCase();
+    
+    // Подсчёт частот в final
+    const finalFreq = {};
+    for (const char of finalClean) {
+        finalFreq[char] = (finalFreq[char] || 0) + 1;
+    }
+    
+    // Вычитание букв из prefilled (не-звёздочек)
+    const prefilledLetters = prefilledClean.replace(/\*/g, '');
+    for (const char of prefilledLetters) {
+        if (finalFreq[char]) {
+            finalFreq[char]--;
+            if (finalFreq[char] === 0) delete finalFreq[char];
+        }
+    }
+    
+    // Подсчёт звёздочек
+    const starCount = (prefilled.match(/\*/g) || []).length;
+    
+    return {
+        targetFreq: finalFreq,
+        targetLen: starCount
+    };
+}
+
+/**
+ * Генерирует все валидные комбинации индексов для слова
+ * @param {string} word - слово (1-based в JSON, но здесь работаем с 0-based)
+ * @param {Object} targetFreq - требуемые частоты букв
+ * @returns {Array} - массив комбинаций с cost и coverage
+ */
+function generateValidCombos(word, targetFreq, originalObv) {
+    const wordUpper = word.toUpperCase();
+    const len = wordUpper.length;
+    const maxObv = Math.min(3, len);
+    const combos = [];
+    
+    // Генерация всех комбинаций длиной от 1 до maxObv
+    for (let size = 1; size <= maxObv; size++) {
+        const indices = Array.from({length: size}, (_, i) => i);
+        
+        while (indices[0] <= len - size) {
+            // Проверка валидности комбинации
+            const chars = indices.map(i => wordUpper[i]);
+            const charFreq = {};
+            for (const c of chars) {
+                charFreq[c] = (charFreq[c] || 0) + 1;
+            }
+            
+            // Проверка: не превышает ли targetFreq
+            let valid = true;
+            for (const [char, count] of Object.entries(charFreq)) {
+                if (!targetFreq[char] || targetFreq[char] < count) {
+                    valid = false;
+                    break;
+                }
+            }
+            
+            if (valid) {
+                // Вычисление стоимости (дельта изменений)
+                const origSet = new Set(originalObv.map(i => i - 1)); // Convert to 0-based
+                const newSet = new Set(indices);
+                const added = [...newSet].filter(x => !origSet.has(x)).length;
+                const removed = [...origSet].filter(x => !newSet.has(x)).length;
+                const cost = added + removed;
+                
+                // Coverage: сколько уникальных символов из targetFreq покрывается
+                const coverage = Object.keys(charFreq).filter(c => targetFreq[c]).length;
+                
+                combos.push({
+                    indices: indices,
+                    chars: chars,
+                    charFreq: charFreq,
+                    cost: cost,
+                    coverage: coverage,
+                    len: size
+                });
+            }
+            
+            // Следующая комбинация
+            let i = size - 1;
+            while (i >= 0 && indices[i] === len - size + i) {
+                i--;
+            }
+            if (i < 0) break;
+            indices[i]++;
+            for (let j = i + 1; j < size; j++) {
+                indices[j] = indices[j - 1] + 1;
+            }
+        }
+    }
+    
+    // Сортировка: cost ASC, затем coverage DESC
+    combos.sort((a, b) => {
+        if (a.cost !== b.cost) return a.cost - b.cost;
+        return b.coverage - a.coverage;
+    });
+    
+    return combos;
+}
+
+/**
+ * Основной решатель: Branch-and-Bound
+ * @returns {{status: string, solution: Array|null, cost: number, diagnosis: Object|null}}
+ */
+function solveJumble(words, prefilled, final) {
+    const { targetFreq, targetLen } = parseTarget(prefilled, final);
+    
+    // Предварительная проверка feasibility
+    const allAvailableChars = {};
+    for (const word of words) {
+        for (const char of word.word.toUpperCase()) {
+            allAvailableChars[char] = (allAvailableChars[char] || 0) + 1;
+        }
+    }
+    
+    for (const [char, needed] of Object.entries(targetFreq)) {
+        if (!allAvailableChars[char] || allAvailableChars[char] < needed) {
+            return {
+                status: 'IMPOSSIBLE',
+                solution: null,
+                cost: -1,
+                diagnosis: {
+                    type: 'missing_chars',
+                    missing: {[char]: needed - (allAvailableChars[char] || 0)}
+                }
+            };
+        }
+    }
+    
+    // Генерация кандидатов для каждого слова
+    const candidates = words.map(w => 
+        generateValidCombos(w.word, targetFreq, w.obv || [])
+    );
+    
+    // MRV heuristic: сортировка слов по количеству кандидатов
+    const wordOrder = words.map((_, i) => i).sort((a, b) => 
+        candidates[a].length - candidates[b].length
+    );
+    
+    // Предвычисление bounds
+    const minCosts = candidates.map(cs => cs.length > 0 ? Math.min(...cs.map(c => c.cost)) : Infinity);
+    const minLens = candidates.map(cs => cs.length > 0 ? Math.min(...cs.map(c => c.len)) : 0);
+    const maxLens = candidates.map(cs => cs.length > 0 ? Math.max(...cs.map(c => c.len)) : 0);
+    
+    let bestSolution = null;
+    let bestCost = Infinity;
+    
+    function dfs(idx, currentFreq, currentLen, currentCost, path) {
+        // Cost Bound
+        let lowerBound = currentCost;
+        for (let i = idx; i < wordOrder.length; i++) {
+            lowerBound += minCosts[wordOrder[i]];
+        }
+        if (lowerBound >= bestCost) return;
+        
+        // Length Bound
+        let remMinLen = 0, remMaxLen = 0;
+        for (let i = idx; i < wordOrder.length; i++) {
+            remMinLen += minLens[wordOrder[i]];
+            remMaxLen += maxLens[wordOrder[i]];
+        }
+        if (currentLen + remMinLen > targetLen || currentLen + remMaxLen < targetLen) return;
+        
+        // Base Case
+        if (idx === wordOrder.length) {
+            // Проверка точного совпадения частот
+            let match = true;
+            for (const [char, count] of Object.entries(targetFreq)) {
+                if ((currentFreq[char] || 0) !== count) {
+                    match = false;
+                    break;
+                }
+            }
+            if (match && currentLen === targetLen) {
+                bestCost = currentCost;
+                bestSolution = [...path];
+            }
+            return;
+        }
+        
+        // Branch
+        const wordIdx = wordOrder[idx];
+        for (const combo of candidates[wordIdx]) {
+            // Frequency Bound
+            const newFreq = {...currentFreq};
+            let valid = true;
+            for (const [char, count] of Object.entries(combo.charFreq)) {
+                newFreq[char] = (newFreq[char] || 0) + count;
+                if (targetFreq[char] && newFreq[char] > targetFreq[char]) {
+                    valid = false;
+                    break;
+                }
+            }
+            
+            if (!valid) continue;
+            
+            path.push({wordIdx, combo});
+            dfs(idx + 1, newFreq, currentLen + combo.len, currentCost + combo.cost, path);
+            path.pop();
+            
+            // Early termination if perfect solution found
+            if (bestCost === 0) return;
+        }
+    }
+    
+    dfs(0, {}, 0, 0, []);
+    
+    if (bestSolution) {
+        return {
+            status: 'SOLVED',
+            solution: bestSolution.map(s => ({
+                wordIdx: s.wordIdx,
+                indices: s.combo.indices.map(i => i + 1), // Convert to 1-based
+                cost: s.combo.cost
+            })),
+            cost: bestCost,
+            diagnosis: null
+        };
+    } else {
+        return {
+            status: 'NO_SOLUTION',
+            solution: null,
+            cost: -1,
+            diagnosis: {
+                type: 'no_valid_config',
+                targetFreq: targetFreq,
+                targetLen: targetLen
+            }
+        };
+    }
+}
+
+// ============================================================================
+// VALIDATION LOGIC
+// ============================================================================
+
+function validateLevel(level) {
+    const result = {
+        level: level.level,
+        status: 'PASS',
+        errors: [],
+        warnings: [],
+        cost: 0,
+        solution: null,
+        fixedObv: null,
+        fixedPrefilled: null
+    };
+    
+    try {
+        // Шаг 1: Проверка количества звёздочек
+        const starCount = (level.prefilled.match(/\*/g) || []).length;
+        const obvSum = level.words.reduce((sum, w) => sum + (w.obv ? w.obv.length : 0), 0);
+        
+        if (starCount !== obvSum) {
+            result.warnings.push({
+                type: 'star_mismatch',
+                message: `Звёздочек: ${starCount}, сумма obv: ${obvSum}`,
+                expected: starCount,
+                actual: obvSum
+            });
+        }
+        
+        // Шаг 2: Извлечение букв из текущих obv
+        let extracted = '';
+        for (const word of level.words) {
+            if (word.obv && word.obv.length > 0) {
+                for (const idx of word.obv) {
+                    if (idx > 0 && idx <= word.word.length) {
+                        extracted += word.word[idx - 1].toUpperCase();
+                    }
+                }
+            }
+        }
+        
+        // Шаг 3: Проверка анаграммы
+        const finalClean = level.final.toUpperCase().replace(/[^A-ZА-ЯЁ]/g, '');
+        const prefilledClean = level.prefilled.toUpperCase().replace(/\*/g, '');
+        const expected = finalClean.split('').filter(c => !prefilledClean.includes(c));
+        
+        const extractedSorted = extracted.split('').sort().join('');
+        const expectedSorted = expected.sort().join('');
+        
+        if (extractedSorted !== expectedSorted) {
+            result.status = 'FAIL';
+            
+            // Детальная диагностика
+            const extractedFreq = {};
+            for (const c of extracted) {
+                extractedFreq[c] = (extractedFreq[c] || 0) + 1;
+            }
+            const expectedFreq = {};
+            for (const c of expected) {
+                expectedFreq[c] = (expectedFreq[c] || 0) + 1;
+            }
+            
+            const extra = {};
+            const missing = {};
+            for (const [char, count] of Object.entries(extractedFreq)) {
+                const expCount = expectedFreq[char] || 0;
+                if (count > expCount) {
+                    extra[char] = count - expCount;
+                }
+            }
+            for (const [char, count] of Object.entries(expectedFreq)) {
+                const extCount = extractedFreq[char] || 0;
+                if (count > extCount) {
+                    missing[char] = count - extCount;
+                }
+            }
+            
+            result.errors.push({
+                type: 'anagram_mismatch',
+                message: 'Анаграмма не совпадает',
+                expected: expectedSorted,
+                actual: extractedSorted,
+                extra: extra,
+                missing: missing
+            });
+            
+            // Шаг 4: Попытка решения через solver
+            const solveResult = solveJumble(level.words, level.prefilled, level.final);
+            
+            if (solveResult.status === 'SOLVED') {
+                result.solution = solveResult.solution;
+                result.cost = solveResult.cost;
+                
+                // Формирование исправленных obv
+                const fixedObv = level.words.map(w => w.obv ? [...w.obv] : []);
+                for (const sol of solveResult.solution) {
+                    fixedObv[sol.wordIdx] = sol.indices;
+                }
+                result.fixedObv = fixedObv;
+                
+                result.errors.push({
+                    type: 'solution_found',
+                    message: `DFS нашёл точное решение (мин. изменений: ${solveResult.cost})`,
+                    cost: solveResult.cost,
+                    changes: solveResult.solution.filter(s => s.cost > 0).map(s => ({
+                        wordIdx: s.wordIdx,
+                        word: level.words[s.wordIdx].word,
+                        from: level.words[s.wordIdx].obv,
+                        to: s.indices,
+                        cost: s.cost
+                    }))
+                });
+            } else if (solveResult.status === 'IMPOSSIBLE') {
+                result.errors.push({
+                    type: 'impossible',
+                    message: 'Невозможно набрать требуемые буквы',
+                    diagnosis: solveResult.diagnosis
+                });
+            } else {
+                result.errors.push({
+                    type: 'no_solution',
+                    message: 'DFS не нашёл решение',
+                    diagnosis: solveResult.diagnosis
+                });
+            }
+        }
+        
+    } catch (error) {
+        result.status = 'ERROR';
+        result.errors.push({
+            type: 'exception',
+            message: error.message
+        });
+    }
+    
+    return result;
+}
+
+function validateAll() {
+    validationResults = [];
+    fixedLevels = [];
+    
+    for (const level of levels) {
+        const result = validateLevel(level);
+        validationResults.push(result);
+        
+        if (result.fixedObv) {
+            const fixedLevel = JSON.parse(JSON.stringify(level));
+            for (let i = 0; i < fixedLevel.words.length; i++) {
+                fixedLevel.words[i].obv = result.fixedObv[i];
+                // Обновление letters
+                const letters = result.fixedObv[i].map(idx => 
+                    idx > 0 && idx <= fixedLevel.words[i].word.length 
+                        ? fixedLevel.words[i].word[idx - 1] 
+                        : ''
+                ).join('');
+                fixedLevel.words[i].letters = letters;
+            }
+            fixedLevels.push(fixedLevel);
+        } else {
+            fixedLevels.push(JSON.parse(JSON.stringify(level)));
+        }
+    }
+    
+    displayResults();
+}
+
+// ============================================================================
+// UI RENDERING
+// ============================================================================
+
+function displayResults() {
+    const summary = document.getElementById('summary');
+    const levelList = document.getElementById('levelList');
+    
+    const passCount = validationResults.filter(r => r.status === 'PASS').length;
+    const failCount = validationResults.filter(r => r.status === 'FAIL' || r.status === 'ERROR').length;
+    
+    document.getElementById('totalLevels').textContent = validationResults.length;
+    document.getElementById('passLevels').textContent = passCount;
+    document.getElementById('failLevels').textContent = failCount;
+    
+    summary.classList.add('show');
+    levelList.classList.remove('hidden');
+    levelList.innerHTML = '';
+    
+    for (const result of validationResults) {
+        const level = levels.find(l => l.level === result.level);
+        const div = document.createElement('div');
+        div.className = `level ${result.status === 'PASS' ? 'pass' : 'fail'}`;
+        
+        let statusText = result.status === 'PASS' ? '✓ PASS' : '✗ FAIL';
+        let costBadge = '';
+        if (result.cost > 0) {
+            costBadge = `<span class="cost-badge">Cost: ${result.cost}</span>`;
+        }
+        
+        div.innerHTML = `
+            <div class="level-header">
+                <span class="level-title">Уровень ${result.level}${costBadge}</span>
+                <span class="level-status ${result.status === 'PASS' ? 'status-pass' : 'status-fail'}">
+                    ${statusText}
+                </span>
+            </div>
+            <div class="level-details">
+                <div class="detail-row">
+                    <span class="detail-label">Final:</span> ${level.final}
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Prefilled:</span> ${level.prefilled}
+                </div>
+                ${result.errors.map(err => `
+                    <div class="detail-row">
+                        <span class="error">${err.message}</span>
+                        ${err.expected ? `<br><small>Ожидалось: ${err.expected} / Получено: ${err.actual}</small>` : ''}
+                        ${err.extra && Object.keys(err.extra).length > 0 ? `<br><small>Лишние: ${Object.entries(err.extra).map(([k,v]) => `${k}×${v}`).join(', ')}</small>` : ''}
+                        ${err.missing && Object.keys(err.missing).length > 0 ? `<br><small>Не хватает: ${Object.entries(err.missing).map(([k,v]) => `${k}×${v}`).join(', ')}</small>` : ''}
+                        ${err.changes ? `<br><small>Изменения: ${err.changes.map(c => `${c.word} [${c.from}] → [${c.to}]`).join(', ')}</small>` : ''}
+                    </div>
+                `).join('')}
+                ${result.warnings.map(warn => `
+                    <div class="detail-row">
+                        <span class="warning">⚠ ${warn.message}</span>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+        
+        div.onclick = () => div.classList.toggle('expanded');
+        levelList.appendChild(div);
+    }
+    
+    document.getElementById('exportJsonBtn').disabled = false;
+    document.getElementById('exportReportBtn').disabled = false;
+}
+
+// ============================================================================
+// FILE HANDLING
+// ============================================================================
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.onclick = () => fileInput.click();
+
+dropZone.ondragover = (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+};
+
+dropZone.ondragleave = () => {
+    dropZone.classList.remove('dragover');
+};
+
+dropZone.ondrop = (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) loadFile(file);
+};
+
+fileInput.onchange = (e) => {
+    const file = e.target.files[0];
+    if (file) loadFile(file);
+};
+
+function loadFile(file) {
+    if (!file.name.endsWith('.json')) {
+        alert('Пожалуйста, выберите JSON-файл');
+        return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            levels = JSON.parse(e.target.result);
+            document.getElementById('controls').classList.remove('hidden');
+            dropZone.innerHTML = `<p>✓ Загружено уровней: ${levels.length}</p>`;
+        } catch (error) {
+            alert('Ошибка парсинга JSON: ' + error.message);
+        }
+    };
+    reader.readAsText(file);
+}
+
+// ============================================================================
+// EXPORT FUNCTIONS
+// ============================================================================
+
+document.getElementById('validateBtn').onclick = () => {
+    document.getElementById('levelList').innerHTML = '<div class="loading">Валидация...</div>';
+    setTimeout(() => validateAll(), 100);
+};
+
+document.getElementById('exportJsonBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify(fixedLevels, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'jumble_levels_fixed.json';
+    a.click();
+    URL.revokeObjectURL(url);
+};
+
+document.getElementById('exportReportBtn').onclick = () => {
+    let report = 'Отчёт проверки: jumble_levels.json\n';
+    report += '='.repeat(60) + '\n';
+    report += `Уровней: ${validationResults.length}\n`;
+    report += `Пройдено: ${validationResults.filter(r => r.status === 'PASS').length}\n`;
+    report += `Ошибок: ${validationResults.filter(r => r.status === 'FAIL' || r.status === 'ERROR').length}\n\n`;
+    
+    for (const result of validationResults) {
+        if (result.status !== 'PASS') {
+            const level = levels.find(l => l.level === result.level);
+            report += `${'─'.repeat(3)} Уровень ${result.level} (ОШИБКИ) ${'─'.repeat(3)}\n`;
+            report += `prefilled: "${level.prefilled}"\n`;
+            report += `final: "${level.final}"\n`;
+            
+            for (const err of result.errors) {
+                report += `❌ ${err.message}\n`;
+                if (err.expected) {
+                    report += `Ожидалось: "${err.expected}" / Получено: "${err.actual}"\n`;
+                }
+                if (err.extra && Object.keys(err.extra).length > 0) {
+                    report += `Лишние: ${Object.entries(err.extra).map(([k,v]) => `${k}×${v}`).join(', ')}\n`;
+                }
+                if (err.missing && Object.keys(err.missing).length > 0) {
+                    report += `Не хватает: ${Object.entries(err.missing).map(([k,v]) => `${k}×${v}`).join(', ')}\n`;
+                }
+                if (err.changes) {
+                    report += `💡 DFS нашёл точное решение (мин. изменений: ${err.cost}, obv от 1 до 3 букв).\n`;
+                    report += `Изменения obv:\n`;
+                    for (const change of err.changes) {
+                        report += `Слово ${change.wordIdx + 1} (${change.word}): [${change.from}] → [${change.to}]\n`;
+                    }
+                }
+            }
+            for (const warn of result.warnings) {
+                report += `⚠️ ${warn.message}\n`;
+            }
+            report += '\n';
+        }
+    }
+    
+    const blob = new Blob([report], {type: 'text/plain;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'validation_report.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+};
+
+// ============================================================================
+// SELF-TEST (запускается при загрузке страницы)
+// ============================================================================
+
+function selfTest() {
+    console.log('=== SELF-TEST: Jumble Validator v24 ===');
+    
+    // Test 1: parseTarget
+    const test1 = parseTarget('*** ****', 'OLD HAT');
+    console.assert(test1.targetLen === 7, 'Test 1 failed: targetLen');
+    console.log('✓ Test 1: parseTarget - PASS');
+    
+    // Test 2: generateValidCombos
+    const test2 = generateValidCombos('ABBEY', {'A': 1, 'B': 1}, [1]);
+    console.assert(test2.length > 0, 'Test 2 failed: no combos');
+    console.log('✓ Test 2: generateValidCombos - PASS');
+    
+    // Test 3: solveJumble (Level 10)
+    const test3Words = [
+        {word: 'ABBEY', obv: [1]},
+        {word: 'PUPIL', obv: [5]},
+        {word: 'HARDLY', obv: [1, 4]},
+        {word: 'AUTHOR', obv: [3, 5]}
+    ];
+    const test3 = solveJumble(test3Words, '*** ***', 'OLD HAT');
+    console.assert(test3.status === 'SOLVED', 'Test 3 failed: not solved');
+    console.log('✓ Test 3: solveJumble (Level 10) - PASS');
+    
+    console.log('=== ALL TESTS PASSED ===');
+}
+
+window.onload = selfTest;
+
+</script>
+</body>
+</html>

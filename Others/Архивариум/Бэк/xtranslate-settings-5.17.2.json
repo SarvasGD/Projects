@@ -1,0 +1,138 @@
+{
+  "appVersion": "5.17.2",
+  "settings": {
+    "data": {
+      "autoPlayText": true,
+      "useSpeechSynthesis": false,
+      "showTextToSpeechIcon": true,
+      "showSaveToFavoriteIcon": false,
+      "showProviderSelectIcon": true,
+      "showCopyTranslationIcon": true,
+      "displayMode": "night",
+      "showIconNearSelection": true,
+      "showPopupAfterSelection": true,
+      "showPopupOnClickBySelection": false,
+      "showPopupOnDoubleClick": true,
+      "showPopupOnHotkey": true,
+      "showTranslatedFrom": false,
+      "showPopupAdvancedCustomization": false,
+      "showPopupSummarizeIcon": true,
+      "rememberLastText": false,
+      "textInputAutoTranslateEnabled": false,
+      "textInputTranslateDelayMs": 2000,
+      "showAdvancedProviders": true,
+      "vendor": "google",
+      "langFrom": "auto",
+      "langTo": "ru",
+      "langToReverse": "",
+      "historyEnabled": false,
+      "historySaveWordsOnly": true,
+      "historyPageSize": 50,
+      "favorites": {},
+      "popupPosition": "",
+      "iconPosition": {},
+      "customPdfViewer": true,
+      "openAiModel": "gpt-5.5",
+      "grokAiModel": "grok-4.20-non-reasoning",
+      "deepSeekModel": "deepseek-v4-flash",
+      "geminiModel": "gemini-2.5-flash-lite",
+      "safeTranslationLimit": 0,
+      "systemTTSEngineVoiceIndex": 0
+    }
+  },
+  "theme": {
+    "data": {
+      "bgcMain": "#000",
+      "bgcSecondary": {
+        "r": 98,
+        "g": 101,
+        "b": 101,
+        "a": 0.95
+      },
+      "bgcLinear": true,
+      "fontSize": 15,
+      "fontFamily": "Open Sans",
+      "textColor": {
+        "r": 255,
+        "g": 255,
+        "b": 255,
+        "a": 0.85
+      },
+      "textShadowRadius": 0,
+      "textShadowOffsetX": 0,
+      "textShadowOffsetY": 0,
+      "textShadowColor": "#ffffff",
+      "borderColor": {
+        "r": 135,
+        "g": 144,
+        "b": 156,
+        "a": 0.5
+      },
+      "borderWidth": 2,
+      "borderStyle": "solid",
+      "borderRadius": 5,
+      "maxWidth": 500,
+      "maxHeight": 250,
+      "minWidth": 0,
+      "minHeight": 0,
+      "boxShadowBlur": 10,
+      "boxShadowColor": {
+        "r": 102,
+        "g": 102,
+        "b": 102,
+        "a": 0.5
+      },
+      "boxShadowInner": false
+    }
+  },
+  "favorites": {
+    "data": {
+      "favorites": {}
+    }
+  },
+  "hotkeyPopup": {
+    "data": {
+      "hotkey": {
+        "altKey": true,
+        "shiftKey": true,
+        "code": "X"
+      }
+    }
+  },
+  "hotkeyFullPageTranslation": {
+    "data": {
+      "enabled": true,
+      "hotkey": {
+        "ctrlKey": true,
+        "shiftKey": true,
+        "code": "X"
+      }
+    }
+  },
+  "popupSkipUrls": {
+    "data": [
+      "https://challenges.cloudflare.com/"
+    ]
+  },
+  "customfont": {
+    "data": {
+      "fontDataBase64": "",
+      "fileName": "",
+      "type": ""
+    }
+  },
+  "fullPageTranslate": {
+    "data": {
+      "contextMenuMode": "all_providers",
+      "provider": "google",
+      "langFrom": "auto",
+      "langTo": "ru",
+      "showOriginalOnHover": true,
+      "showTranslationOnHover": false,
+      "showTranslationInDOM": true,
+      "letterCaseAutoCorrection": true,
+      "showMore": false,
+      "alwaysTranslatePages": []
+    }
+  }
+}
