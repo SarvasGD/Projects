@@ -46,7 +46,7 @@
 | Независимый reviewer | Фактический diff, требования и проверки нужного проекта; процедура — AI_WORKFLOW |
 | Архивариус и редуктор текстовых артефактов (Archivist & Reducer) | [roles/archivist_reducer.md](roles/archivist_reducer.md) + AI_WORKFLOW + [README и локальный процесс Архивариума](../Others/Архивариум/README.md) → [Процесс/README.md](../Others/Архивариум/Процесс/README.md) + README/START_HERE целевого проекта и назначенные источники |
 | Сравниватель ИИ-сервисов и моделей | [roles/ai_service_comparator.md](roles/ai_service_comparator.md) + AI_WORKFLOW + точка входа назначенного проекта сравнения |
-| Методология ViK / «Всё из кода» | [methodologies/vik/README.md](methodologies/vik/README.md) + только назначенные стандарт, реестры и материалы ViK |
+| Методология ViK / «Всё из кода» | [Текущая точка входа 3D-Tech/README.md](../3D-Tech/README.md) + только назначенные стандарт, реестры и материалы ViK; целевой путь после миграции — `Meta-Docs/methodologies/vik/` |
 | Пользователь, составляющий контентное ТЗ | CONTENT_TASK_GUIDE_FOR_USERS |
 
 ## 4. Передача замечания аудитору из проектного чата
